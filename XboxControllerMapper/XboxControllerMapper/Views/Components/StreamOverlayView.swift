@@ -55,6 +55,8 @@ struct StreamOverlayView: View, MappingControllerTypeProviding {
 					s29RingGraphic
 				} else if visualDescriptor.isFootPedal {
 					footPedalGraphic
+				} else if visualDescriptor.isMXMaster {
+					mxMasterGraphic
 				} else if isAppleTVRemote {
                     appleTVRemoteGraphic
                 } else if isWiimote {
@@ -190,6 +192,16 @@ struct StreamOverlayView: View, MappingControllerTypeProviding {
 		let size = BeamdeskHandsMinimapView.previewSize
 		let scale = graphicWidth / size.width
 		return BeamdeskHandsMinimapView(pressedButtons: controllerService.activeButtons)
+			.frame(width: size.width, height: size.height)
+			.scaleEffect(scale)
+			.frame(width: graphicWidth, height: (size.height * scale).rounded())
+	}
+
+	private var mxMasterGraphic: some View {
+		let size = MXMasterMinimapView.previewSize
+		let scale = graphicWidth / size.width
+
+		return MXMasterMinimapView(pressedButtons: controllerService.activeButtons)
 			.frame(width: size.width, height: size.height)
 			.scaleEffect(scale)
 			.frame(width: graphicWidth, height: (size.height * scale).rounded())

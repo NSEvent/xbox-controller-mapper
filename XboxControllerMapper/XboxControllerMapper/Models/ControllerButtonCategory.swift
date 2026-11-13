@@ -56,6 +56,9 @@ extension ControllerButton {
 			return .special
 		case .footPedalLeft, .footPedalMiddle, .footPedalRight:
 			return .special
+		case .mxMasterLeftClick, .mxMasterRightClick, .mxMasterMiddle, .mxMasterBack, .mxMasterForward, .mxMasterGesture, .mxMasterModeShift,
+			.mxMasterWheelUp, .mxMasterWheelDown, .mxMasterThumbWheelLeft, .mxMasterThumbWheelRight:
+			return .special
 		case .xiaomiOK, .xiaomiBack, .xiaomiHome, .xiaomiMenu,
 			.xiaomiVolumeUp, .xiaomiVolumeDown, .xiaomiTV, .xiaomiMicrophone, .xiaomiPower:
 			return .special

@@ -100,6 +100,7 @@ final class ServiceContainer {
     let steamDeckInput: SteamDeckInput
     let s29RingInputService: S29RingInputService
     let footPedalInputService: FootPedalInputService
+    let mxMasterInputService: MXMasterInputService
 	let xiaomiRemoteInputService: XiaomiRemoteInputService
 
     private var cancellables = Set<AnyCancellable>()
@@ -153,6 +154,16 @@ final class ServiceContainer {
         self.footPedalInputService = footPedalInputService
         footPedalInputService.bindMappingEnabled(self.mappingEngine.$isEnabled)
         footPedalInputService.startIfPermitted()
+        // MX Master: shared (never seized) HID++ session that diverts only the
+        // mouse controls the active profile maps.
+        let mxMasterInputService = MXMasterInputService(
+            controllerService: controllerService,
+            mappingEngine: self.mappingEngine,
+            profileManager: profileManager,
+            hardwareMonitoringEnabled: AppRuntime.screenshotVariant == nil
+        )
+        self.mxMasterInputService = mxMasterInputService
+        mxMasterInputService.startIfPermitted()
 		let xiaomiRemoteInputService = XiaomiRemoteInputService(
 			controller: controllerService,
 			hardwareEnabled: AppRuntime.screenshotVariant == nil
@@ -651,6 +662,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 		services.steamDeckInput.stop()
 		services.s29RingInputService.stop()
 		services.footPedalInputService.stop()
+		services.mxMasterInputService.stop()
 		services.xiaomiRemoteInputService.stop()
 		services.mappingEngine.shutdown()
 		services.controllerService.cleanup()
@@ -693,11 +705,13 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         let permissions = PermissionsManager.shared
         permissions.onAccessibilityGranted = {
             ServiceContainer.shared.inputMonitor.startMonitoring()
+            ServiceContainer.shared.mxMasterInputService.startClickTapIfPermitted()
         }
         permissions.onInputMonitoringGranted = {
             ServiceContainer.shared.controllerService.startInputMonitoringHID()
             ServiceContainer.shared.s29RingInputService.startIfPermitted()
             ServiceContainer.shared.footPedalInputService.startIfPermitted()
+            ServiceContainer.shared.mxMasterInputService.startIfPermitted()
 			ServiceContainer.shared.xiaomiRemoteInputService.startIfPermitted()
         }
         permissions.requestBluetoothAction = {

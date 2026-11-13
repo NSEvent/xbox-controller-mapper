@@ -251,6 +251,7 @@ class ControllerService: ObservableObject {
     private var preSteamDeckType: ControllerTypeState?
     @Published private(set) var isS29RingConnected = false
 	@Published private(set) var isFootPedalConnected = false
+	@Published private(set) var isMXMasterConnected = false
 	@Published private(set) var isXiaomiRemoteConnected = false
 	@Published var xiaomiRemoteInputIssue: String?
 	var xiaomiRemoteIdentity: ControllerIdentity?
@@ -1426,7 +1427,7 @@ class ControllerService: ObservableObject {
 
 	/// When no physical controller is active, show the highest-precedence
 	/// connected virtual/auxiliary input: Beamdesk gamepad, Oura Ring,
-	/// S29 Ring, foot pedal, then Beamdesk hands.
+	/// S29 Ring, foot pedal, Beamdesk hands, then the MX Master.
 	func publishVirtualInputSourceIfNeeded() {
 		if isXiaomiRemoteConnected {
 			publishXiaomiRemoteConnection()
@@ -1442,6 +1443,8 @@ class ControllerService: ObservableObject {
 			publishFootPedalConnection()
 		} else if isBeamdeskHandsConnected {
 			publishBeamdeskHandsConnection()
+		} else if isMXMasterConnected {
+			publishMXMasterConnection()
 		}
 	}
 
@@ -1487,6 +1490,7 @@ class ControllerService: ObservableObject {
 				controllerMappingSource = nil
 				activeButtons.removeAll()
 				stopDisplayUpdateTimer()
+				publishVirtualInputSourceIfNeeded()
 			}
 		}
 		if connected { recordControllerConnectionPreview(.beamdeskHands) }
@@ -1537,6 +1541,30 @@ class ControllerService: ObservableObject {
 			publishVirtualInputSourceIfNeeded()
 		}
 		if connected { recordControllerConnectionPreview(.footPedal) }
+	}
+
+	/// Same auxiliary-input contract as the foot pedal, at the lowest display
+	/// precedence: the mouse is usually always connected, so it only becomes
+	/// the displayed controller when no gamepad or other auxiliary device is.
+	/// `MXMasterHIDPPSession` releases held controls before reporting a
+	/// disconnect, so only the display state is handled here.
+	func setMXMasterConnected(_ connected: Bool) {
+		guard isMXMasterConnected != connected else { return }
+		isMXMasterConnected = connected
+
+		if connected {
+			publishMXMasterConnection()
+		} else if !hasActiveHardwareInputSource && !isXiaomiRemoteConnected
+			&& controllerName == MXMasterIdentity.displayName {
+			isConnected = false
+			currentControllerIdentity = nil
+			controllerName = ""
+			controllerMappingSource = nil
+			activeButtons.removeAll()
+			stopDisplayUpdateTimer()
+			publishVirtualInputSourceIfNeeded()
+		}
+		if connected { recordControllerConnectionPreview(.mxMaster) }
 	}
 
 	func setXiaomiRemoteConnected(_ connected: Bool, identity: ControllerIdentity? = nil) {
@@ -1633,6 +1661,12 @@ class ControllerService: ObservableObject {
 		controllerMappingSource == FootPedalIdentity.displayName
 	}
 
+	var isMXMasterActiveInputSource: Bool {
+		isMXMasterConnected &&
+		controllerName == MXMasterIdentity.displayName &&
+		controllerMappingSource == MXMasterIdentity.displayName
+	}
+
 	func setBeamdeskGamepadConnected(_ connected: Bool) {
 		guard isBeamdeskGamepadConnected != connected else { return }
 		isBeamdeskGamepadConnected = connected
@@ -1699,6 +1733,18 @@ class ControllerService: ObservableObject {
 		currentControllerIdentity = nil
 		controllerName = FootPedalIdentity.displayName
 		controllerMappingSource = FootPedalIdentity.displayName
+		reportControllerConnectionForTelemetry(fallback: .generic)
+		if !AppRuntime.isRunningTests {
+			startDisplayUpdateTimer()
+		}
+	}
+
+	private func publishMXMasterConnection() {
+		guard !hasActiveHardwareInputSource, !isXiaomiRemoteConnected, !isOuraRingConnected, !isS29RingConnected, !isFootPedalConnected, !isBeamdeskHandsConnected, !isBeamdeskGamepadConnected, !isSteamDeckConnected else { return }
+		isConnected = true
+		currentControllerIdentity = nil
+		controllerName = MXMasterIdentity.displayName
+		controllerMappingSource = MXMasterIdentity.displayName
 		reportControllerConnectionForTelemetry(fallback: .generic)
 		if !AppRuntime.isRunningTests {
 			startDisplayUpdateTimer()

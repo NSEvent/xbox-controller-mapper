@@ -13,7 +13,8 @@ final class ControllerPreviewAutoFollowTests: XCTestCase {
 	func testDedicatedControlsIdentifyAuxiliaryDevicesWithoutTag() {
 		let cases: [(ControllerButton, ControllerPreviewLayout)] = [
 			(.footPedalLeft, .footPedal), (.footPedalMiddle, .footPedal), (.footPedalRight, .footPedal),
-			(.xiaomiOK, .xiaomiRemote), (.s29Camera, .s29Ring), (.ouraTap, .ouraRing)
+			(.xiaomiOK, .xiaomiRemote), (.s29Camera, .s29Ring), (.ouraTap, .ouraRing),
+			(.mxMasterGesture, .mxMaster), (.mxMasterWheelUp, .mxMaster)
 		]
 		for (button, layout) in cases {
 			XCTAssertEqual(ControllerPreviewAutoFollow.layout(button: button, source: nil,

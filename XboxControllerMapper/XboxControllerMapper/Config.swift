@@ -334,6 +334,11 @@ struct Config {
     static let wiimoteIRSmoothingKey: String = "wiimoteIRSmoothing"
     static let wiimoteTiltEnabledKey: String = "wiimoteTiltEnabled"
     static let wiimoteIREnabledKey: String = "wiimoteIREnabled"
+    /// MX Master device settings (applied over HID++ by MXMasterInputService)
+    static let mxMasterDPIKey: String = "mxMasterDPI"
+    static let mxMasterInvertVerticalWheelKey: String = "mxMasterInvertVerticalWheel"
+    static let mxMasterInvertThumbWheelKey: String = "mxMasterInvertThumbWheel"
+    static let mxMasterSmartShiftKey: String = "mxMasterSmartShift"
     /// UserDefaults key to enable touchpad debug logging
     static let touchpadDebugLoggingKey: String = "touchpad.debug"
     /// Env var to enable touchpad debug logging

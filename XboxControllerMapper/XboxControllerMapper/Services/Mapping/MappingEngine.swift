@@ -1822,6 +1822,14 @@ class MappingEngine: ObservableObject {
         )
     }
 
+	/// Whether `button` currently resolves to a configured action (active
+	/// layers included). Lets the MX Master wheel scroll natively in a
+	/// direction that nothing is mapped to.
+	nonisolated func hasEffectiveBinding(for button: ControllerButton) -> Bool {
+		guard let profile = state.lock.withLock({ state.activeProfile }) else { return false }
+		return effectiveMapping(for: button, in: profile)?.hasConfiguredBehavior == true
+	}
+
     /// Get pending tap state for double-tap detection
     nonisolated func getPendingTapInfo(for button: ControllerButton) -> (DispatchWorkItem?, CFAbsoluteTime?) {
         state.lock.lock()

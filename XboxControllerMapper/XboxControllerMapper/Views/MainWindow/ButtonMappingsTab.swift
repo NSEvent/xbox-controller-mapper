@@ -600,6 +600,9 @@ struct ButtonMappingsTab: View {
 		if controllerService.isFootPedalConnected {
 			layouts.insert(.footPedal)
 		}
+		if controllerService.isMXMasterConnected {
+			layouts.insert(.mxMaster)
+		}
 		if controllerService.isXiaomiRemoteConnected { layouts.insert(.xiaomiRemote) }
 
 		return layouts

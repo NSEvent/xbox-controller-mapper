@@ -106,6 +106,11 @@ extension ControllerButton {
         }
     }
 
+    /// Buttons that exist only on the MX Master mouse.
+    var isMXMasterOnly: Bool {
+        ControllerButton.mxMasterButtons.contains(self)
+    }
+
     /// Whether this button represents one of the eight touchpad quadrant
     /// variants (4 regions × {touch, click}). Used by the mapping engine for
     /// dispatch and by UI to know how to render the region group.
@@ -399,7 +404,7 @@ extension ControllerButton {
         allCases.filter {
             !$0.isPlayStationOnly && !$0.isXboxEliteOnly && !$0.isSteamControllerOnly
                 && !$0.isAppleTVRemoteOnly && !$0.isOuraRingOnly && !$0.isBeamdeskHandOnly
-				&& !$0.isS29RingOnly && !$0.isXiaomiRemoteOnly && !$0.isFootPedalOnly
+				&& !$0.isS29RingOnly && !$0.isXiaomiRemoteOnly && !$0.isFootPedalOnly && !$0.isMXMasterOnly
         }
     }
 
@@ -414,7 +419,7 @@ extension ControllerButton {
         allCases.filter {
             !$0.isDualSenseOnly && !$0.isXboxEliteOnly && !$0.isSteamControllerOnly
                 && !$0.isAppleTVRemoteOnly && !$0.isOuraRingOnly && !$0.isBeamdeskHandOnly
-				&& !$0.isS29RingOnly && !$0.isXiaomiRemoteOnly && !$0.isFootPedalOnly && $0 != .share
+				&& !$0.isS29RingOnly && !$0.isXiaomiRemoteOnly && !$0.isFootPedalOnly && !$0.isMXMasterOnly && $0 != .share
         }
     }
 
@@ -424,7 +429,7 @@ extension ControllerButton {
             $0 != .share && !$0.isDualSenseEdgeOnly && !$0.isGestureButton
                 && !$0.isXboxEliteOnly && !$0.isSteamControllerOnly
                 && !$0.isAppleTVRemoteOnly && !$0.isOuraRingOnly && !$0.isBeamdeskHandOnly
-				&& !$0.isS29RingOnly && !$0.isXiaomiRemoteOnly && !$0.isFootPedalOnly
+				&& !$0.isS29RingOnly && !$0.isXiaomiRemoteOnly && !$0.isFootPedalOnly && !$0.isMXMasterOnly
         }
     }
 
@@ -434,7 +439,7 @@ extension ControllerButton {
         allCases.filter {
             !$0.isPlayStationOnly && !$0.isXboxEliteOnly && !$0.isSteamControllerOnly
                 && !$0.isAppleTVRemoteOnly && !$0.isOuraRingOnly && !$0.isBeamdeskHandOnly
-				&& !$0.isS29RingOnly && !$0.isXiaomiRemoteOnly && !$0.isFootPedalOnly
+				&& !$0.isS29RingOnly && !$0.isXiaomiRemoteOnly && !$0.isFootPedalOnly && !$0.isMXMasterOnly
         }
     }
 
@@ -499,5 +504,23 @@ extension ControllerButton {
     /// The foot pedal's three pedals, left to right.
     static var footPedalButtons: [ControllerButton] {
         [.footPedalLeft, .footPedalMiddle, .footPedalRight]
+    }
+
+    /// The MX Master's mappable controls, in the order the settings and
+    /// minimap list them.
+    static let mxMasterButtons: [ControllerButton] = [
+        .mxMasterLeftClick, .mxMasterRightClick, .mxMasterMiddle, .mxMasterBack, .mxMasterForward, .mxMasterGesture, .mxMasterModeShift,
+        .mxMasterWheelUp, .mxMasterWheelDown, .mxMasterThumbWheelLeft, .mxMasterThumbWheelRight,
+    ]
+
+    /// The diverted HID++ control behind each MX Master button.
+    static func mxMasterButton(for control: HIDPP.ControlID) -> ControllerButton {
+        switch control {
+        case .middle: return .mxMasterMiddle
+        case .back: return .mxMasterBack
+        case .forward: return .mxMasterForward
+        case .gesture: return .mxMasterGesture
+        case .modeShift: return .mxMasterModeShift
+        }
     }
 }

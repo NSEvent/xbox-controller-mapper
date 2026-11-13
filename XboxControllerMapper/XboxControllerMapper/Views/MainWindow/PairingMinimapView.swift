@@ -46,6 +46,8 @@ struct PairingMinimapView: View {
 				s29RingMinimap
 			} else if visualDescriptor.isFootPedal {
 				footPedalMinimap
+			} else if visualDescriptor.isMXMaster {
+				mxMasterMinimap
 			} else if visualDescriptor.isOuraRing {
 				ouraRingMinimap
 			} else if visualDescriptor.isAppleTVRemote {
@@ -137,6 +139,16 @@ struct PairingMinimapView: View {
 			.frame(width: size.width, height: size.height)
 			.scaleEffect(scale)
 			.frame(width: targetWidth, height: (size.height * scale).rounded())
+    }
+
+    private var mxMasterMinimap: some View {
+        let size = MXMasterMinimapView.previewSize
+        let scale = targetWidth / size.width
+
+        return MXMasterMinimapView(pressedButtons: pressedButtons)
+            .frame(width: size.width, height: size.height)
+            .scaleEffect(scale)
+            .frame(width: targetWidth, height: (size.height * scale).rounded())
     }
 
     private var footPedalMinimap: some View {

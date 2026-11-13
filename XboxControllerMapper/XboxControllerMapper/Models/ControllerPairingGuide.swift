@@ -345,6 +345,20 @@ extension ControllerPreviewLayout {
 				pairingButtons: [.footPedalMiddle]
 			)
 
+		case .mxMaster:
+			return ControllerPairingGuide(
+				title: loc("Connect Your MX Master"),
+				tagline: loc("Logitech MX Master 3 / 3S over Bluetooth, Unifying or Bolt"),
+				systemImage: systemImage,
+				bluetoothSteps: [
+					loc("Pair the mouse in **System Settings → Bluetooth**, or plug in its Logitech receiver."),
+					loc("Allow **Input Monitoring** for ControllerKeys, then enable mapping."),
+					loc("Map any button or wheel here; unmapped controls keep working normally.")
+				],
+				tip: loc("Quit **Logi Options+** first; it reprograms the same buttons. ControllerKeys never takes over the pointer, unmapped buttons keep their normal behavior, and turning mapping off hands every button and wheel back to the mouse."),
+				pairingButtons: [.mxMasterGesture]
+			)
+
 		case .beamdeskHands:
 			return ControllerPairingGuide(
 				title: loc("Connect Beamdesk Hands"),

@@ -118,6 +118,7 @@ struct OnboardingControllerTestView: View {
         case .ouraRing: return .ouraRing
         case .s29Ring: return .s29Ring
         case .footPedal: return .footPedal
+        case .mxMaster: return .mxMaster
         case .beamdeskHands: return .beamdeskHands
         }
     }

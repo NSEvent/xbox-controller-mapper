@@ -135,6 +135,7 @@ struct ControllerVisualView: View, ControllerTypeProviding {
 	var isBeamdeskHands: Bool { visualDescriptor.isBeamdeskHands }
 	var isS29Ring: Bool { visualDescriptor.isS29Ring }
 	var isFootPedal: Bool { visualDescriptor.isFootPedal }
+	var isMXMaster: Bool { visualDescriptor.isMXMaster }
 	var isXiaomiRemote: Bool { visualDescriptor.isXiaomiRemote }
 	var eightBitDoModel: EightBitDoMinimapModel? { visualDescriptor.eightBitDoModel }
 	var isStickless: Bool { visualDescriptor.isStickless }
@@ -215,6 +216,8 @@ struct ControllerVisualView: View, ControllerTypeProviding {
 					s29RingLayout
 				} else if isFootPedal {
 					footPedalLayout
+				} else if isMXMaster {
+					mxMasterLayout
 				} else if isOuraRing {
 					ouraRingLayout
 				} else if isAppleTVRemote {
@@ -1223,7 +1226,7 @@ struct ControllerVisualView: View, ControllerTypeProviding {
 				.padding(2)
 		}
         .contentShape(Rectangle())
-		.controllerAnchor(button, role: .label, attachment: isXiaomiRemote ? .horizontalEdge : .bounds)
+		.controllerAnchor(button, role: .label, attachment: isXiaomiRemote || isMXMaster ? .horizontalEdge : .bounds)
 		.opacity(isLayerActivatorInLayerContext(button) ? 0.4 : 1.0)
 		.accessibilityElement(children: .combine)
 			.accessibilityLabel(button.displayName(forDualSense: isPlayStation, forNintendo: isNintendo, forAppleTVRemote: isAppleTVRemote, forEightBitDo: eightBitDoModel != nil, forWiimote: isWiimote))
@@ -1552,7 +1555,7 @@ struct ControllerVisualView: View, ControllerTypeProviding {
             // Anchor only the glass container so connectors terminate at the box edge,
             // independent of which side of the controller the row sits on. Anchoring
             // the parent HStack would have right-column rows resolve to the icon edge.
-			.controllerAnchor(button, role: .label, attachment: isXiaomiRemote ? .horizontalEdge : .bounds)
+			.controllerAnchor(button, role: .label, attachment: isXiaomiRemote || isMXMaster ? .horizontalEdge : .bounds)
         }
         .contentShape(Rectangle())
         .opacity(isLayerActivatorInLayerContext(button) ? 0.4 : 1.0)  // Dim all layer activators when viewing any layer

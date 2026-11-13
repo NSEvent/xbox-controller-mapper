@@ -152,6 +152,13 @@ enum ControllerButton: String, Codable, CaseIterable, Identifiable, Sendable {
     case footPedalMiddle
     case footPedalRight
 
+    // Logitech MX Master 3 / 3S. Left/right click come from an event tap (they
+    // can't be diverted over HID++); each wheel direction is a tap per notch
+    // (or thumb-wheel step).
+    case mxMasterLeftClick, mxMasterRightClick
+    case mxMasterMiddle, mxMasterBack, mxMasterForward, mxMasterGesture, mxMasterModeShift
+    case mxMasterWheelUp, mxMasterWheelDown, mxMasterThumbWheelLeft, mxMasterThumbWheelRight
+
     // Xiaomi RC003 remote. Directions share the d-pad; other keys retain
     // distinct identities so existing gamepad/Siri profiles are unchanged.
     case xiaomiOK, xiaomiBack, xiaomiHome, xiaomiMenu

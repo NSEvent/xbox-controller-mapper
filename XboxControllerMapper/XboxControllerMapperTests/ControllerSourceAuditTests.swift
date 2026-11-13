@@ -13,6 +13,23 @@ final class ControllerSourceAuditTests: MappingEngineTestCase {
 		XCTAssertTrue(controllerService.isXiaomiRemoteActiveInputSource)
 	}
 
+	func testMXMasterAloneIsTheDisplayedControllerAtLowestPrecedence() {
+		controllerService.setMXMasterConnected(true)
+		XCTAssertTrue(controllerService.isConnected, "A lone MX Master must count as a connected controller")
+		XCTAssertTrue(controllerService.isMXMasterActiveInputSource)
+		XCTAssertEqual(ControllerVisualDescriptor.active(using: controllerService).family, .mxMaster)
+
+		controllerService.setFootPedalConnected(true)
+		XCTAssertTrue(controllerService.isFootPedalActiveInputSource, "Any other auxiliary device outranks the mouse")
+		XCTAssertFalse(controllerService.isMXMasterActiveInputSource)
+
+		controllerService.setFootPedalConnected(false)
+		XCTAssertTrue(controllerService.isMXMasterActiveInputSource, "The mouse takes the display back")
+
+		controllerService.setMXMasterConnected(false)
+		XCTAssertFalse(controllerService.isConnected)
+	}
+
 	func testSteamDeckSharedButtonsFollowSourceWithPedalConnected() async throws {
 		profileManager.bindControllerPreview(to: controllerService)
 		controllerService.setFootPedalConnected(true)

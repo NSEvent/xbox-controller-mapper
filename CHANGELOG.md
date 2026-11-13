@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Logitech MX Master 3 / 3S support**: map left and right click, the middle, back, forward, gesture, and mode-shift buttons, and each direction of the main wheel and thumb wheel to any ControllerKeys action, including holds, double taps, chords, sequences, and layers. The pointer is never taken over, and every unmapped button or wheel direction keeps working normally. A new **Hardware → Mouse** tab sets pointer sensitivity (DPI), reverses each wheel independently of macOS natural scrolling, and tunes SmartShift. Works over Bluetooth or a Unifying/Bolt receiver; quit Logi Options+ first.
+
 ## [2.12.1] - 2026-11-08
 
 ### Added

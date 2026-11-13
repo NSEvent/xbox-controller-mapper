@@ -13,6 +13,7 @@ The app supports controller families through different input backends, all norma
 | Xbox (One/Series/360) | GameController framework | Automatic via `GCController` |
 | DualSense (PS5) | GameController framework + IOKit HID (for mic/LEDs/touchpad) | Automatic via `GCController` |
 | Third-party (8BitDo, Logitech, etc.) | IOKit HID + SDL gamecontrollerdb | 1-second fallback if GameController doesn't claim |
+| Logitech MX Master 3 / 3S | HID++ 2.0 over the mouse's vendor collection, opened shared (never seized) | BT PIDs `0xB023/B028/B034/B043`, or a Unifying/Bolt receiver slot whose name contains "MX Master 3" |
 | Xiaomi Remote 2 Pro (RC003) | Exact-device IOKit keyboard snapshots; exclusive open with a per-device native key translation block for shared mode | BLE VID/PID `0x2717:0x32B8`; 13 verified buttons |
 
 All controller types feed into the same `MappingEngine` which handles button→action mapping, chords, long hold, double tap, macros, and system commands.
@@ -135,6 +136,22 @@ Axes: `leftx`, `lefty`, `rightx`, `righty` (sticks), `lefttrigger`, `righttrigge
 - Free-standing C callback functions (`genericHIDDeviceMatched`, `genericHIDDeviceRemoved`) must be marked `nonisolated` due to the project's `-default-isolation=MainActor` build setting
 - GenericHIDController uses `Unmanaged` pointers for IOKit callback context (same pattern as XboxGuideMonitor)
 - Callbacks dispatch to `controllerQueue` or main actor as appropriate
+
+---
+
+## MX Master Mouse (HID++)
+
+`Services/MXMaster/` talks Logitech HID++ 2.0 instead of seizing the mouse, so the pointer never depends on ControllerKeys.
+
+- **Buttons are always diverted.** REPROG_CONTROLS_V4 (`0x1B04`) diverts middle `0x52`, back `0x53`, forward `0x56`, gesture `0xC3` and mode shift `0xC4` whenever the session runs, so every press reaches the preview and press-to-pick. A press with no effective binding that isn't a layer activator or chord/sequence step (`MXMasterDevicePlan.usesNativeBehavior`) gets its native behavior back: a synthetic center / button-4 / button-5 click (`MXMasterNativeInput`), or for mode shift a SMART_SHIFT (`0x2110`) ratchet ↔ free-spin toggle.
+- **Wheels are diverted only when referenced** (HIRES_WHEEL `0x2121`, THUMB_WHEEL `0x2150`) in a mapping, layer activator, chord or sequence, keeping smooth native scrolling otherwise.
+- **Left/right click** (`0x50`/`0x51`) aren't divertable. `MXMasterClickTap` is a session event tap, installed only while the profile references either click, that recognizes the mouse by CGEvent field 87 (the sending IOHIDEventService's registry ID) and swallows a click only when it has a binding. Dragged events of a swallowed click become mouse-moved. Other devices and synthetic clicks (field 87 = 0) pass untouched; needs Accessibility.
+- **Wheels become taps.** Each diverted main-wheel notch, or thumb-wheel step (15 units), is a press+release of the direction's button. A direction with no effective binding (`MappingEngine.hasEffectiveBinding`, active layers included) is re-posted as a line scroll, honoring the reverse setting and macOS natural scrolling.
+- **Device settings** (Hardware → Mouse, global UserDefaults): DPI (`0x2201`), per-wheel invert (on-device, so independent of natural scrolling), SmartShift threshold (`0x2110`). Unset values leave the mouse alone.
+- **Volatile state.** Diversion resets when the mouse reconnects, so the session re-applies it on a receiver 0x41 connect notification, a WIRELESS_DEVICE_STATUS (`0x1D4B`) broadcast, or the first report after 45 s of silence over Bluetooth. Stop hands every control and wheel back (DPI and SmartShift stay).
+- **Requests are synchronous** on the session's dedicated run loop, spun in a private mode, and only from queued blocks, never inside an IOKit callback.
+- **Display precedence.** Like the foot pedal, the mouse reaches the mapping engine alongside any gamepad, but is the displayed controller only when nothing else is connected (lowest precedence, so a gamepad or other auxiliary device always wins).
+- `Scripts/probe-mx-master.swift` is a read-only HID++ probe (feature table, controls, DPI, wheel modes).
 
 ---
 

@@ -211,6 +211,9 @@ struct ContentView: View {
 					case 18:
 						WiimoteSettingsView()
 							.scrollContentBackground(.hidden)
+					case 19:
+						MXMasterSettingsView()
+							.scrollContentBackground(.hidden)
 					case 2:
 						JoystickSettingsView(
 							initialOverrideLayerId: selectedLayerId,
@@ -1205,6 +1208,7 @@ enum MainWindowSection: Int, CaseIterable, Identifiable {
 	case ring = 15
 	case triggers = 17
 	case wiimote = 18
+	case mouse = 19
 
     static let hiddenDefaultsKey = "hiddenMainWindowSectionTags"
 
@@ -1220,6 +1224,7 @@ enum MainWindowSection: Int, CaseIterable, Identifiable {
         .input,
 		.ring,
 		.wiimote,
+		.mouse,
         .joysticks,
 		.triggers,
         .touchpad,
@@ -1253,6 +1258,7 @@ enum MainWindowSection: Int, CaseIterable, Identifiable {
         case .input: return "Input"
 		case .ring: return "Ring"
 		case .wiimote: return "Wii Remote"
+		case .mouse: return "Mouse"
         }
     }
 
@@ -1271,7 +1277,7 @@ enum MainWindowSection: Int, CaseIterable, Identifiable {
             return .map
         case .macros, .scripts, .wheel, .keyboard:
             return .automate
-		case .input, .ring, .wiimote, .joysticks, .triggers, .touchpad, .leds, .microphone:
+		case .input, .ring, .wiimote, .mouse, .joysticks, .triggers, .touchpad, .leds, .microphone:
             return .hardware
         case .stats, .history:
             return .activity
@@ -1291,6 +1297,7 @@ enum MainWindowSection: Int, CaseIterable, Identifiable {
         case .input: return "speedometer"
 		case .ring: return "circle.dashed"
 		case .wiimote: return "av.remote"
+		case .mouse: return "computermouse"
         case .keyboard: return "keyboard"
         case .joysticks: return "circle.circle"
 		case .triggers: return "slider.horizontal.3"
@@ -1317,6 +1324,7 @@ enum MainWindowSection: Int, CaseIterable, Identifiable {
         case .input: return ["latency", "realtime", "timing", "mode"]
 		case .ring: return ["oura", "motion", "tilt", "tap", "flick", "bluetooth", "pairing", "calibration", "recenter"]
 		case .wiimote: return ["wii", "wiimote", "nintendo", "pairing", "sync", "tilt", "ir", "pointer", "sensor bar", "sensitivity"]
+		case .mouse: return ["mx master", "logitech", "dpi", "scroll", "wheel", "reverse", "thumb wheel", "smartshift", "sensitivity"]
         case .joysticks: return ["sticks", "deadzone", "sensitivity", "curve", "analog"]
 		case .triggers: return ["MIDI", "CC", "pressure", "continuous", "analog", "music"]
         case .touchpad: return ["trackpad", "gyro", "regions", "quadrants", "pad"]
