@@ -359,6 +359,21 @@ extension ControllerPreviewLayout {
 				pairingButtons: [.mxMasterGesture]
 			)
 
+		case .surfaceDial:
+			return ControllerPairingGuide(
+				title: loc("Connect Your Surface Dial"),
+				tagline: loc("Microsoft Surface Dial over Bluetooth"),
+				systemImage: systemImage,
+				bluetoothSteps: [
+					loc("Pull the magnetic cap off the bottom of the Dial to reach the batteries and the **pairing button** beside them."),
+					loc("Hold the pairing button for **5–7 seconds**, until the light next to it starts flashing."),
+					loc("In **System Settings → Bluetooth**, click **Connect** next to **Surface Dial**."),
+					loc("Snap the cap back on, allow **Input Monitoring** for ControllerKeys, then turn or press the Dial.")
+				],
+				tip: loc("The Dial sleeps when idle and reconnects on your first turn, so the first click after a pause may take a moment. Each 10° click is one step. Pick a rotation preset (Scroll, Zoom, Volume) on the Dial's map, or map each direction yourself. If Karabiner-Elements is running, turn off **Modify events** for the Dial in Karabiner → Devices."),
+				pairingButtons: []
+			)
+
 		case .beamdeskHands:
 			return ControllerPairingGuide(
 				title: loc("Connect Beamdesk Hands"),

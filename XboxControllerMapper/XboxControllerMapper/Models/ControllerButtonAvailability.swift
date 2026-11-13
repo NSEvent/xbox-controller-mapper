@@ -111,6 +111,11 @@ extension ControllerButton {
         ControllerButton.mxMasterButtons.contains(self)
     }
 
+    /// Buttons that exist only on the Surface Dial.
+    var isSurfaceDialOnly: Bool {
+        ControllerButton.surfaceDialButtons.contains(self)
+    }
+
     /// Whether this button represents one of the eight touchpad quadrant
     /// variants (4 regions × {touch, click}). Used by the mapping engine for
     /// dispatch and by UI to know how to render the region group.
@@ -404,7 +409,7 @@ extension ControllerButton {
         allCases.filter {
             !$0.isPlayStationOnly && !$0.isXboxEliteOnly && !$0.isSteamControllerOnly
                 && !$0.isAppleTVRemoteOnly && !$0.isOuraRingOnly && !$0.isBeamdeskHandOnly
-				&& !$0.isS29RingOnly && !$0.isXiaomiRemoteOnly && !$0.isFootPedalOnly && !$0.isMXMasterOnly
+				&& !$0.isS29RingOnly && !$0.isXiaomiRemoteOnly && !$0.isFootPedalOnly && !$0.isMXMasterOnly && !$0.isSurfaceDialOnly
         }
     }
 
@@ -419,7 +424,7 @@ extension ControllerButton {
         allCases.filter {
             !$0.isDualSenseOnly && !$0.isXboxEliteOnly && !$0.isSteamControllerOnly
                 && !$0.isAppleTVRemoteOnly && !$0.isOuraRingOnly && !$0.isBeamdeskHandOnly
-				&& !$0.isS29RingOnly && !$0.isXiaomiRemoteOnly && !$0.isFootPedalOnly && !$0.isMXMasterOnly && $0 != .share
+				&& !$0.isS29RingOnly && !$0.isXiaomiRemoteOnly && !$0.isFootPedalOnly && !$0.isMXMasterOnly && !$0.isSurfaceDialOnly && $0 != .share
         }
     }
 
@@ -429,7 +434,7 @@ extension ControllerButton {
             $0 != .share && !$0.isDualSenseEdgeOnly && !$0.isGestureButton
                 && !$0.isXboxEliteOnly && !$0.isSteamControllerOnly
                 && !$0.isAppleTVRemoteOnly && !$0.isOuraRingOnly && !$0.isBeamdeskHandOnly
-				&& !$0.isS29RingOnly && !$0.isXiaomiRemoteOnly && !$0.isFootPedalOnly && !$0.isMXMasterOnly
+				&& !$0.isS29RingOnly && !$0.isXiaomiRemoteOnly && !$0.isFootPedalOnly && !$0.isMXMasterOnly && !$0.isSurfaceDialOnly
         }
     }
 
@@ -439,7 +444,7 @@ extension ControllerButton {
         allCases.filter {
             !$0.isPlayStationOnly && !$0.isXboxEliteOnly && !$0.isSteamControllerOnly
                 && !$0.isAppleTVRemoteOnly && !$0.isOuraRingOnly && !$0.isBeamdeskHandOnly
-				&& !$0.isS29RingOnly && !$0.isXiaomiRemoteOnly && !$0.isFootPedalOnly && !$0.isMXMasterOnly
+				&& !$0.isS29RingOnly && !$0.isXiaomiRemoteOnly && !$0.isFootPedalOnly && !$0.isMXMasterOnly && !$0.isSurfaceDialOnly
         }
     }
 
@@ -511,6 +516,11 @@ extension ControllerButton {
     static let mxMasterButtons: [ControllerButton] = [
         .mxMasterLeftClick, .mxMasterRightClick, .mxMasterMiddle, .mxMasterBack, .mxMasterForward, .mxMasterGesture, .mxMasterModeShift,
         .mxMasterWheelUp, .mxMasterWheelDown, .mxMasterThumbWheelLeft, .mxMasterThumbWheelRight,
+    ]
+
+    /// The Surface Dial's mappable controls.
+    static let surfaceDialButtons: [ControllerButton] = [
+        .surfaceDialPress, .surfaceDialRotateClockwise, .surfaceDialRotateCounterclockwise,
     ]
 
     /// The diverted HID++ control behind each MX Master button.

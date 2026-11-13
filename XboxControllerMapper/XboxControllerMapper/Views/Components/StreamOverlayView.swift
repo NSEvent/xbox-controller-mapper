@@ -57,6 +57,8 @@ struct StreamOverlayView: View, MappingControllerTypeProviding {
 					footPedalGraphic
 				} else if visualDescriptor.isMXMaster {
 					mxMasterGraphic
+				} else if visualDescriptor.isSurfaceDial {
+					surfaceDialGraphic
 				} else if isAppleTVRemote {
                     appleTVRemoteGraphic
                 } else if isWiimote {
@@ -202,6 +204,16 @@ struct StreamOverlayView: View, MappingControllerTypeProviding {
 		let scale = graphicWidth / size.width
 
 		return MXMasterMinimapView(pressedButtons: controllerService.activeButtons)
+			.frame(width: size.width, height: size.height)
+			.scaleEffect(scale)
+			.frame(width: graphicWidth, height: (size.height * scale).rounded())
+	}
+
+	private var surfaceDialGraphic: some View {
+		let size = SurfaceDialMinimapView.previewSize
+		let scale = graphicWidth / size.width
+
+		return SurfaceDialMinimapView(pressedButtons: controllerService.activeButtons)
 			.frame(width: size.width, height: size.height)
 			.scaleEffect(scale)
 			.frame(width: graphicWidth, height: (size.height * scale).rounded())

@@ -21,6 +21,7 @@ enum ControllerPreviewLayout: String, Codable, CaseIterable, Identifiable {
 	case s29Ring
 	case footPedal
 	case mxMaster
+	case surfaceDial
 	case beamdeskHands
 
 	var id: String { rawValue }
@@ -51,6 +52,7 @@ enum ControllerPreviewLayout: String, Codable, CaseIterable, Identifiable {
 		case .s29Ring: return "S29 Ring"
 		case .footPedal: return FootPedalIdentity.displayName
 		case .mxMaster: return MXMasterIdentity.displayName
+		case .surfaceDial: return SurfaceDialIdentity.displayName
 		case .beamdeskHands: return "Beamdesk Hands"
 		}
 	}
@@ -77,6 +79,7 @@ enum ControllerPreviewLayout: String, Codable, CaseIterable, Identifiable {
 		case .s29Ring: return "Bluetooth button ring"
 		case .footPedal: return "Three-pedal USB foot pedal"
 		case .mxMaster: return "Logitech MX Master 3 / 3S mouse"
+		case .surfaceDial: return "Microsoft Surface Dial"
 		case .beamdeskHands: return "Meta Quest hand tracking"
 		}
 	}
@@ -98,6 +101,7 @@ enum ControllerPreviewLayout: String, Codable, CaseIterable, Identifiable {
 		case .s29Ring: return "circle.circle"
 		case .footPedal: return "shoeprints.fill"
 		case .mxMaster: return "computermouse.fill"
+		case .surfaceDial: return "dial.medium.fill"
 		case .beamdeskHands: return "hand.raised.fingers.spread"
 		}
 	}

@@ -603,6 +603,9 @@ struct ButtonMappingsTab: View {
 		if controllerService.isMXMasterConnected {
 			layouts.insert(.mxMaster)
 		}
+		if controllerService.isSurfaceDialConnected {
+			layouts.insert(.surfaceDial)
+		}
 		if controllerService.isXiaomiRemoteConnected { layouts.insert(.xiaomiRemote) }
 
 		return layouts

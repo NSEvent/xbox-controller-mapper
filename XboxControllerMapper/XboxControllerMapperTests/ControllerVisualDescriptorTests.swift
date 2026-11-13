@@ -37,6 +37,7 @@ final class ControllerVisualDescriptorTests: XCTestCase {
 			.s29Ring: .s29Ring,
 			.footPedal: .footPedal,
 			.mxMaster: .mxMaster,
+			.surfaceDial: .surfaceDial,
 			.beamdeskHands: .beamdeskHands,
 		]
 
@@ -89,6 +90,7 @@ final class ControllerVisualDescriptorTests: XCTestCase {
 			.s29Ring: nil,
 			.footPedal: nil,
 			.mxMaster: nil,
+			.surfaceDial: nil,
 			.beamdeskHands: nil,
 		]
 

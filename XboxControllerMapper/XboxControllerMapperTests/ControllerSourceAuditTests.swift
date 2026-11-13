@@ -30,6 +30,25 @@ final class ControllerSourceAuditTests: MappingEngineTestCase {
 		XCTAssertFalse(controllerService.isConnected)
 	}
 
+	func testSurfaceDialRanksBelowFootPedalAndAboveMXMaster() {
+		controllerService.setMXMasterConnected(true)
+		controllerService.setSurfaceDialConnected(true)
+		XCTAssertTrue(controllerService.isSurfaceDialActiveInputSource, "The Dial outranks the mouse")
+		XCTAssertEqual(ControllerVisualDescriptor.active(using: controllerService).family, .surfaceDial)
+
+		controllerService.setFootPedalConnected(true)
+		XCTAssertTrue(controllerService.isFootPedalActiveInputSource)
+		XCTAssertFalse(controllerService.isSurfaceDialActiveInputSource)
+
+		controllerService.setFootPedalConnected(false)
+		XCTAssertTrue(controllerService.isSurfaceDialActiveInputSource, "The Dial takes the display back")
+
+		controllerService.setSurfaceDialConnected(false)
+		XCTAssertTrue(controllerService.isMXMasterActiveInputSource, "The mouse takes the display back")
+		controllerService.setMXMasterConnected(false)
+		XCTAssertFalse(controllerService.isConnected)
+	}
+
 	func testSteamDeckSharedButtonsFollowSourceWithPedalConnected() async throws {
 		profileManager.bindControllerPreview(to: controllerService)
 		controllerService.setFootPedalConnected(true)

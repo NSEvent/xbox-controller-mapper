@@ -48,6 +48,8 @@ struct PairingMinimapView: View {
 				footPedalMinimap
 			} else if visualDescriptor.isMXMaster {
 				mxMasterMinimap
+			} else if visualDescriptor.isSurfaceDial {
+				surfaceDialMinimap
 			} else if visualDescriptor.isOuraRing {
 				ouraRingMinimap
 			} else if visualDescriptor.isAppleTVRemote {
@@ -146,6 +148,16 @@ struct PairingMinimapView: View {
         let scale = targetWidth / size.width
 
         return MXMasterMinimapView(pressedButtons: pressedButtons)
+            .frame(width: size.width, height: size.height)
+            .scaleEffect(scale)
+            .frame(width: targetWidth, height: (size.height * scale).rounded())
+    }
+
+    private var surfaceDialMinimap: some View {
+        let size = SurfaceDialMinimapView.previewSize
+        let scale = targetWidth / size.width
+
+        return SurfaceDialMinimapView(pressedButtons: pressedButtons)
             .frame(width: size.width, height: size.height)
             .scaleEffect(scale)
             .frame(width: targetWidth, height: (size.height * scale).rounded())

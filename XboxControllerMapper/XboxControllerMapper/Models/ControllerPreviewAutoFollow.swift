@@ -14,6 +14,7 @@ enum ControllerPreviewAutoFollow {
 		// predate explicit source tagging. Shared controls (e.g. D-pad) must tag.
 		if button.isFootPedalOnly { return .footPedal }
 		if button.isMXMasterOnly { return .mxMaster }
+		if button.isSurfaceDialOnly { return .surfaceDial }
 		if button.isXiaomiRemoteOnly { return .xiaomiRemote }
 		if button.isS29RingOnly { return .s29Ring }
 		if button.isOuraRingOnly { return .ouraRing }

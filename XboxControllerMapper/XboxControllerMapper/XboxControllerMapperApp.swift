@@ -101,6 +101,7 @@ final class ServiceContainer {
     let s29RingInputService: S29RingInputService
     let footPedalInputService: FootPedalInputService
     let mxMasterInputService: MXMasterInputService
+    let surfaceDialInputService: SurfaceDialInputService
 	let xiaomiRemoteInputService: XiaomiRemoteInputService
 
     private var cancellables = Set<AnyCancellable>()
@@ -164,6 +165,15 @@ final class ServiceContainer {
         )
         self.mxMasterInputService = mxMasterInputService
         mxMasterInputService.startIfPermitted()
+        // Surface Dial: exclusive open; detents tap the rotation buttons.
+        let surfaceDialInputService = SurfaceDialInputService(
+            controllerService: controllerService,
+            mappingEngine: self.mappingEngine,
+            hardwareMonitoringEnabled: AppRuntime.screenshotVariant == nil
+        )
+        self.surfaceDialInputService = surfaceDialInputService
+        surfaceDialInputService.bindMappingEnabled(self.mappingEngine.$isEnabled)
+        surfaceDialInputService.startIfPermitted()
 		let xiaomiRemoteInputService = XiaomiRemoteInputService(
 			controller: controllerService,
 			hardwareEnabled: AppRuntime.screenshotVariant == nil
@@ -663,6 +673,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 		services.s29RingInputService.stop()
 		services.footPedalInputService.stop()
 		services.mxMasterInputService.stop()
+		services.surfaceDialInputService.stop()
 		services.xiaomiRemoteInputService.stop()
 		services.mappingEngine.shutdown()
 		services.controllerService.cleanup()
@@ -712,6 +723,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             ServiceContainer.shared.s29RingInputService.startIfPermitted()
             ServiceContainer.shared.footPedalInputService.startIfPermitted()
             ServiceContainer.shared.mxMasterInputService.startIfPermitted()
+            ServiceContainer.shared.surfaceDialInputService.startIfPermitted()
 			ServiceContainer.shared.xiaomiRemoteInputService.startIfPermitted()
         }
         permissions.requestBluetoothAction = {

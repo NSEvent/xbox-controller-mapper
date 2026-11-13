@@ -48,6 +48,12 @@ extension ControllerService {
 		}
 	}
 
+	nonisolated func handleSurfaceDialInput(button: ControllerButton, pressed: Bool) {
+		controllerQueue.async { [weak self] in
+			self?.handleButton(button, pressed: pressed, source: .surfaceDial)
+		}
+	}
+
 	nonisolated func handleXiaomiRemoteInput(_ event: XiaomiRemoteButtonEvent) {
 		controllerQueue.async { [weak self] in
 			self?.handleButton(event.button, pressed: event.pressed, source: .xiaomiRemote)

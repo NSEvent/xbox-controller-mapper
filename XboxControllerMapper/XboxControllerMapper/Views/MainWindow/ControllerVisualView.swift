@@ -136,6 +136,7 @@ struct ControllerVisualView: View, ControllerTypeProviding {
 	var isS29Ring: Bool { visualDescriptor.isS29Ring }
 	var isFootPedal: Bool { visualDescriptor.isFootPedal }
 	var isMXMaster: Bool { visualDescriptor.isMXMaster }
+	var isSurfaceDial: Bool { visualDescriptor.isSurfaceDial }
 	var isXiaomiRemote: Bool { visualDescriptor.isXiaomiRemote }
 	var eightBitDoModel: EightBitDoMinimapModel? { visualDescriptor.eightBitDoModel }
 	var isStickless: Bool { visualDescriptor.isStickless }
@@ -218,6 +219,8 @@ struct ControllerVisualView: View, ControllerTypeProviding {
 					footPedalLayout
 				} else if isMXMaster {
 					mxMasterLayout
+				} else if isSurfaceDial {
+					surfaceDialLayout
 				} else if isOuraRing {
 					ouraRingLayout
 				} else if isAppleTVRemote {

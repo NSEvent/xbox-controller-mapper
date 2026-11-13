@@ -159,6 +159,9 @@ enum ControllerButton: String, Codable, CaseIterable, Identifiable, Sendable {
     case mxMasterMiddle, mxMasterBack, mxMasterForward, mxMasterGesture, mxMasterModeShift
     case mxMasterWheelUp, mxMasterWheelDown, mxMasterThumbWheelLeft, mxMasterThumbWheelRight
 
+    // Microsoft Surface Dial. Each 10° detent is a tap of a rotation button.
+    case surfaceDialPress, surfaceDialRotateClockwise, surfaceDialRotateCounterclockwise
+
     // Xiaomi RC003 remote. Directions share the d-pad; other keys retain
     // distinct identities so existing gamepad/Siri profiles are unchanged.
     case xiaomiOK, xiaomiBack, xiaomiHome, xiaomiMenu

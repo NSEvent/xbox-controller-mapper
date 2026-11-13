@@ -15,6 +15,7 @@ The app supports controller families through different input backends, all norma
 | Third-party (8BitDo, Logitech, etc.) | IOKit HID + SDL gamecontrollerdb | 1-second fallback if GameController doesn't claim |
 | Logitech MX Master 3 / 3S | HID++ 2.0 over the mouse's vendor collection, opened shared (never seized) | BT PIDs `0xB023/B028/B034/B043`, or a Unifying/Bolt receiver slot whose name contains "MX Master 3" |
 | Xiaomi Remote 2 Pro (RC003) | Exact-device IOKit keyboard snapshots; exclusive open with a per-device native key translation block for shared mode | BLE VID/PID `0x2717:0x32B8`; 13 verified buttons |
+| Microsoft Surface Dial | Exact-device IOKit, exclusive open on a dedicated HID run loop; report-1 decoder (press bit, signed detent delta) | BLE VID/PID `0x045E:0x091B` |
 
 All controller types feed into the same `MappingEngine` which handles button→action mapping, chords, long hold, double tap, macros, and system commands.
 
@@ -138,6 +139,16 @@ Axes: `leftx`, `lefty`, `rightx`, `righty` (sticks), `lefttrigger`, `righttrigge
 - Callbacks dispatch to `controllerQueue` or main actor as appropriate
 
 ---
+
+## Surface Dial
+
+`Services/SurfaceDial/` opens the Dial exclusively (macOS gives it no native behavior; seizing also keeps the System Wake usage it sends on every press away from the OS). Captured with `Scripts/probe-surface-dial.swift`.
+
+- **Report 1** (`01 BB DDDD …`): byte 1 bit 0 = press (repeats every ~45 ms while held, so only edges are emitted), bit 1 = hand on the dial; bytes 2–3 = signed detent delta (±1 per 10°, 36 per turn). Report 50 (System Control) is ignored.
+- **Rotation** routes per direction from the effective mapping (`SurfaceDialRotationBinding`, active layers included): other actions tap the rotation button once per detent; an unmapped direction or a plain Scroll Up/Down mapping (the Scroll presets) goes through `SurfaceDialScrollModel`, never through fixed scroll taps.
+- **Scroll model**: below 18 detents/s each detent posts one 32 px continuous pixel scroll at once; above it, each detent posts half its accelerated distance immediately and eases in the rest (~15 ms), then glides with friction once detents stop. Clockwise moves the page down; natural scrolling doesn't apply to a dial.
+- **Haptics**: output report 1 `[01, repeat, waveform 3 = click, period LE16]`. `IOHIDDeviceSetReport` blocks ~30 ms (one BLE connection interval), so clicks are sent after the step's input on their own queue, coalesced while one is in flight. Toggle: `Config.surfaceDialHapticDetentsKey` (global, default on).
+- **Presets** (`SurfaceDialRotationPreset`) are derived from the two rotation mappings, not stored, so editing either direction shows Custom.
 
 ## MX Master Mouse (HID++)
 

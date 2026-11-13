@@ -339,6 +339,8 @@ struct Config {
     static let mxMasterInvertVerticalWheelKey: String = "mxMasterInvertVerticalWheel"
     static let mxMasterInvertThumbWheelKey: String = "mxMasterInvertThumbWheel"
     static let mxMasterSmartShiftKey: String = "mxMasterSmartShift"
+    /// Surface Dial: haptic click on every rotation step (default on)
+    static let surfaceDialHapticDetentsKey: String = "surfaceDialHapticDetents"
     /// UserDefaults key to enable touchpad debug logging
     static let touchpadDebugLoggingKey: String = "touchpad.debug"
     /// Env var to enable touchpad debug logging

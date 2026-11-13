@@ -1826,8 +1826,14 @@ class MappingEngine: ObservableObject {
 	/// layers included). Lets the MX Master wheel scroll natively in a
 	/// direction that nothing is mapped to.
 	nonisolated func hasEffectiveBinding(for button: ControllerButton) -> Bool {
-		guard let profile = state.lock.withLock({ state.activeProfile }) else { return false }
-		return effectiveMapping(for: button, in: profile)?.hasConfiguredBehavior == true
+		effectiveMappingInActiveProfile(for: button)?.hasConfiguredBehavior == true
+	}
+
+	/// The mapping `button` resolves to right now (active layers included).
+	/// Lets the Surface Dial scroll smoothly for plain Scroll Up/Down mappings.
+	nonisolated func effectiveMappingInActiveProfile(for button: ControllerButton) -> KeyMapping? {
+		guard let profile = state.lock.withLock({ state.activeProfile }) else { return nil }
+		return effectiveMapping(for: button, in: profile)
 	}
 
     /// Get pending tap state for double-tap detection

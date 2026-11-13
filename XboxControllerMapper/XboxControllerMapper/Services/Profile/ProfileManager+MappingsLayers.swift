@@ -45,6 +45,14 @@ extension ProfileManager {
 		updateProfile(targetProfile)
 	}
 
+	/// Seeds both Surface Dial rotation directions; `.custom` leaves them alone.
+	func setSurfaceDialRotationPreset(_ preset: SurfaceDialRotationPreset, in profile: Profile? = nil) {
+		guard preset != .custom, var targetProfile = profile ?? activeProfile else { return }
+
+		preset.apply(to: &targetProfile.buttonMappings)
+		updateProfile(targetProfile)
+	}
+
 	func setOuraMotionOutputMode(_ mode: OuraMotionOutputMode, in profile: Profile? = nil) {
 		guard var targetProfile = profile ?? activeProfile else { return }
 
