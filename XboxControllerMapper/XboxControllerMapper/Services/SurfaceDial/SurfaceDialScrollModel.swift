@@ -48,6 +48,15 @@ nonisolated struct SurfaceDialScrollModel {
 	/// post immediately.
 	mutating func detent(direction: Int, at time: Double) -> Double {
 		let sign = direction >= 0 ? 1.0 : -1.0
+		if Int(sign) != self.direction, isGliding {
+			// Turning back against a glide catches it: everything stops and
+			// this detent is spent on the catch, so the page doesn't lurch the
+			// other way. Further detents scroll normally from a standstill.
+			reset()
+			self.direction = Int(sign)
+			lastDetentTime = time
+			return 0
+		}
 		if Int(sign) != self.direction {
 			// Reversing stops all motion outright, like grabbing a wheel.
 			velocity = 0

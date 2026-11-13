@@ -58,6 +58,50 @@ final class SurfaceDialReportDecoderTests: XCTestCase {
 		XCTAssertEqual(decoder.reset(), [.press(false)])
 		XCTAssertEqual(decoder.reset(), [])
 	}
+
+	func testFineTicksGatherIntoDetents() {
+		var decoder = SurfaceDialReportDecoder(ticksPerDetent: 10)
+		for _ in 0..<9 {
+			XCTAssertEqual(decoder.process(report: report("01 02 ff ff 0a 0b 0c 0d 3a")), [])
+		}
+		XCTAssertEqual(decoder.process(report: report("01 02 ff ff 0a 0b 0c 0d 3a")), [.rotate(-1)])
+		XCTAssertEqual(decoder.process(report: report("01 02 eb ff 0a 0b 0c 0d 3a")), [.rotate(-2)], "-21 ticks")
+		XCTAssertEqual(decoder.process(report: report("01 02 f7 ff 0a 0b 0c 0d 3a")), [.rotate(-1)], "carries the remainder")
+	}
+
+	func testSmallTurnBackIsReportedBeforeADetent() {
+		var decoder = SurfaceDialReportDecoder(ticksPerDetent: 10)
+		_ = decoder.process(report: report("01 02 f6 ff 0a 0b 0c 0d 3a"))
+		XCTAssertEqual(decoder.process(report: report("01 02 01 00 0a 0b 0c 0d 3a")), [.turnedBack], "1° is enough")
+		XCTAssertEqual(decoder.process(report: report("01 02 01 00 0a 0b 0c 0d 3a")), [], "once per reversal")
+		XCTAssertEqual(decoder.process(report: report("01 02 08 00 0a 0b 0c 0d 3a")), [.rotate(1)],
+					   "the new direction counts its detent from where it turned")
+	}
+
+	func testFirstTurnAndStandardResolutionNeverReportTurningBack() {
+		var fine = SurfaceDialReportDecoder(ticksPerDetent: 10)
+		XCTAssertEqual(fine.process(report: report("01 02 05 00 0a 0b 0c 0d 3a")), [])
+		var standard = SurfaceDialReportDecoder()
+		_ = standard.process(report: report("01 02 01 00 0a 0b 0c 0d 3a"))
+		XCTAssertEqual(standard.process(report: report("01 02 fe ff 0a 0b 0c 0d 3a")), [.rotate(-2)])
+	}
+}
+
+final class SurfaceDialResolutionTests: XCTestCase {
+	/// Feature report 1 as read from the Dial (36 steps per turn).
+	private let captured: [UInt8] = [0x01, 0x24, 0x00, 0x00, 0x01, 0x05, 0x50, 0x00]
+
+	func testReadsAndSetsStepsPerTurnKeepingHapticSettings() {
+		XCTAssertEqual(SurfaceDialResolution.stepsPerTurn(in: captured), 36)
+		let fine = SurfaceDialResolution.report(captured, settingStepsPerTurn: SurfaceDialResolution.fineStepsPerTurn)
+		XCTAssertEqual(fine, [0x01, 0x68, 0x01, 0x00, 0x01, 0x05, 0x50, 0x00])
+		XCTAssertEqual(SurfaceDialResolution.fineTicksPerDetent, 10)
+	}
+
+	func testRejectsOtherReports() {
+		XCTAssertNil(SurfaceDialResolution.stepsPerTurn(in: [0x02, 0x24, 0x00]))
+		XCTAssertNil(SurfaceDialResolution.report([0x01], settingStepsPerTurn: 360))
+	}
 }
 
 final class SurfaceDialRotationRouterTests: XCTestCase {
@@ -134,13 +178,38 @@ final class SurfaceDialScrollModelTests: XCTestCase {
 		XCTAssertLessThan(frames, 240, "within about 2 seconds")
 	}
 
-	func testReversingCancelsTheGlide() {
+	func testReversingCatchesTheGlideWithoutScrollingBack() {
 		var model = Model()
 		var time = 0.0
 		for _ in 0..<10 { _ = model.detent(direction: 1, at: time); time += 0.04 }
 		XCTAssertTrue(model.isGliding)
-		XCTAssertEqual(model.detent(direction: -1, at: time), -Model.stepPixels)
+		XCTAssertEqual(model.detent(direction: -1, at: time), 0, "the catching detent doesn't scroll back")
 		XCTAssertFalse(model.isGliding)
+		XCTAssertEqual(model.frame(at: time + 0.1), 0, "nothing keeps coasting")
+		XCTAssertEqual(model.detent(direction: -1, at: time + 0.5), -Model.stepPixels, "then turning back scrolls normally")
+	}
+
+	func testCapturedShortFlickGlidesAndCanBeCaughtMidCoast() {
+		var model = Model()
+		// Two detents 15 ms apart, a captured short flick.
+		_ = model.detent(direction: -1, at: 0)
+		_ = model.detent(direction: -1, at: 0.015)
+		XCTAssertTrue(model.isGliding)
+		var time = 0.015
+		var coasted = 0.0
+		for _ in 0..<12 {
+			time += 1.0 / 120
+			coasted += model.frame(at: time)
+		}
+		XCTAssertLessThan(coasted, -Model.stepPixels * 2, "the flick coasts upward")
+		XCTAssertEqual(model.detent(direction: 1, at: time), 0)
+		XCTAssertFalse(model.isGliding)
+	}
+
+	func testSlowReversalStillStepsImmediately() {
+		var model = Model()
+		XCTAssertEqual(model.detent(direction: 1, at: 0), Model.stepPixels)
+		XCTAssertEqual(model.detent(direction: -1, at: 0.2), -Model.stepPixels, "no glide, so nothing to catch")
 	}
 
 	func testPauseStartsAFreshSlowTurn() {

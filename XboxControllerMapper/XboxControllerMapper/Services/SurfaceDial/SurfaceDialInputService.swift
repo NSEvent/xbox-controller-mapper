@@ -118,6 +118,8 @@ nonisolated final class SurfaceDialHIDSession: @unchecked Sendable {
 	private var scrollModel = SurfaceDialScrollModel()
 	private var glideTimer: CFRunLoopTimer?
 	private var pixelRemainder: Double = 0
+	/// A press that caught a glide; its release is swallowed too.
+	private var pressCaughtGlide = false
 	private let hapticLock = NSLock()
 	private var hapticInFlight = false
 	private var hapticQueued = false
@@ -221,8 +223,9 @@ nonisolated final class SurfaceDialHIDSession: @unchecked Sendable {
 		}
 
 		open = OpenDevice(device: device, reportBuffer: buffer, reportBufferSize: bufferSize)
-		decoder = SurfaceDialReportDecoder()
-		NSLog("[ControllerKeys] Surface Dial opened")
+		let fine = setStepsPerTurn(SurfaceDialResolution.fineStepsPerTurn, on: device)
+		decoder = SurfaceDialReportDecoder(ticksPerDetent: fine ? SurfaceDialResolution.fineTicksPerDetent : 1)
+		NSLog("[ControllerKeys] Surface Dial opened (%@ resolution)", fine ? "fine" : "standard")
 		onConnectionChanged(true)
 	}
 
@@ -237,9 +240,31 @@ nonisolated final class SurfaceDialHIDSession: @unchecked Sendable {
 		onConnectionChanged(false)
 	}
 
+	/// Sets the Dial's rotation resolution and confirms it took. Fine
+	/// resolution is what lets a small turn back catch a glide.
+	@discardableResult
+	private func setStepsPerTurn(_ steps: Int, on device: IOHIDDevice) -> Bool {
+		func readFeature() -> [UInt8]? {
+			var buffer = [UInt8](repeating: 0, count: 16)
+			var length = CFIndex(buffer.count)
+			let result = IOHIDDeviceGetReport(
+				device, kIOHIDReportTypeFeature, CFIndex(SurfaceDialResolution.featureReportID), &buffer, &length
+			)
+			return result == kIOReturnSuccess ? Array(buffer.prefix(length)) : nil
+		}
+		guard let current = readFeature(),
+			  let updated = SurfaceDialResolution.report(current, settingStepsPerTurn: steps) else { return false }
+		if updated != current {
+			IOHIDDeviceSetReport(device, kIOHIDReportTypeFeature, CFIndex(updated[0]), updated, updated.count)
+		}
+		return readFeature().flatMap(SurfaceDialResolution.stepsPerTurn(in:)) == steps
+	}
+
 	private func teardown(_ open: OpenDevice, close: Bool) {
 		IOHIDDeviceRegisterInputReportCallback(open.device, open.reportBuffer, open.reportBufferSize, nil, nil)
 		if close {
+			// Leave the Dial as other apps expect it.
+			setStepsPerTurn(SurfaceDialResolution.standardStepsPerTurn, on: open.device)
 			IOHIDDeviceClose(open.device, IOOptionBits(kIOHIDOptionsTypeSeizeDevice))
 		}
 		IOHIDDeviceUnscheduleFromRunLoop(open.device, CFRunLoopGetCurrent(), CFRunLoopMode.defaultMode.rawValue)
@@ -256,8 +281,19 @@ nonisolated final class SurfaceDialHIDSession: @unchecked Sendable {
 	private func deliver(_ events: [SurfaceDialReportDecoder.Event]) {
 		for event in events {
 			switch event {
+			case .press(true) where scrollModel.isGliding:
+				// Pressing during a glide just stops it, like touching a
+				// trackpad to stop momentum; Press doesn't fire.
+				stopGlide()
+				pressCaughtGlide = true
+			case .press(false) where pressCaughtGlide:
+				pressCaughtGlide = false
 			case .press(let pressed):
 				onButton(.surfaceDialPress, pressed)
+			case .turnedBack:
+				// A small turn against a glide catches it, well before the
+				// turn adds up to a detent.
+				if scrollModel.isGliding { stopGlide() }
 			case .rotate(let detents):
 				let button = SurfaceDialRotationRouter.button(forDetents: detents)
 				for output in SurfaceDialRotationRouter.route(detents: detents, binding: binding(button)) {
