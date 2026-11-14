@@ -331,6 +331,8 @@ final class SurfaceDialMappingTests: MappingEngineTestCase {
 		configure([.surfaceDialRotateClockwise: KeyMapping(keyCode: KeyCodeMapping.volumeUp)])
 		XCTAssertTrue(ControllerButton.surfaceDialRotateClockwise.isDetentStep)
 		XCTAssertFalse(ControllerButton.surfaceDialPress.isDetentStep, "Press can still start a chord")
+		XCTAssertTrue(ControllerButton.mxMasterWheelDown.isDetentStep, "wheel notches are steps too")
+		XCTAssertFalse(ControllerButton.mxMasterBack.isDetentStep)
 		// A quick quarter turn: 9 detents back to back, as the HID thread sends them.
 		for _ in 0..<9 {
 			controllerService.handleSurfaceDialInput(button: .surfaceDialRotateClockwise, pressed: true)

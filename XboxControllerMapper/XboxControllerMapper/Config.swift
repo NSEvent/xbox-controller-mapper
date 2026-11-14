@@ -158,6 +158,11 @@ struct Config {
     /// Duration to hold main key down (milliseconds)
     static let keyPressDuration: useconds_t = 50000  // 50ms
 
+    /// Hold and gap for presses that queued up behind an identical one (a
+    /// fast Dial turn or wheel spin), sent together under one modifier hold
+    static let burstKeyPressDuration: useconds_t = 15000  // 15ms
+    static let burstKeyGap: useconds_t = 10000  // 10ms
+
     /// Delay before releasing modifiers (milliseconds)
     static let preReleaseDelay: useconds_t = 20000  // 20ms
     

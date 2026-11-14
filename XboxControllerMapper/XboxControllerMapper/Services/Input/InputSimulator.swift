@@ -253,6 +253,32 @@ class InputSimulator: InputSimulatorProtocol, @unchecked Sendable {
     /// Lock for protecting shared state
     private let stateLock = NSLock()
 
+    /// A key press queued on keyboardQueue that identical presses may join
+    /// until it starts. (stateLock)
+    private final class PendingKeyPress {
+        let keyCode: CGKeyCode
+        let modifiers: CGEventFlags
+        let modifierSides: ModifierFlags?
+        let ticket: UInt64
+        var count = 1
+        var started = false
+
+        init(keyCode: CGKeyCode, modifiers: CGEventFlags, modifierSides: ModifierFlags?, ticket: UInt64) {
+            self.keyCode = keyCode
+            self.modifiers = modifiers
+            self.modifierSides = modifierSides
+            self.ticket = ticket
+        }
+    }
+    private var pendingKeyPress: PendingKeyPress?
+    /// Bumped by every keyboardQueue enqueue, so a press only joins one that
+    /// is still last in line and never jumps other queued work. (stateLock)
+    private var keyboardTicket: UInt64 = 0
+
+    private func noteKeyboardWork() {
+        stateLock.withLock { keyboardTicket &+= 1 }
+    }
+
     // MARK: - Pointer-Lock (FPS) Relative Mouse Mode
 
     /// Configured mode; pushed in by MappingEngine on profile/settings changes. (stateLock)
@@ -436,6 +462,21 @@ class InputSimulator: InputSimulatorProtocol, @unchecked Sendable {
 
         guard checkAccessibility() else { return }
 
+        // An identical press still waiting at the back of the queue absorbs
+        // this one, so a fast Dial turn of ⌘= steps shares one modifier hold
+        // instead of queueing ~130 ms apiece.
+        stateLock.lock()
+        if let pending = pendingKeyPress, !pending.started, pending.ticket == keyboardTicket,
+           pending.keyCode == keyCode, pending.modifiers == modifiers, pending.modifierSides == modifierSides {
+            pending.count += 1
+            stateLock.unlock()
+            return
+        }
+        keyboardTicket &+= 1
+        let press = PendingKeyPress(keyCode: keyCode, modifiers: modifiers, modifierSides: modifierSides, ticket: keyboardTicket)
+        pendingKeyPress = press
+        stateLock.unlock()
+
         // Run key simulation on dedicated queue
         keyboardQueue.async { [weak self] in
             guard let self = self else { return }
@@ -445,6 +486,9 @@ class InputSimulator: InputSimulatorProtocol, @unchecked Sendable {
             // the dispatch and actual execution.
             self.stateLock.lock()
             let currentHeldModifiers = self.heldModifiers
+            press.started = true
+            let repeats = press.count
+            if self.pendingKeyPress === press { self.pendingKeyPress = nil }
             self.stateLock.unlock()
 
             let modifiersToPress = modifiers.subtracting(currentHeldModifiers)
@@ -476,10 +520,14 @@ class InputSimulator: InputSimulatorProtocol, @unchecked Sendable {
                 usleep(Config.postModifierDelay)
             }
 
-            // Press the main key with all flags active
-            self.postKeyEvent(keyCode: keyCode, keyDown: true, flags: currentFlags)
-            usleep(Config.keyPressDuration)
-            self.postKeyEvent(keyCode: keyCode, keyDown: false, flags: currentFlags)
+            // Press the main key with all flags active (repeated presses
+            // that queued up meanwhile go out as quick taps)
+            for index in 0..<repeats {
+                if index > 0 { usleep(Config.burstKeyGap) }
+                self.postKeyEvent(keyCode: keyCode, keyDown: true, flags: currentFlags)
+                usleep(repeats > 1 ? Config.burstKeyPressDuration : Config.keyPressDuration)
+                self.postKeyEvent(keyCode: keyCode, keyDown: false, flags: currentFlags)
+            }
 
             // Small delay before releasing modifiers
             if !modifiersToPress.isEmpty {
@@ -1761,6 +1809,7 @@ class InputSimulator: InputSimulatorProtocol, @unchecked Sendable {
 
         // Send zoom keyboard shortcut on keyboard queue
         // Option+Command+= (zoom in) or Option+Command+- (zoom out)
+        noteKeyboardWork()
         keyboardQueue.async { [weak self] in
             guard let self = self else { return }
 			guard self.checkAccessibility() else { return }
@@ -2284,6 +2333,7 @@ class InputSimulator: InputSimulatorProtocol, @unchecked Sendable {
 		// Volume and brightness step on key down; a short hold lets a Dial
 		// turn's rapid steps through instead of queueing 50 ms apiece.
 		let hold: useconds_t = KeyCodeMapping.isStepMediaKey(keyCode) ? 10000 : 50000
+		noteKeyboardWork()
 		keyboardQueue.async {
 			self.mediaKeyEventPoster.postMediaKey(keyCode, keyDown: true)
             usleep(hold)
@@ -2366,6 +2416,7 @@ class InputSimulator: InputSimulatorProtocol, @unchecked Sendable {
             return
         }
 
+        noteKeyboardWork()
         keyboardQueue.async { [weak self] in
             guard let self = self else { return }
 

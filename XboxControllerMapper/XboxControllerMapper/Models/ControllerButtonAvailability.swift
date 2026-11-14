@@ -116,11 +116,17 @@ extension ControllerButton {
         ControllerButton.surfaceDialButtons.contains(self)
     }
 
-    /// Instant press-and-release steps (a Dial rotation detent) rather than
-    /// a button someone holds. A turn sends dozens per second, so they skip
-    /// the chord window instead of each waiting it out.
+    /// Instant press-and-release steps (a Dial rotation detent, an MX Master
+    /// wheel notch) rather than a button someone holds. A turn sends dozens
+    /// per second, so they skip the chord window instead of each waiting it out.
     var isDetentStep: Bool {
-        self == .surfaceDialRotateClockwise || self == .surfaceDialRotateCounterclockwise
+        switch self {
+        case .surfaceDialRotateClockwise, .surfaceDialRotateCounterclockwise,
+             .mxMasterWheelUp, .mxMasterWheelDown, .mxMasterThumbWheelLeft, .mxMasterThumbWheelRight:
+            return true
+        default:
+            return false
+        }
     }
 
     /// Whether this button represents one of the eight touchpad quadrant
