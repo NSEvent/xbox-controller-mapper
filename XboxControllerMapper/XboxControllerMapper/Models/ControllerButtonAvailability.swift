@@ -116,6 +116,13 @@ extension ControllerButton {
         ControllerButton.surfaceDialButtons.contains(self)
     }
 
+    /// Instant press-and-release steps (a Dial rotation detent) rather than
+    /// a button someone holds. A turn sends dozens per second, so they skip
+    /// the chord window instead of each waiting it out.
+    var isDetentStep: Bool {
+        self == .surfaceDialRotateClockwise || self == .surfaceDialRotateCounterclockwise
+    }
+
     /// Whether this button represents one of the eight touchpad quadrant
     /// variants (4 regions × {touch, click}). Used by the mapping engine for
     /// dispatch and by UI to know how to render the region group.

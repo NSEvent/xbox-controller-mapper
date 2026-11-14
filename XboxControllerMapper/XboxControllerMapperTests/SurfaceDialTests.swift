@@ -327,6 +327,19 @@ final class SurfaceDialMappingTests: MappingEngineTestCase {
 		XCTAssertTrue(fired, "one press and three detents should fire 1 + 3 key presses; got \(self.mockInputSimulator.events)")
 	}
 
+	func testFastTurnFiresEveryDetentWithoutWaitingForChords() async {
+		configure([.surfaceDialRotateClockwise: KeyMapping(keyCode: KeyCodeMapping.volumeUp)])
+		XCTAssertTrue(ControllerButton.surfaceDialRotateClockwise.isDetentStep)
+		XCTAssertFalse(ControllerButton.surfaceDialPress.isDetentStep, "Press can still start a chord")
+		// A quick quarter turn: 9 detents back to back, as the HID thread sends them.
+		for _ in 0..<9 {
+			controllerService.handleSurfaceDialInput(button: .surfaceDialRotateClockwise, pressed: true)
+			controllerService.handleSurfaceDialInput(button: .surfaceDialRotateClockwise, pressed: false)
+		}
+		let fired = await waitForCondition { self.pressCount(KeyCodeMapping.volumeUp) == 9 }
+		XCTAssertTrue(fired, "every detent steps the volume; got \(self.pressCount(KeyCodeMapping.volumeUp))")
+	}
+
 	func testEffectiveBindingDecidesTapVersusScroll() async {
 		configure([.surfaceDialRotateClockwise: KeyMapping(keyCode: 124)])
 		let resolved = await waitForCondition {

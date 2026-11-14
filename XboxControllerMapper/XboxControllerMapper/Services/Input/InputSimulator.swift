@@ -2281,9 +2281,12 @@ class InputSimulator: InputSimulatorProtocol, @unchecked Sendable {
     // MARK: - Media Key Simulation
 
     private func pressMediaKey(_ keyCode: CGKeyCode) {
+		// Volume and brightness step on key down; a short hold lets a Dial
+		// turn's rapid steps through instead of queueing 50 ms apiece.
+		let hold: useconds_t = KeyCodeMapping.isStepMediaKey(keyCode) ? 10000 : 50000
 		keyboardQueue.async {
 			self.mediaKeyEventPoster.postMediaKey(keyCode, keyDown: true)
-            usleep(50000)  // 50ms hold
+            usleep(hold)
 			self.mediaKeyEventPoster.postMediaKey(keyCode, keyDown: false)
         }
     }

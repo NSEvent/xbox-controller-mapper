@@ -523,6 +523,11 @@ enum KeyCodeMapping {
         (keyCode >= 0xF040 && keyCode <= 0xF041)     // Brightness
     }
 
+    /// Volume and brightness keys: each key down is one step.
+    static func isStepMediaKey(_ keyCode: CGKeyCode) -> Bool {
+        keyCode == volumeUp || keyCode == volumeDown || keyCode == brightnessUp || keyCode == brightnessDown
+    }
+
     /// Media keys whose action is tap-semantic: a sustained NX down makes
     /// macOS scrub/seek instead of firing the discrete action. Fast Forward
     /// and Rewind are deliberately NOT included — their purpose is

@@ -2996,7 +2996,7 @@ class ControllerService: ObservableObject {
         storage.activeButtons.insert(button)
 		storage.publishPhysicalButtonsLocked()
         storage.buttonPressTimestamps[button] = Date()
-        let shouldBypassChordWindow = storage.lowLatencyInputEnabled
+        let shouldBypassChordWindow = (storage.lowLatencyInputEnabled || button.isDetentStep)
             && !storage.chordParticipantButtons.contains(button)
             && storage.capturedButtonsInWindow.isEmpty
         if shouldBypassChordWindow {
