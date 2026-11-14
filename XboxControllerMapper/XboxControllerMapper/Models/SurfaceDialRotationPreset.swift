@@ -10,6 +10,7 @@ enum SurfaceDialRotationPreset: String, CaseIterable, Identifiable {
 	case zoom
 	case zoomReversed
 	case volume
+	case brightness
 	case custom
 
 	var id: String { rawValue }
@@ -24,6 +25,7 @@ enum SurfaceDialRotationPreset: String, CaseIterable, Identifiable {
 		case .zoom: return "Zoom"
 		case .zoomReversed: return "Zoom (Reversed)"
 		case .volume: return "Volume"
+		case .brightness: return "Brightness"
 		case .custom: return "Custom"
 		}
 	}
@@ -35,6 +37,7 @@ enum SurfaceDialRotationPreset: String, CaseIterable, Identifiable {
 		case .zoom: return "Zoom"
 		case .zoomReversed: return "Zoom ⇅"
 		case .volume: return "Volume"
+		case .brightness: return "Brightness"
 		case .custom: return "Custom"
 		}
 	}
@@ -47,6 +50,7 @@ enum SurfaceDialRotationPreset: String, CaseIterable, Identifiable {
 		case .zoom: return "Clockwise zooms in (⌘=)"
 		case .zoomReversed: return "Clockwise zooms out (⌘−)"
 		case .volume: return "Clockwise turns volume up"
+		case .brightness: return "Clockwise brightens the display"
 		case .custom: return "Your own rotation mappings"
 		}
 	}
@@ -73,6 +77,8 @@ enum SurfaceDialRotationPreset: String, CaseIterable, Identifiable {
 			return (clockwise ? KeyCodeMapping.minus : KeyCodeMapping.equal, command)
 		case .volume:
 			return (clockwise ? KeyCodeMapping.volumeUp : KeyCodeMapping.volumeDown, ModifierFlags())
+		case .brightness:
+			return (clockwise ? KeyCodeMapping.brightnessUp : KeyCodeMapping.brightnessDown, ModifierFlags())
 		case .custom:
 			return nil
 		}

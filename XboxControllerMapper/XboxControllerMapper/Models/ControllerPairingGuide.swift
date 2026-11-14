@@ -370,7 +370,7 @@ extension ControllerPreviewLayout {
 					loc("In **System Settings → Bluetooth**, click **Connect** next to **Surface Dial**."),
 					loc("Snap the cap back on, allow **Input Monitoring** for ControllerKeys, then turn or press the Dial.")
 				],
-				tip: loc("The Dial sleeps when idle and reconnects on your first turn, so the first click after a pause may take a moment. Each 10° click is one step. Pick a rotation preset (Scroll, Zoom, Volume) on the Dial's map, or map each direction yourself. If Karabiner-Elements is running, turn off **Modify events** for the Dial in Karabiner → Devices."),
+				tip: loc("The Dial sleeps when idle and reconnects on your first turn, so the first click after a pause may take a moment. Each 10° click is one step. Pick a rotation preset (Scroll, Zoom, Volume, Brightness) on the Dial's map, or map each direction yourself. If Karabiner-Elements is running, turn off **Modify events** for the Dial in Karabiner → Devices."),
 				pairingButtons: []
 			)
 

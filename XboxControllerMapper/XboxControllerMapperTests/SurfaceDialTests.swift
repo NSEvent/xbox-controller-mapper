@@ -359,6 +359,10 @@ final class SurfaceDialRotationPresetTests: XCTestCase {
 
 		SurfaceDialRotationPreset.zoomReversed.apply(to: &mappings)
 		XCTAssertEqual(mappings[.surfaceDialRotateClockwise]?.keyCode, KeyCodeMapping.minus)
+
+		SurfaceDialRotationPreset.brightness.apply(to: &mappings)
+		XCTAssertEqual(mappings[.surfaceDialRotateClockwise]?.keyCode, KeyCodeMapping.brightnessUp)
+		XCTAssertEqual(mappings[.surfaceDialRotateCounterclockwise]?.keyCode, KeyCodeMapping.brightnessDown)
 	}
 
 	func testEditingOneDirectionMakesItCustom() {
