@@ -47,6 +47,9 @@ nonisolated struct SurfaceDialReportDecoder {
 		case rotate(Int)
 		/// The Dial started turning the other way (fine resolution only).
 		case turnedBack
+		/// Raw fine ticks in this report, ahead of any detent they complete
+		/// (fine resolution only), for measuring speed.
+		case motion(ticks: Int)
 	}
 
 	static let inputReportID: UInt8 = 1
@@ -81,6 +84,7 @@ nonisolated struct SurfaceDialReportDecoder {
 	private mutating func rotate(ticks: Int) -> [Event] {
 		var events: [Event] = []
 		let sign = ticks > 0 ? 1 : -1
+		if ticksPerDetent > 1 { events.append(.motion(ticks: ticks)) }
 		if sign != direction {
 			// A fresh direction counts its detents from zero.
 			if direction != 0, ticksPerDetent > 1 { ticksSinceReversal = 0 }

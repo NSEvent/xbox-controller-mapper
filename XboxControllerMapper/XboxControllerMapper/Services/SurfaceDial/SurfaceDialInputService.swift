@@ -279,6 +279,7 @@ nonisolated final class SurfaceDialHIDSession: @unchecked Sendable {
 	}
 
 	private func deliver(_ events: [SurfaceDialReportDecoder.Event]) {
+		let now = CFAbsoluteTimeGetCurrent()
 		for event in events {
 			switch event {
 			case .press(true) where scrollModel.isGliding:
@@ -294,6 +295,8 @@ nonisolated final class SurfaceDialHIDSession: @unchecked Sendable {
 				// A small turn against a glide catches it, well before the
 				// turn adds up to a detent.
 				if scrollModel.isGliding { stopGlide() }
+			case .motion(let ticks):
+				scrollModel.motion(ticks: ticks, ticksPerDetent: decoder.ticksPerDetent, at: now)
 			case .rotate(let detents):
 				let button = SurfaceDialRotationRouter.button(forDetents: detents)
 				for output in SurfaceDialRotationRouter.route(detents: detents, binding: binding(button)) {
@@ -303,7 +306,7 @@ nonisolated final class SurfaceDialHIDSession: @unchecked Sendable {
 						onButton(button, false)
 						if SurfaceDialSettings.hapticDetentsEnabled { playClick() }
 					case .scroll(let scrollDetents):
-						scroll(detents: scrollDetents)
+						scroll(detents: scrollDetents, at: now)
 					}
 				}
 			}
@@ -343,8 +346,7 @@ nonisolated final class SurfaceDialHIDSession: @unchecked Sendable {
 
 	/// Unmapped or plain-scroll detents: discrete steps when turned slowly,
 	/// smooth accelerated gliding when spun (`SurfaceDialScrollModel`).
-	private func scroll(detents: Int) {
-		let now = CFAbsoluteTimeGetCurrent()
+	private func scroll(detents: Int, at now: Double) {
 		for _ in 0..<abs(detents) {
 			postPixels(scrollModel.detent(direction: detents > 0 ? 1 : -1, at: now))
 		}

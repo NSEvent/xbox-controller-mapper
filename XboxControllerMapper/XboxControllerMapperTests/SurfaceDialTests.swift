@@ -62,25 +62,27 @@ final class SurfaceDialReportDecoderTests: XCTestCase {
 	func testFineTicksGatherIntoDetents() {
 		var decoder = SurfaceDialReportDecoder(ticksPerDetent: 10)
 		for _ in 0..<9 {
-			XCTAssertEqual(decoder.process(report: report("01 02 ff ff 0a 0b 0c 0d 3a")), [])
+			XCTAssertEqual(decoder.process(report: report("01 02 ff ff 0a 0b 0c 0d 3a")), [.motion(ticks: -1)])
 		}
-		XCTAssertEqual(decoder.process(report: report("01 02 ff ff 0a 0b 0c 0d 3a")), [.rotate(-1)])
-		XCTAssertEqual(decoder.process(report: report("01 02 eb ff 0a 0b 0c 0d 3a")), [.rotate(-2)], "-21 ticks")
-		XCTAssertEqual(decoder.process(report: report("01 02 f7 ff 0a 0b 0c 0d 3a")), [.rotate(-1)], "carries the remainder")
+		XCTAssertEqual(decoder.process(report: report("01 02 ff ff 0a 0b 0c 0d 3a")), [.motion(ticks: -1), .rotate(-1)])
+		XCTAssertEqual(decoder.process(report: report("01 02 eb ff 0a 0b 0c 0d 3a")), [.motion(ticks: -21), .rotate(-2)])
+		XCTAssertEqual(decoder.process(report: report("01 02 f7 ff 0a 0b 0c 0d 3a")), [.motion(ticks: -9), .rotate(-1)],
+					   "carries the remainder")
 	}
 
 	func testSmallTurnBackIsReportedBeforeADetent() {
 		var decoder = SurfaceDialReportDecoder(ticksPerDetent: 10)
 		_ = decoder.process(report: report("01 02 f6 ff 0a 0b 0c 0d 3a"))
-		XCTAssertEqual(decoder.process(report: report("01 02 01 00 0a 0b 0c 0d 3a")), [.turnedBack], "1° is enough")
-		XCTAssertEqual(decoder.process(report: report("01 02 01 00 0a 0b 0c 0d 3a")), [], "once per reversal")
-		XCTAssertEqual(decoder.process(report: report("01 02 08 00 0a 0b 0c 0d 3a")), [.rotate(1)],
+		XCTAssertEqual(decoder.process(report: report("01 02 01 00 0a 0b 0c 0d 3a")), [.motion(ticks: 1), .turnedBack],
+					   "1° is enough")
+		XCTAssertEqual(decoder.process(report: report("01 02 01 00 0a 0b 0c 0d 3a")), [.motion(ticks: 1)], "once per reversal")
+		XCTAssertEqual(decoder.process(report: report("01 02 08 00 0a 0b 0c 0d 3a")), [.motion(ticks: 8), .rotate(1)],
 					   "the new direction counts its detent from where it turned")
 	}
 
 	func testFirstTurnAndStandardResolutionNeverReportTurningBack() {
 		var fine = SurfaceDialReportDecoder(ticksPerDetent: 10)
-		XCTAssertEqual(fine.process(report: report("01 02 05 00 0a 0b 0c 0d 3a")), [])
+		XCTAssertEqual(fine.process(report: report("01 02 05 00 0a 0b 0c 0d 3a")), [.motion(ticks: 5)])
 		var standard = SurfaceDialReportDecoder()
 		_ = standard.process(report: report("01 02 01 00 0a 0b 0c 0d 3a"))
 		XCTAssertEqual(standard.process(report: report("01 02 fe ff 0a 0b 0c 0d 3a")), [.rotate(-2)])
@@ -210,6 +212,53 @@ final class SurfaceDialScrollModelTests: XCTestCase {
 		var model = Model()
 		XCTAssertEqual(model.detent(direction: 1, at: 0), Model.stepPixels)
 		XCTAssertEqual(model.detent(direction: -1, at: 0.2), -Model.stepPixels, "no glide, so nothing to catch")
+	}
+
+	/// Feeds fine reports (time, ticks) the way the service does: motion
+	/// first, then any detents they complete.
+	private func replay(_ reports: [(Double, Int)], into model: inout Model) -> Double {
+		var remainder = 0
+		var total = 0.0
+		for (time, ticks) in reports {
+			total += model.frame(at: time)
+			model.motion(ticks: ticks, ticksPerDetent: 10, at: time)
+			remainder += ticks
+			let detents = remainder / 10
+			remainder -= detents * 10
+			for _ in 0..<abs(detents) { total += model.detent(direction: detents > 0 ? 1 : -1, at: time) }
+		}
+		return total
+	}
+
+	private func coast(_ model: inout Model, from start: Double) -> Double {
+		var time = start
+		var total = 0.0
+		for _ in 0..<240 {
+			time += 1.0 / 120
+			total += model.frame(at: time)
+		}
+		return total
+	}
+
+	func testCapturedFifteenDegreeFlickGlidesFromItsOnlyDetent() {
+		var model = Model()
+		// A captured 15° flick in 90 ms: one detent, released at ~180°/s.
+		let flick: [(Double, Int)] = [(0, -1), (0.015, -1), (0.030, -1), (0.030, -1), (0.045, -1), (0.045, -2),
+									  (0.060, -1), (0.060, -1), (0.075, -2), (0.075, -1), (0.090, -1), (0.090, -2)]
+		_ = replay(flick, into: &model)
+		XCTAssertTrue(model.isGliding)
+		XCTAssertLessThan(coast(&model, from: 0.090), -Model.stepPixels * 5, "the flick coasts upward")
+		XCTAssertFalse(model.isGliding)
+	}
+
+	func testFineTurnThatSettlesToAStopDoesNotGlide() {
+		var model = Model()
+		// Brisk (~200°/s) then easing off to ~70°/s before letting go.
+		var reports: [(Double, Int)] = (0..<6).map { (Double($0) * 0.015, 3) }
+		reports += (6..<14).map { (Double($0) * 0.015, 1) }
+		_ = replay(reports, into: &model)
+		XCTAssertEqual(coast(&model, from: 13 * 0.015), 0, accuracy: 1, "nothing glides past the last step")
+		XCTAssertFalse(model.isGliding)
 	}
 
 	func testPauseStartsAFreshSlowTurn() {

@@ -32,6 +32,16 @@ nonisolated struct SurfaceDialScrollModel {
 	static let stopVelocity: Double = 40
 	/// A pause longer than this starts a fresh, slow turn.
 	static let rateResetInterval: Double = 0.25
+	/// At fine resolution, speed comes from the 1° ticks over this window
+	/// rather than from gaps between detents, so a flick of only 15–40°
+	/// (1–4 detents, as captured) is measured from its first detent.
+	static let speedWindow: Double = 0.06
+	/// Measured flicks spin from 120°/s. Captured flicks leave the hand at
+	/// 150–350°/s; brisk turns that settle to a stop end near 100°/s.
+	static let fineFastRate: Double = 12
+	/// Ticks arrive every ~15 ms while turning; this long without one means
+	/// the hand let go, and the glide takes the speed it left at.
+	static let releaseInterval: Double = 0.045
 
 	private(set) var rate: Double = 0
 	/// Signed glide velocity in pixels per second, applied once detents stop.
@@ -41,6 +51,11 @@ nonisolated struct SurfaceDialScrollModel {
 	private var direction = 0
 	private var lastDetentTime: Double?
 	private var lastFrameTime: Double?
+	/// Fine ticks (in detents) over the last `speedWindow`.
+	private var recentMotion: [(time: Double, detents: Double)] = []
+	private var motionSign = 0
+	private var lastMotionTime: Double?
+	private var released = false
 
 	var isGliding: Bool { velocity != 0 || pending != 0 }
 
@@ -62,7 +77,10 @@ nonisolated struct SurfaceDialScrollModel {
 			velocity = 0
 			pending = 0
 			rate = 0
-		} else if let last = lastDetentTime {
+		}
+		if let measured = measuredRate(endingAt: time) {
+			rate = measured
+		} else if Int(sign) == self.direction, let last = lastDetentTime {
 			let interval = time - last
 			if interval > Self.rateResetInterval {
 				rate = 0
@@ -73,17 +91,32 @@ nonisolated struct SurfaceDialScrollModel {
 		}
 		self.direction = Int(sign)
 		lastDetentTime = time
+		released = false
 
-		guard rate >= Self.fastRate else {
+		guard let gain = gain(at: rate) else {
 			velocity = 0
 			return sign * Self.stepPixels + flushPending()
 		}
-		let gain = min(1 + Self.accelerationPerRate * (rate - Self.fastRate), Self.maxGain)
 		let impulse = sign * Self.stepPixels * gain
 		pending += impulse * (1 - Self.immediateShare)
 		velocity = sign * rate * Self.stepPixels * gain
 		if lastFrameTime == nil { lastFrameTime = time }
 		return impulse * Self.immediateShare
+	}
+
+	/// Fine-resolution motion: every report's raw ticks, before they add up
+	/// to detents. Only measures speed; detents still do the scrolling.
+	mutating func motion(ticks: Int, ticksPerDetent: Int, at time: Double) {
+		guard ticks != 0 else { return }
+		let sign = ticks > 0 ? 1 : -1
+		if sign != motionSign {
+			recentMotion.removeAll()
+			motionSign = sign
+		}
+		recentMotion.removeAll { $0.time <= time - Self.speedWindow }
+		recentMotion.append((time, Double(abs(ticks)) / Double(max(ticksPerDetent, 1))))
+		lastMotionTime = time
+		released = false
 	}
 
 	/// One display-rate frame: eases in pending detents and, once the Dial
@@ -106,9 +139,22 @@ nonisolated struct SurfaceDialScrollModel {
 				pending = 0
 			}
 		}
-		// Hold the glide while detents keep arriving; coast once they stop.
+		// Hold the glide while the Dial keeps turning; coast once it stops.
+		if velocity != 0, let lastMotionTime, !released, time - lastMotionTime > Self.releaseInterval {
+			// Let go: glide at the speed the hand left at, or not at all if
+			// the turn was already settling to a stop.
+			released = true
+			let releaseRate = measuredRate(endingAt: lastMotionTime) ?? 0
+			if let gain = gain(at: releaseRate) {
+				velocity = Double(direction) * releaseRate * Self.stepPixels * gain
+			} else {
+				velocity = 0
+			}
+		}
 		let expectedInterval = rate > 0 ? 1 / rate : Self.rateResetInterval
-		if velocity != 0, let lastDetentTime, time - lastDetentTime > expectedInterval * 1.5 {
+		let stopped = lastMotionTime.map { released && time - $0 > Self.releaseInterval }
+			?? lastDetentTime.map { time - $0 > expectedInterval * 1.5 } ?? false
+		if velocity != 0, stopped {
 			pixels += velocity * dt
 			velocity *= exp(-dt / Self.glideTimeConstant)
 			if abs(velocity) < Self.stopVelocity { velocity = 0 }
@@ -125,6 +171,26 @@ nonisolated struct SurfaceDialScrollModel {
 		direction = 0
 		lastDetentTime = nil
 		lastFrameTime = nil
+		recentMotion.removeAll()
+		motionSign = 0
+		lastMotionTime = nil
+		released = false
+	}
+
+	/// Detents/s over the fine ticks just before `time`, if the Dial is
+	/// reporting them.
+	private func measuredRate(endingAt time: Double) -> Double? {
+		guard let lastMotionTime, time - lastMotionTime <= Self.speedWindow else { return nil }
+		let detents = recentMotion.filter { $0.time > time - Self.speedWindow && $0.time <= time }
+			.reduce(0) { $0 + $1.detents }
+		return detents / Self.speedWindow
+	}
+
+	/// Distance multiplier for a spin at `rate`, or nil for a plain step.
+	private func gain(at rate: Double) -> Double? {
+		let threshold = lastMotionTime == nil ? Self.fastRate : Self.fineFastRate
+		guard rate >= threshold else { return nil }
+		return min(1 + Self.accelerationPerRate * (rate - threshold), Self.maxGain)
 	}
 
 	/// A slow step after a spin lands any still-easing distance at once.
