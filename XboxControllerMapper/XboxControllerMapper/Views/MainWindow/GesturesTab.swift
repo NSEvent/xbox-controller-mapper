@@ -8,62 +8,6 @@ struct GesturesTab: View {
     var body: some View {
         Form {
             Section {
-                GestureListView(
-                    gestureMappings: profileManager.activeProfile?.gestureMappings ?? [],
-                    onEdit: { gestureType in
-                        editingGestureType = gestureType
-                    },
-                    onClear: { gestureType in
-                        if let mapping = profileManager.gestureMapping(for: gestureType) {
-                            profileManager.removeGesture(mapping)
-                        }
-                    }
-                )
-            } header: {
-                Text("Motion Gestures")
-                    .foregroundColor(.secondary)
-            } footer: {
-                Text("Map quick tilt gestures on a supported controller to actions. Snap the controller top toward you (Tilt Back) or away from you (Tilt Forward).")
-                    .foregroundColor(.secondary.opacity(0.7))
-            }
-
-            Section {
-                SliderRow(
-                    label: "Sensitivity",
-                    value: Binding(
-                        get: { profileManager.activeProfile?.joystickSettings.gestureSensitivity ?? 0.5 },
-                        set: { newValue in
-                            guard var settings = profileManager.activeProfile?.joystickSettings else { return }
-                            settings.gestureSensitivity = newValue
-                            profileManager.updateJoystickSettings(settings)
-                        }
-                    ),
-                    range: 0...1.0,
-                    description: "How easily gestures trigger"
-                )
-
-                SliderRow(
-                    label: "Cooldown",
-                    value: Binding(
-                        get: { profileManager.activeProfile?.joystickSettings.gestureCooldown ?? 0.5 },
-                        set: { newValue in
-                            guard var settings = profileManager.activeProfile?.joystickSettings else { return }
-                            settings.gestureCooldown = newValue
-                            profileManager.updateJoystickSettings(settings)
-                        }
-                    ),
-                    range: 0...1.0,
-                    description: "Wait time between gestures"
-                )
-            } header: {
-                Text("Gesture Detection")
-                    .foregroundColor(.secondary)
-            } footer: {
-                Text("Adjust sensitivity to control how hard you need to snap the controller. Adjust cooldown to control the wait time before another gesture can fire.")
-                    .foregroundColor(.secondary.opacity(0.7))
-            }
-
-            Section {
                 Toggle("Gyro Aiming", isOn: Binding(
                     get: { profileManager.activeProfile?.joystickSettings.gyroAimingEnabled ?? false },
                     set: { newValue in
@@ -129,6 +73,63 @@ struct GesturesTab: View {
                 Text("Tilt the controller to move the mouse cursor. Map any button to the Gyro Toggle, Gyro Hold, or Gyro Pause actions (in the button mapping keyboard, next to the special actions) — they control gyro without sending any keystrokes. Tip: on DualSense, the mute button makes a great Gyro Pause for repositioning.")
                     .foregroundColor(.secondary.opacity(0.7))
             }
+
+            Section {
+                GestureListView(
+                    gestureMappings: profileManager.activeProfile?.gestureMappings ?? [],
+                    onEdit: { gestureType in
+                        editingGestureType = gestureType
+                    },
+                    onClear: { gestureType in
+                        if let mapping = profileManager.gestureMapping(for: gestureType) {
+                            profileManager.removeGesture(mapping)
+                        }
+                    }
+                )
+            } header: {
+                Text("Motion Gestures")
+                    .foregroundColor(.secondary)
+            } footer: {
+                Text("Map quick tilt gestures on a supported controller to actions. Snap the controller top toward you (Tilt Back) or away from you (Tilt Forward).")
+                    .foregroundColor(.secondary.opacity(0.7))
+            }
+
+            Section {
+                SliderRow(
+                    label: "Sensitivity",
+                    value: Binding(
+                        get: { profileManager.activeProfile?.joystickSettings.gestureSensitivity ?? 0.5 },
+                        set: { newValue in
+                            guard var settings = profileManager.activeProfile?.joystickSettings else { return }
+                            settings.gestureSensitivity = newValue
+                            profileManager.updateJoystickSettings(settings)
+                        }
+                    ),
+                    range: 0...1.0,
+                    description: "How easily gestures trigger"
+                )
+
+                SliderRow(
+                    label: "Cooldown",
+                    value: Binding(
+                        get: { profileManager.activeProfile?.joystickSettings.gestureCooldown ?? 0.5 },
+                        set: { newValue in
+                            guard var settings = profileManager.activeProfile?.joystickSettings else { return }
+                            settings.gestureCooldown = newValue
+                            profileManager.updateJoystickSettings(settings)
+                        }
+                    ),
+                    range: 0...1.0,
+                    description: "Wait time between gestures"
+                )
+            } header: {
+                Text("Gesture Detection")
+                    .foregroundColor(.secondary)
+            } footer: {
+                Text("Adjust sensitivity to control how hard you need to snap the controller. Adjust cooldown to control the wait time before another gesture can fire.")
+                    .foregroundColor(.secondary.opacity(0.7))
+            }
+
         }
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)
@@ -138,7 +139,7 @@ struct GesturesTab: View {
     private var activationModeDescription: String {
         switch profileManager.activeProfile?.joystickSettings.gyroActivationMode ?? .focusModifier {
         case .focusModifier:
-            return String(localized: "Gyro aims while the focus-mode modifier is held (legacy behavior).")
+            return String(localized: "Gyro aims while the focus-mode modifier is held. The modifier must come from a controller button mapped to it — holding the key on your keyboard does not count.")
         case .alwaysOn:
             return String(localized: "Gyro always moves the cursor. Bind Gyro Pause to a button to reposition without moving the cursor (ratcheting).")
         case .gyroButton:
