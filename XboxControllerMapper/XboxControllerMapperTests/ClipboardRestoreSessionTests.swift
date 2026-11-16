@@ -73,6 +73,30 @@ final class ClipboardRestoreSessionTests: XCTestCase {
 		XCTAssertEqual(pasteboard.pasteboardItems?.last?.data(forType: .png), image)
 	}
 
+	func testPastesFromTwoQueuesEachPasteTheirOwnTextAndRestoreTheUsersClipboard() {
+		let session = ClipboardRestoreSession(pasteboard: pasteboard)
+		let pasted = NSLock()
+		var seenAtCommandV: [String: String] = [:]
+		let done = expectation(description: "both pastes posted")
+		done.expectedFulfillmentCount = 2
+		for (queue, text) in [("keyboard", "snippet 1"), ("script", "snippet 2")] {
+			DispatchQueue(label: queue).async {
+				session.paste(text, propagationDelay: 0.05, restoreAfter: 0.2) {
+					let onClipboard = self.pasteboard.string(forType: .string) ?? ""
+					pasted.withLock { seenAtCommandV[text] = onClipboard }
+				}
+				done.fulfill()
+			}
+		}
+		wait(for: [done], timeout: 2)
+		XCTAssertEqual(seenAtCommandV, ["snippet 1": "snippet 1", "snippet 2": "snippet 2"])
+
+		let restored = expectation(description: "clipboard restored")
+		DispatchQueue.global().asyncAfter(deadline: .now() + 0.5) { restored.fulfill() }
+		wait(for: [restored], timeout: 2)
+		XCTAssertEqual(pasteboard.string(forType: .string), "user clipboard")
+	}
+
 	func testEmptyClipboardIsRestoredInsteadOfLeavingSnippet() {
 		pasteboard.clearContents()
 		let session = ClipboardRestoreSession(pasteboard: pasteboard)

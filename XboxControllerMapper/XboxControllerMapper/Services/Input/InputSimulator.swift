@@ -2466,13 +2466,11 @@ class InputSimulator: InputSimulatorProtocol, @unchecked Sendable {
 
     private func pasteString(_ text: String) {
         // Write synchronously: NSPasteboard is safe off the main thread, and
-        // dispatching to main raced the fixed delay below — a busy main thread
+        // dispatching to main raced the propagation delay — a busy main thread
         // meant Cmd+V pasted the previous clipboard contents.
-        let pasteboard = NSPasteboard.general
-        pasteboard.clearContents()
-        pasteboard.setString(text, forType: .string)
-        usleep(50000) // 50ms for the pasteboard server to propagate
-        pressKey(CGKeyCode(kVK_ANSI_V), modifiers: .maskCommand)
+        ClipboardRestoreSession.shared.paste(text) {
+            pressKey(CGKeyCode(kVK_ANSI_V), modifiers: .maskCommand)
+        }
     }
 }
 

@@ -338,19 +338,8 @@ class ScriptEngine {
             if self.isTestMode {
                 self.testLogs.append("[paste] \"\(text)\"")
             } else {
-                let pasteboard = NSPasteboard.general
-                let oldContent = pasteboard.string(forType: .string)
-                pasteboard.clearContents()
-                pasteboard.setString(text, forType: .string)
-                let changeCountAfterSet = pasteboard.changeCount
-                // Cmd+V
-                self.inputSimulator.pressKey(9, modifiers: .maskCommand)
-                // Wait for target app to consume the paste
-                usleep(300_000) // 300ms for slow apps
-                // Only restore if clipboard wasn't modified by the user during the delay
-                if pasteboard.changeCount == changeCountAfterSet, let old = oldContent {
-                    pasteboard.clearContents()
-                    pasteboard.setString(old, forType: .string)
+                ClipboardRestoreSession.shared.paste(text) {
+                    self.inputSimulator.pressKey(9, modifiers: .maskCommand)
                 }
             }
         }

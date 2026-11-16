@@ -358,7 +358,6 @@ class OnScreenKeyboardManager: ObservableObject {
     /// Dedicated serial queue for character-by-character typing so Thread.sleep
     /// does not block shared GCD worker threads.
     private nonisolated(unsafe) let typingQueue = DispatchQueue(label: "com.controllerkeys.typing", qos: .userInitiated)
-    private let clipboardSession = ClipboardRestoreSession()
 
     private init() {
 		repairPersistedCursorHideIfNeeded()
@@ -1465,27 +1464,18 @@ class OnScreenKeyboardManager: ObservableObject {
     private func pasteText(_ text: String) {
         NSLog("[OnScreenKeyboard] pasteText: '\(text)'")
 
-        clipboardSession.beginPaste(text)
-
-        // Small delay to ensure clipboard is ready
+        // Write the clipboard on the typing queue, right before its Cmd+V, so
+        // typing or a paste still queued ahead can't paste this text or swap it out.
         typingQueue.async {
-            Thread.sleep(forTimeInterval: 0.05)
-
-            // Simulate Cmd+V to paste
-            let source = CGEventSource(stateID: .hidSystemState)
-
-            if let keyDown = CGEvent(keyboardEventSource: source, virtualKey: 9, keyDown: true),  // 9 = V key
-               let keyUp = CGEvent(keyboardEventSource: source, virtualKey: 9, keyDown: false) {
-                keyDown.flags = .maskCommand
-                keyUp.flags = .maskCommand
-                keyDown.post(tap: .cghidEventTap)
-                keyUp.post(tap: .cghidEventTap)
-            }
-
-            // Restore previous clipboard after a delay
-            Thread.sleep(forTimeInterval: 0.3)
-            DispatchQueue.main.async {
-                self.clipboardSession.endPaste()
+            ClipboardRestoreSession.shared.paste(text) {
+                let source = CGEventSource(stateID: .hidSystemState)
+                if let keyDown = CGEvent(keyboardEventSource: source, virtualKey: 9, keyDown: true),  // 9 = V key
+                   let keyUp = CGEvent(keyboardEventSource: source, virtualKey: 9, keyDown: false) {
+                    keyDown.flags = .maskCommand
+                    keyUp.flags = .maskCommand
+                    keyDown.post(tap: .cghidEventTap)
+                    keyUp.post(tap: .cghidEventTap)
+                }
             }
         }
     }
