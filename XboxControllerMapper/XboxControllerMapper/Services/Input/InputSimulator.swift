@@ -660,6 +660,8 @@ class InputSimulator: InputSimulatorProtocol, @unchecked Sendable {
             // Never post a local key-up for a key this Mac never saw go down.
             _ = UniversalControlMouseRelay.shared.sendKeyUp(keyCode)
             return
+        case .releasedOnPeer:
+            return
         case .local:
             break
         case nil:
@@ -862,11 +864,13 @@ class InputSimulator: InputSimulatorProtocol, @unchecked Sendable {
         let mask = KeyCodeMapping.modifierFlag(for: keyCode)
         guard !mask.isEmpty else { return }
 
-        if !splitModifierRelease(mask).remote.isEmpty {
+        let routes = splitModifierRelease(mask)
+        if !routes.remote.isEmpty {
             _ = UniversalControlMouseRelay.shared.sendKeyUp(keyCode)
             recordReleasedModifier(mask)
             return
         }
+        guard !routes.local.isEmpty else { return }
 
         guard checkAccessibility() else { return }
         guard let source = eventSource else { return }
@@ -1021,7 +1025,8 @@ class InputSimulator: InputSimulatorProtocol, @unchecked Sendable {
         }
     }
 
-    /// Splits a modifier release by the route each mask was held on.
+    /// Splits a modifier release by the route each mask was held on. A mask
+    /// whose peer hold was already released there lands in neither.
     private func splitModifierRelease(_ modifier: CGEventFlags) -> (local: CGEventFlags, remote: CGEventFlags) {
         let relaying = shouldRelayUniversalControlAction()
         stateLock.lock()
@@ -1034,7 +1039,11 @@ class InputSimulator: InputSimulatorProtocol, @unchecked Sendable {
                 totalCount: modifierCounts[mask.rawValue] ?? 0,
                 relaying: relaying
             )
-            if route == .remote { remote.insert(mask) } else { local.insert(mask) }
+            switch route {
+            case .remote: remote.insert(mask)
+            case .local: local.insert(mask)
+            case .releasedOnPeer: break
+            }
         }
         return (local, remote)
     }
