@@ -275,6 +275,9 @@ class ControllerService: ObservableObject {
     /// Bumped by every stop, so a start still waiting on permission or the
     /// device-switch delay knows it was cancelled.
     var micMonitorGeneration = 0
+    /// The system default input before level monitoring switched it to the
+    /// DualSense, restored when monitoring stops.
+    var micInputDeviceBeforeMonitoring: AudioDeviceID?
     #if DEBUG
     /// Replaces the delayed engine start (and the input-device switch) so tests
     /// never touch real audio hardware.

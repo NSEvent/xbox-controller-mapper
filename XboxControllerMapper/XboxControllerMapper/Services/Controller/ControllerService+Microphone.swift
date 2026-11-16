@@ -404,6 +404,16 @@ extension ControllerService {
         micLevelTimer?.invalidate()
         micLevelTimer = nil
         micAudioLevel = 0
+        restoreInputDeviceAfterMonitoring()
+    }
+
+    /// Monitoring borrows the system input; give it back unless the user has
+    /// picked another input since.
+    private func restoreInputDeviceAfterMonitoring() {
+        guard let previous = micInputDeviceBeforeMonitoring else { return }
+        micInputDeviceBeforeMonitoring = nil
+        guard let micDeviceID, getCurrentDefaultInputDevice() == micDeviceID else { return }
+        setDefaultInputDevice(previous)
     }
 
     /// Gets the current default input device
@@ -432,22 +442,12 @@ extension ControllerService {
     /// Sets the DualSense microphone as the system input device for monitoring
     func setDualSenseAsInputDevice() {
         guard let deviceID = micDeviceID else { return }
-
-        var propertyAddress = AudioObjectPropertyAddress(
-            mSelector: kAudioHardwarePropertyDefaultInputDevice,
-            mScope: kAudioObjectPropertyScopeGlobal,
-            mElement: kAudioObjectPropertyElementMain
-        )
-
-        var deviceIDCopy = deviceID
-        let status = AudioObjectSetPropertyData(
-            AudioObjectID(kAudioObjectSystemObject),
-            &propertyAddress,
-            0,
-            nil,
-            UInt32(MemoryLayout<AudioDeviceID>.size),
-            &deviceIDCopy
-        )
+        let previous = getCurrentDefaultInputDevice()
+        guard previous != deviceID else { return }
+        let status = setDefaultInputDevice(deviceID)
+        if status == noErr, micInputDeviceBeforeMonitoring == nil {
+            micInputDeviceBeforeMonitoring = previous
+        }
 
         #if DEBUG
         if status == noErr {
@@ -456,6 +456,25 @@ extension ControllerService {
             print("[Mic] Failed to set DualSense as input: \(status)")
         }
         #endif
+    }
+
+    @discardableResult
+    private func setDefaultInputDevice(_ deviceID: AudioDeviceID) -> OSStatus {
+        var propertyAddress = AudioObjectPropertyAddress(
+            mSelector: kAudioHardwarePropertyDefaultInputDevice,
+            mScope: kAudioObjectPropertyScopeGlobal,
+            mElement: kAudioObjectPropertyElementMain
+        )
+
+        var deviceIDCopy = deviceID
+        return AudioObjectSetPropertyData(
+            AudioObjectID(kAudioObjectSystemObject),
+            &propertyAddress,
+            0,
+            nil,
+            UInt32(MemoryLayout<AudioDeviceID>.size),
+            &deviceIDCopy
+        )
     }
 
     /// Refreshes microphone mute state from the device
