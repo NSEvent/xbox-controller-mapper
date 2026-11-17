@@ -60,6 +60,8 @@ private enum AppleTVRemoteHID {
 		static let voiceCommandUsage: UInt32 = 0x00CF
 		static let systemAppMenuUsage: UInt32 = 0x86
 		static let touchReleaseDelay: TimeInterval = 0.15
+		static let multitouchRetryInterval: TimeInterval = 0.25
+		static let multitouchRetryAttempts = 40
 		static let clickpadButtonReleaseFallbackDelay: TimeInterval = 2.0
 		static let systemEventSuppressionWindow: TimeInterval = 0.50
 		static let cgEventTypeSystemDefinedRawValue: UInt32 = 14
@@ -161,6 +163,7 @@ extension ControllerService {
 		storage.hasAppleTVRemoteHIDActivationDevice = false
 		storage.lock.unlock()
 
+		cancelAppleTVRemoteMultitouchRetry()
 		if appleTVRemoteMultitouchStarted || CKAppleTVRemoteMultitouchIsRunning() {
 			CKAppleTVRemoteMultitouchStop()
 			appleTVRemoteMultitouchStarted = false
@@ -237,6 +240,9 @@ extension ControllerService {
 			NSLog("[ControllerKeys] Apple TV Remote HID monitoring started for buttons: %@",
 				  Self.appleTVRemoteHIDDeviceName(device))
 			activateAppleTVRemoteHIDSessionIfNeeded(device)
+			if !setupAppleTVRemoteMultitouchMonitoring() {
+				scheduleAppleTVRemoteMultitouchRetry()
+			}
 		}
 
 		if Self.isAppleTVRemoteTouchHIDDevice(device) {
@@ -245,6 +251,7 @@ extension ControllerService {
 			}
 			if !setupAppleTVRemoteMultitouchMonitoring() {
 				setupAppleTVRemoteTouchReportCallback(device)
+				scheduleAppleTVRemoteMultitouchRetry()
 			}
 			activateAppleTVRemoteHIDSessionIfNeeded(device)
 		}
@@ -282,6 +289,10 @@ extension ControllerService {
 			releaseAppleTVRemoteTouchIfStillActive()
 		}
 
+		if removedRemoteDevice, appleTVRemoteHIDDevice == nil, appleTVRemoteHIDTouchDevice == nil {
+			cancelAppleTVRemoteMultitouchRetry()
+		}
+
 		if removedRemoteDevice,
 		   appleTVRemoteMultitouchStarted || CKAppleTVRemoteMultitouchIsRunning() {
 			CKAppleTVRemoteMultitouchStop()
@@ -315,6 +326,63 @@ extension ControllerService {
 		}
 		appleTVRemoteMultitouchStarted = started || appleTVRemoteMultitouchStarted
 		return started
+	}
+
+	/// On a fresh Bluetooth connection the remote's HID children match before
+	/// MultitouchSupport attaches its AppleMultitouchDevice, so the first
+	/// MTDeviceCreateList misses the touch surface. Keep retrying for a few
+	/// seconds instead of leaving touch dead until the next app launch.
+	private func scheduleAppleTVRemoteMultitouchRetry(attempt: Int = 1) {
+		if attempt == 1 {
+			guard appleTVRemoteMultitouchRetryWorkItem == nil else { return }
+		}
+		guard attempt <= AppleTVRemoteHID.multitouchRetryAttempts else {
+			appleTVRemoteMultitouchRetryWorkItem = nil
+			NSLog("[ControllerKeys] Apple TV Remote multitouch device never appeared; using HID touch reports")
+			return
+		}
+
+		let workItem = DispatchWorkItem { [weak self] in
+			guard let self, self.appleTVRemoteMultitouchRetryWorkItem != nil else { return }
+			guard self.appleTVRemoteHIDDevice != nil || self.appleTVRemoteHIDTouchDevice != nil else {
+				self.appleTVRemoteMultitouchRetryWorkItem = nil
+				return
+			}
+			if self.setupAppleTVRemoteMultitouchMonitoring() {
+				self.appleTVRemoteMultitouchRetryWorkItem = nil
+				self.detachAppleTVRemoteTouchReportCallback()
+				return
+			}
+			self.scheduleAppleTVRemoteMultitouchRetry(attempt: attempt + 1)
+		}
+		appleTVRemoteMultitouchRetryWorkItem = workItem
+		DispatchQueue.main.asyncAfter(
+			deadline: .now() + AppleTVRemoteHID.multitouchRetryInterval,
+			execute: workItem
+		)
+	}
+
+	private func cancelAppleTVRemoteMultitouchRetry() {
+		appleTVRemoteMultitouchRetryWorkItem?.cancel()
+		appleTVRemoteMultitouchRetryWorkItem = nil
+	}
+
+	/// Multitouch now owns the touch surface; drop the raw HID report fallback
+	/// so the two paths don't both drive the touchpad.
+	private func detachAppleTVRemoteTouchReportCallback() {
+		guard let device = appleTVRemoteHIDTouchDevice,
+			  let buffer = appleTVRemoteHIDTouchReportBuffer else { return }
+		IOHIDDeviceRegisterInputReportCallback(
+			device,
+			buffer,
+			appleTVRemoteHIDTouchReportBufferSize,
+			nil,
+			nil
+		)
+		IOHIDDeviceUnscheduleFromRunLoop(device, CFRunLoopGetCurrent(), CFRunLoopMode.defaultMode.rawValue)
+		buffer.deallocate()
+		appleTVRemoteHIDTouchReportBuffer = nil
+		appleTVRemoteHIDTouchReportBufferSize = 0
 	}
 
 	private func setupAppleTVRemoteTouchReportCallback(_ device: IOHIDDevice) {

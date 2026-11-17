@@ -409,6 +409,7 @@ class ControllerService: ObservableObject {
 	var appleTVRemoteHIDTouchReportBufferSize: Int = 0
 	var appleTVRemoteHIDCallbackContext: UnsafeMutableRawPointer?
 	var appleTVRemoteMultitouchStarted: Bool = false
+	var appleTVRemoteMultitouchRetryWorkItem: DispatchWorkItem?
 	var appleTVRemoteHIDButtonManagerOpenOptions = IOOptionBits(kIOHIDOptionsTypeNone)
 	var appleTVRemoteSystemEventTap: CFMachPort?
 	var appleTVRemoteSystemEventRunLoopSource: CFRunLoopSource?
