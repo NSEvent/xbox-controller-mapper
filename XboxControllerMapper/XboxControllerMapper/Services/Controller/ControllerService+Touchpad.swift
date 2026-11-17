@@ -427,6 +427,27 @@ extension ControllerService {
                 )
                 let shouldHandleAsPreSettleGesture = secondaryFresh && (!storage.isSteamController || preSettleSteamTwoPadGesture)
 
+                // The post-tap cooldown only guards a stationary second tap. Once the
+                // finger travels past click jitter it is a drag, so hand it back to the
+                // cursor instead of freezing the whole touch until lift.
+                if storage.touchpadMovementBlocked && !shouldHandleAsPreSettleGesture {
+                    storage.touchpadFramesSinceTouch += 1
+                    if storage.touchpadFramesSinceTouch <= 2 {
+                        storage.touchpadTouchStartPosition = newPosition
+                    } else {
+                        let distanceFromStart = Double(hypot(
+                            newPosition.x - storage.touchpadTouchStartPosition.x,
+                            newPosition.y - storage.touchpadTouchStartPosition.y
+                        ))
+                        let clickMovementThreshold = storage.isSteamController
+                            ? Config.steamTouchpadClickMovementThreshold
+                            : Config.touchpadClickMovementThreshold
+                        if distanceFromStart >= clickMovementThreshold {
+                            storage.touchpadMovementBlocked = false
+                        }
+                    }
+                }
+
                 if storage.touchpadMovementBlocked || shouldHandleAsPreSettleGesture {
                     storage.pendingTouchpadDelta = nil
                     if shouldHandleAsPreSettleGesture {
