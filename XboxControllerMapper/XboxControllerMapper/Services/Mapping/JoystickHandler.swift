@@ -65,8 +65,7 @@ extension MappingEngine {
         let dt = state.lastJoystickSampleTime > 0 ? now - state.lastJoystickSampleTime : Config.joystickPollInterval
         state.lastJoystickSampleTime = now
 
-        let focusFlags = settings.focusModeModifier.cgEventFlags
-        let isFocusActive = focusFlags.rawValue != 0 && inputSimulator.isHoldingModifiers(focusFlags)
+        let isFocusActive = state.isFocusActiveLocked(settings: settings, inputSimulator: inputSimulator)
         // focusEdge MUST be captured before updateFocusModeState runs — it syncs
         // wasFocusActive on an edge, which would make this comparison always
         // false and re-enable the double-haptic the suppression exists to stop.
@@ -571,8 +570,7 @@ extension MappingEngine {
 		analogPrecisionMultiplier: Double,
 		now: CFAbsoluteTime
     ) {
-        let focusFlags = settings.focusModeModifier.cgEventFlags
-        let isFocusActive = focusFlags.rawValue != 0 && inputSimulator.isHoldingModifiers(focusFlags)
+        let isFocusActive = state.isFocusActiveLocked(settings: settings, inputSimulator: inputSimulator)
 
         if state.focusExitTime > 0 && (now - state.focusExitTime) < Config.focusExitPauseDuration {
             return

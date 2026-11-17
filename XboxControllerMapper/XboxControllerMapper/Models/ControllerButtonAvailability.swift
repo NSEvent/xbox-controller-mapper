@@ -106,6 +106,15 @@ extension ControllerButton {
         }
     }
 
+    /// Buttons that belong to a device other than the gamepad: pedal, mouse,
+    /// dial, remote, rings and hands. Haptics play on the gamepad, so input
+    /// from these must not buzz it. Shared controls (an S29 d-pad press, a
+    /// Wiimote A) carry no identity here and count as gamepad input.
+    var isAuxiliaryDeviceButton: Bool {
+        isFootPedalOnly || isMXMasterOnly || isSurfaceDialOnly || isXiaomiRemoteOnly
+            || isS29RingOnly || isOuraRingOnly || isBeamdeskHandOnly
+    }
+
     /// Buttons that exist only on the MX Master mouse.
     var isMXMasterOnly: Bool {
         ControllerButton.mxMasterButtons.contains(self)

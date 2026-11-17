@@ -242,6 +242,28 @@ extension MappingEngine {
             )
         }
 
+        /// Whether focus mode (slow stick, focus-modifier gyro, its haptics) is
+        /// on. The gamepad must hold the focus modifier itself: Command held by
+        /// a foot pedal mapping is not the gamepad asking for precision. Caller
+        /// must hold `lock`.
+        func isFocusActiveLocked(settings: JoystickSettings, inputSimulator: InputSimulatorProtocol) -> Bool {
+            let focusFlags = settings.focusModeModifier.cgEventFlags
+            return focusFlags.rawValue != 0
+                && inputSimulator.isHoldingModifiers(focusFlags)
+                && gamepadHoldsFocusModifierLocked(focusFlags)
+        }
+
+        /// Whether a gamepad button holds part of the focus modifier. A modifier
+        /// with no held mapping behind it (e.g. relayed from a peer Mac) counts.
+        func gamepadHoldsFocusModifierLocked(_ focusFlags: CGEventFlags) -> Bool {
+            let holders = heldButtons.filter { _, mapping in
+                var flags = mapping.modifiers.cgEventFlags
+                if let keyCode = mapping.keyCode { flags.formUnion(KeyCodeMapping.modifierFlag(for: keyCode)) }
+                return !flags.intersection(focusFlags).isEmpty
+            }
+            return holders.isEmpty || holders.keys.contains { !$0.isAuxiliaryDeviceButton }
+        }
+
         /// Thread-safe reset: acquires the lock, resets all transient state, and releases the lock.
         /// Use this when you are NOT already holding the lock.
         func lockedReset() {

@@ -221,9 +221,7 @@ class MappingEngine: ObservableObject {
                 guard let s = engineState else { return false }
                 return s.lock.withLock {
                     guard let settings = s.joystickSettings else { return false }
-                    let focusFlags = settings.focusModeModifier.cgEventFlags
-                    let isFocusActive = focusFlags.rawValue != 0
-                        && engineInputSimulator.isHoldingModifiers(focusFlags)
+                    let isFocusActive = s.isFocusActiveLocked(settings: settings, inputSimulator: engineInputSimulator)
                     // gyroActiveLocked is the same source of truth the poll tick
                     // uses (incl. the isEnabled/isLocked gates).
                     return s.gyroActiveLocked(isFocusActive: isFocusActive)

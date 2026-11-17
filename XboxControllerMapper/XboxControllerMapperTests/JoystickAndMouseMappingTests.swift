@@ -498,6 +498,48 @@ final class JoystickAndMouseMappingTests: MappingEngineTestCase {
 		controllerService.hapticSessionAcceptedForTesting = nil
 	}
 
+	/// A foot pedal holding Command (the focus modifier) must not put the
+	/// gamepad into focus mode — no slow stick, focus gyro or focus haptics.
+	/// The same modifier held by a gamepad button still does.
+	@MainActor
+	func testPedalHeldFocusModifierDoesNotActivateGamepadFocusMode() async throws {
+		let cmd = ModifierFlags(command: true)
+		do {
+			var settings = JoystickSettings()
+			settings.focusModeModifier = cmd
+			settings.focusModeHapticsEnabled = true
+			let profile = Profile(name: "Pedal Focus", buttonMappings: [
+				.footPedalRight: KeyMapping(keyCode: 50, modifiers: cmd, isHoldModifier: true),
+				.rightBumper: KeyMapping(modifiers: cmd, isHoldModifier: true)
+			], joystickSettings: settings)
+			profileManager.setActiveProfile(profile)
+		}
+		await waitForTasks()
+
+		func focusActive() -> Bool {
+			mappingEngine.state.lock.withLock {
+				guard let settings = mappingEngine.state.joystickSettings else { return false }
+				return mappingEngine.state.isFocusActiveLocked(settings: settings, inputSimulator: mockInputSimulator)
+			}
+		}
+
+		controllerService.handleFootPedalInput(.init(button: .footPedalRight, pressed: true))
+		await waitForTasks()
+		XCTAssertTrue(mockInputSimulator.isHoldingModifiers(.maskCommand), "Pedal still holds Command for the app")
+		XCTAssertFalse(focusActive(), "Pedal-held Command must not enter gamepad focus mode")
+
+		controllerService.buttonPressed(.rightBumper)
+		await waitForTasks()
+		XCTAssertTrue(focusActive(), "Gamepad-held Command enters focus mode")
+
+		controllerService.buttonReleased(.rightBumper)
+		await waitForTasks()
+		XCTAssertFalse(focusActive(), "Releasing the gamepad button leaves focus even while the pedal holds Command")
+
+		controllerService.handleFootPedalInput(.init(button: .footPedalRight, pressed: false))
+		await waitForTasks()
+	}
+
 	@MainActor
 	func testFocusModeGyroCalibrationDelayOnlyCoversActualSteamHaptics() {
 		XCTAssertEqual(
