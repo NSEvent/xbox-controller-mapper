@@ -444,7 +444,7 @@ class InputSimulator: InputSimulatorProtocol, @unchecked Sendable {
 
         // Handle mouse button "key codes"
         if KeyCodeMapping.isMouseButton(keyCode) {
-            pressMouseButton(keyCode)
+            pressMouseButton(keyCode, modifiers: modifiers)
             return
         }
 
@@ -613,7 +613,7 @@ class InputSimulator: InputSimulatorProtocol, @unchecked Sendable {
         stateLock.withLock { heldOutputRoutes.keyPressed(keyCode, route: .local) }
 
         if KeyCodeMapping.isMouseButton(keyCode) {
-            mouseButtonDown(keyCode)
+            mouseButtonDown(keyCode, modifiers: modifiers)
             return
         }
 
@@ -1985,17 +1985,26 @@ class InputSimulator: InputSimulatorProtocol, @unchecked Sendable {
 
     // MARK: - Mouse Button Simulation
 
-    private func pressMouseButton(_ keyCode: CGKeyCode) {
+    private func pressMouseButton(_ keyCode: CGKeyCode, modifiers: CGEventFlags = []) {
         // Both down and up dispatch to the serial mouseQueue, maintaining order
-        mouseButtonDown(keyCode)
-        mouseButtonUp(keyCode)
+        mouseButtonDown(keyCode, modifiers: modifiers)
+        mouseButtonUp(keyCode, modifiers: modifiers)
     }
 
-    private func mouseButtonDown(_ keyCode: CGKeyCode) {
+    /// Modifiers a mouse event must carry, captured when the click is requested.
+    /// Stamping them on the event itself (instead of relying on the held-modifier
+    /// bridge tap, which reads `heldModifiers` later on its own thread) keeps a
+    /// quick ⌘-click from losing ⌘ when the hold is released before the tap runs.
+    private func mouseEventFlags(adding modifiers: CGEventFlags) -> CGEventFlags {
+        stateLock.withLock { heldModifiers }.union(modifiers)
+    }
+
+    private func mouseButtonDown(_ keyCode: CGKeyCode, modifiers: CGEventFlags = []) {
         guard checkAccessibility() else { return }
         guard let source = eventSource else { return }
 
         let (downType, button) = mouseEventType(for: keyCode, down: true)
+        let flags = mouseEventFlags(adding: modifiers)
 
         // Dispatch on mouseQueue so mouse button events and drag events from
         // moveMouse are properly ordered on the same serial queue. Without this,
@@ -2044,6 +2053,7 @@ class InputSimulator: InputSimulatorProtocol, @unchecked Sendable {
                     button: button,
                     clickCount: clickCount,
                     eventNumber: eventNumber,
+                    flags: flags,
                     setCursorPosition: ZoomMouseEventPolicy.shouldSetCursorPositionInIOHIDEvent(
                         zoomActive: zoomActive,
                         category: .buttonDown
@@ -2064,6 +2074,7 @@ class InputSimulator: InputSimulatorProtocol, @unchecked Sendable {
                     event.setIntegerValueField(.mouseEventDeltaX, value: 0)
                     event.setIntegerValueField(.mouseEventDeltaY, value: 0)
                     event.setDoubleValueField(.mouseEventPressure, value: 1.0)
+                    event.flags = flags
                     event.post(tap: .cghidEventTap)
                 } else {
                     NSLog("[InputSimulator] Failed to create mouse-down event for button %d - check Accessibility permissions", button.rawValue)
@@ -2077,11 +2088,12 @@ class InputSimulator: InputSimulatorProtocol, @unchecked Sendable {
         }
     }
 
-    private func mouseButtonUp(_ keyCode: CGKeyCode) {
+    private func mouseButtonUp(_ keyCode: CGKeyCode, modifiers: CGEventFlags = []) {
         guard checkAccessibility() else { return }
         guard let source = eventSource else { return }
 
         let (upType, button) = mouseEventType(for: keyCode, down: false)
+        let flags = mouseEventFlags(adding: modifiers)
 
         mouseQueue.async { [weak self] in
             guard let self = self else { return }
@@ -2110,6 +2122,7 @@ class InputSimulator: InputSimulatorProtocol, @unchecked Sendable {
                     button: button,
                     clickCount: clickCount,
                     eventNumber: eventNumber,
+                    flags: flags,
                     setCursorPosition: ZoomMouseEventPolicy.shouldSetCursorPositionInIOHIDEvent(
                         zoomActive: zoomActive,
                         category: .buttonUp
@@ -2129,6 +2142,7 @@ class InputSimulator: InputSimulatorProtocol, @unchecked Sendable {
                     event.setIntegerValueField(.mouseEventDeltaX, value: 0)
                     event.setIntegerValueField(.mouseEventDeltaY, value: 0)
                     event.setDoubleValueField(.mouseEventPressure, value: 0.0)
+                    event.flags = flags
                     event.post(tap: .cghidEventTap)
                 } else {
                     NSLog("[InputSimulator] Failed to create mouse-up event for button %d - check Accessibility permissions", button.rawValue)
@@ -2268,6 +2282,7 @@ class InputSimulator: InputSimulatorProtocol, @unchecked Sendable {
         button: CGMouseButton,
         clickCount: Int64,
         eventNumber: Int64,
+        flags: CGEventFlags,
         setCursorPosition: Bool
     ) -> Bool {
         guard ensureHIDSystemConnection() else { return false }
@@ -2304,7 +2319,7 @@ class InputSimulator: InputSimulatorProtocol, @unchecked Sendable {
             point,
             &eventData,
             UInt32(kNXEventDataVersion),
-            0,  // eventFlags
+            IOOptionBits(truncatingIfNeeded: flags.rawValue),
             setCursorPosition
                 ? IOOptionBits(kIOHIDSetCursorPosition)
                 : IOOptionBits(0)
