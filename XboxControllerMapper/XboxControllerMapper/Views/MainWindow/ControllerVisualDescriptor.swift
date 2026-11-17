@@ -10,6 +10,9 @@ enum ControllerVisualFamily: Equatable {
 	case dualSenseEdge
 	case dualShock
 	case nintendo
+	/// One Joy-Con held vertically, or a pair: Pro Controller identities
+	/// plus each Joy-Con's SL/SR (see JoyConMapping).
+	case joyCon(JoyConLayout)
 	case steam
 	case eightBitDo(EightBitDoMinimapModel)
 	/// Elite-shaped 8BitDo pad (sticks, triggers, four back paddles). Kept
@@ -103,13 +106,22 @@ struct ControllerVisualDescriptor: Equatable {
 		family == .steam
 	}
 
+	/// Nintendo labels (L/R, ZL/ZR, +/−, Capture, Home): the Pro Controller
+	/// and Joy-Cons, which share its identities.
 	var isNintendo: Bool {
-		family == .nintendo
+		family == .nintendo || isJoyCon
 	}
 
 	var isWiimote: Bool {
 		family == .wiimote
 	}
+
+	var joyConLayout: JoyConLayout? {
+		if case let .joyCon(layout) = family { return layout }
+		return nil
+	}
+
+	var isJoyCon: Bool { joyConLayout != nil }
 
 	var eightBitDoModel: EightBitDoMinimapModel? {
 		if case let .eightBitDo(model) = family {
@@ -132,7 +144,7 @@ struct ControllerVisualDescriptor: Equatable {
 
 	/// The command wheel is driven by the right stick.
 	var supportsCommandWheel: Bool {
-		hasSticks
+		hasSticks && (joyConLayout?.includes(.right) ?? true)
 	}
 
 	var hasTriggers: Bool {
@@ -163,6 +175,10 @@ struct ControllerVisualDescriptor: Equatable {
 			return Set(ControllerButton.appleTVRemoteButtons)
 		case .xiaomiRemote:
 			return Set(ControllerButton.xiaomiRemoteButtons)
+		case let .joyCon(layout):
+			// Only the halves that are connected: a (L) has no face buttons
+			// or right stick, a (R) no d-pad or left stick.
+			return JoyConMapping.supportedButtons(for: layout)
 		case .wiimote:
 			// Eleven physical controls: A, B (trigger), 1, 2, +, −, Home,
 			// d-pad. The power button is hardware-only (hold = remote off)
@@ -220,6 +236,7 @@ struct ControllerVisualDescriptor: Equatable {
 		case .dualSenseEdge: return "DualSense Edge"
 		case .dualShock: return "DualShock 4"
 		case .nintendo: return "Nintendo"
+		case let .joyCon(layout): return layout.displayName
 		case .wiimote: return "Wii Remote"
 		case .steam: return "Steam Controller"
 		case .eightBitDo(.zero2): return "8BitDo Zero 2"
@@ -285,13 +302,18 @@ struct ControllerVisualDescriptor: Equatable {
 			return nil
 		case .beamdeskHands:
 			return nil
-		case .wiimote:
+		case .wiimote, .joyCon:
 			return nil
 		}
 	}
 
 	func shoulderButtons(side: JoystickSide) -> [ControllerButton] {
 		if isAuxiliaryInputDevice || isAppleTVRemote || isWiimote { return [] }
+		if let joyConLayout {
+			let half: JoyConSide = side == .left ? .left : .right
+			guard joyConLayout.includes(half) else { return [] }
+			return side == .left ? [.leftTrigger, .leftBumper] : [.rightTrigger, .rightBumper]
+		}
 		switch side {
 		case .left:
 			return hasTriggers ? [.leftTrigger, .leftBumper] : [.leftBumper]
@@ -302,6 +324,7 @@ struct ControllerVisualDescriptor: Equatable {
 
 	var leftSystemButtons: [ControllerButton] {
 		if isAuxiliaryInputDevice { return [] }
+		if let joyConLayout { return joyConLayout.includes(.left) ? [.view, .share] : [] }
 		var buttons: [ControllerButton] = [.view]
 		if eightBitDoModel != .zero2 {
 			buttons.append(.xbox)
@@ -312,6 +335,7 @@ struct ControllerVisualDescriptor: Equatable {
 	var rightSystemButtons: [ControllerButton] {
 		if isAuxiliaryInputDevice { return [] }
 		if isWiimote { return [.menu] }
+		if let joyConLayout { return joyConLayout.includes(.right) ? [.menu, .xbox] : [] }
 		var buttons: [ControllerButton] = [.menu]
 		if isDualSense {
 			buttons.append(.micMute)
@@ -352,6 +376,12 @@ extension ControllerVisualDescriptor {
 			return ControllerVisualDescriptor(family: .dualShock)
 		case .nintendo:
 			return ControllerVisualDescriptor(family: .nintendo)
+		case .joyConLeft:
+			return ControllerVisualDescriptor(family: .joyCon(.left))
+		case .joyConRight:
+			return ControllerVisualDescriptor(family: .joyCon(.right))
+		case .joyConPair:
+			return ControllerVisualDescriptor(family: .joyCon(.pair))
 		case .steam:
 			return ControllerVisualDescriptor(family: .steam)
 		case .eightBitDoZero2:
@@ -406,6 +436,12 @@ extension ControllerVisualDescriptor {
 			return ControllerVisualDescriptor(family: .dualSenseEdge)
 		case .dualShock:
 			return ControllerVisualDescriptor(family: .dualShock)
+		case .nintendo(.left):
+			return ControllerVisualDescriptor(family: .joyCon(.left))
+		case .nintendo(.right):
+			return ControllerVisualDescriptor(family: .joyCon(.right))
+		case .nintendo(.pair):
+			return ControllerVisualDescriptor(family: .joyCon(.pair))
 		case .nintendo:
 			return ControllerVisualDescriptor(family: .nintendo)
 		case .steam:

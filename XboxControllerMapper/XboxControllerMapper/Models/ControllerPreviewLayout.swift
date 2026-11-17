@@ -8,6 +8,9 @@ enum ControllerPreviewLayout: String, Codable, CaseIterable, Identifiable {
 	case dualSenseEdge
 	case dualShock
 	case nintendo
+	case joyConLeft
+	case joyConRight
+	case joyConPair
 	case wiimote
 	case steam
 	case eightBitDoZero2
@@ -39,6 +42,9 @@ enum ControllerPreviewLayout: String, Codable, CaseIterable, Identifiable {
 		case .dualSenseEdge: return "DualSense Edge"
 		case .dualShock: return "DualShock 4"
 		case .nintendo: return "Nintendo"
+		case .joyConLeft: return "Joy-Con (L)"
+		case .joyConRight: return "Joy-Con (R)"
+		case .joyConPair: return "Joy-Con Pair"
 		case .wiimote: return "Wii Remote"
 		case .steam: return "Steam"
 		case .eightBitDoZero2: return "8BitDo Zero 2"
@@ -65,7 +71,9 @@ enum ControllerPreviewLayout: String, Codable, CaseIterable, Identifiable {
 		case .dualSense: return "PS5"
 		case .dualSenseEdge: return "PS5 (Edge)"
 		case .dualShock: return "PS4"
-		case .nintendo: return "Switch Pro / Joy-Con"
+		case .nintendo: return "Switch Pro / Joy-Con pair"
+		case .joyConLeft, .joyConRight: return "Single Joy-Con, vertical"
+		case .joyConPair: return "Both Joy-Cons (L/R)"
 		case .wiimote: return "Wii Remote (Bluetooth)"
 		case .steam: return "Steam Controller"
 		case .eightBitDoZero2: return "Keychain Bluetooth pad"
@@ -90,6 +98,9 @@ enum ControllerPreviewLayout: String, Codable, CaseIterable, Identifiable {
 		case .xbox, .xboxElite: return "xbox.logo"
 		case .dualSense, .dualSenseEdge, .dualShock: return "playstation.logo"
 		case .nintendo: return "house"
+		case .joyConLeft: return "l.joystick"
+		case .joyConRight: return "r.joystick"
+		case .joyConPair: return "gamecontroller"
 		case .wiimote: return "av.remote"
 		case .steam: return "gamecontroller"
 		case .eightBitDoZero2, .eightBitDoMicro: return "gamecontroller.circle"

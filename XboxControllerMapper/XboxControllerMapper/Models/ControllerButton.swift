@@ -114,6 +114,10 @@ enum ControllerButton: String, Codable, CaseIterable, Identifiable, Sendable {
     case xboxPaddle3              // Back paddle P3 (Elite only)
     case xboxPaddle4              // Back paddle P4 (Elite only)
 
+    // Nintendo Joy-Con rail buttons. Each Joy-Con has its own SL and SR, so a
+    // pair exposes four distinct identities beyond the Pro Controller set.
+    case joyConLeftSL, joyConLeftSR, joyConRightSL, joyConRightSR
+
     // Motion gestures (virtual buttons for logging/stats)
     case gestureTiltBack          // Gyroscope tilt back gesture (DualSense only)
     case gestureTiltForward       // Gyroscope tilt forward gesture (DualSense only)

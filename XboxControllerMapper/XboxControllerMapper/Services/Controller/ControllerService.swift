@@ -354,6 +354,15 @@ class ControllerService: ObservableObject {
     var nintendoHIDManager: IOHIDManager?
     var nintendoHIDRegistrations: [NintendoHIDRegistration] = []
 
+    // Single Joy-Con raw HID input (see ControllerService+JoyConHID). Lives
+    // independently of the active controller so an idle Joy-Con can take over.
+    var joyConHIDManager: IOHIDManager?
+    var joyConHIDRegistrations: [JoyConHIDRegistration] = []
+    var joyConHIDCallbackContext: UnsafeMutableRawPointer?
+    nonisolated let joyConHIDInputTracker = JoyConHIDInputTracker()
+    /// Per-half battery from raw Joy-Con reports (shown separately for a pair).
+    @Published var joyConBatteries: [JoyConSide: JoyConBattery] = [:]
+
     // 8BitDo D-input pad HID monitoring (Home + Star not exposed by GameController)
     var eightBitDoHIDManager: IOHIDManager?
     var eightBitDoHIDRegistrations: [EightBitDoHIDRegistration] = []
@@ -784,7 +793,7 @@ class ControllerService: ObservableObject {
     /// Retained copy of the init-time flag so the permission-gated startups
     /// (`startBluetoothBattery`, `startInputMonitoringHID`) can respect
     /// screenshot/test mode when called later from the onboarding flow.
-    private let hardwareMonitoringEnabled: Bool
+    let hardwareMonitoringEnabled: Bool
 
     /// Guards so the deferred, permission-gated startups are idempotent — they
     /// may run at launch (returning user, permission already granted) or be
@@ -937,6 +946,20 @@ class ControllerService: ObservableObject {
 		if let connectedController {
 			startEightBitDoHIDMonitoringIfNeeded(for: connectedController, reason: "input monitoring start")
 		}
+		// Single Joy-Cons bound to the GameController fallback before the
+		// grant move over to raw HID now. Only the active one re-runs setup
+		// (setup rewrites the shared controller-type state); idle ones just
+		// drop their fallback handlers — raw HID activates them on input.
+		let joyCons = GCController.controllers().filter {
+			Self.joyConLayout(vendorName: $0.vendorName, productCategory: $0.productCategory) != nil
+		}
+		for controller in joyCons {
+			clearGameControllerHandlers(for: controller)
+			if controller === connectedController {
+				setupInputHandlers(for: controller)
+			}
+		}
+		if !joyCons.isEmpty { startJoyConHIDMonitoringIfNeeded() }
         if isConnected {
             guideMonitor.startAsync()
         }
@@ -1055,6 +1078,7 @@ class ControllerService: ObservableObject {
 		batteryMonitor.stopMonitoring()
 		cleanupSteamControllerHIDMonitoring()
 		cleanupWiimoteHIDMonitoring()
+		cleanupJoyConHIDMonitoring()
 		cleanupGenericHIDMonitoring()
 		cleanupAppleTVRemoteHIDMonitoring()
 		stopEliteHelper()
@@ -1171,7 +1195,7 @@ class ControllerService: ObservableObject {
 		activateGameController(controller, reason: "connect")
     }
 
-	private func installGameControllerHandlersIfNeeded(for controller: GCController) {
+	func installGameControllerHandlersIfNeeded(for controller: GCController) {
 		let controllerID = ObjectIdentifier(controller)
 		guard !configuredGameControllerIDs.contains(controllerID) else { return }
 		setupInputHandlers(for: controller)
@@ -1390,6 +1414,7 @@ class ControllerService: ObservableObject {
         stopHaptics()
         cleanupHIDMonitoring()  // Clean up mic button monitoring
         cleanupNintendoHIDMonitoring()  // Clean up Nintendo Home button monitoring
+        cleanupJoyConHIDMonitoring()  // No Joy-Con left to read
         cleanupEightBitDoHIDMonitoring()  // Clean up 8BitDo Home/Star monitoring
         stopEliteHelper()  // Clean up Elite helper process
 
@@ -2083,7 +2108,7 @@ class ControllerService: ObservableObject {
         return !storage.lock.withLock { storage.isSteamController }
     }
 
-	private func prepareGameControllerInput(from controller: GCController, meaningful: Bool) -> Bool {
+	func prepareGameControllerInput(from controller: GCController, meaningful: Bool) -> Bool {
 		if steamHIDActiveDevice != nil {
 			return false
 		}
@@ -2257,7 +2282,7 @@ class ControllerService: ObservableObject {
         UserDefaults.standard.set(false, forKey: Config.lastControllerWasAppleTVRemoteKey)
     }
 
-	    private func setupInputHandlers(for controller: GCController) {
+	    func setupInputHandlers(for controller: GCController) {
         // Log controller info for diagnostics (visible in Console.app)
         NSLog("[ControllerKeys] vendorName=%@  productCategory=%@  extendedGamepad=%@  microGamepad=%@",
               controller.vendorName ?? "(nil)",
@@ -2291,6 +2316,26 @@ class ControllerService: ObservableObject {
         // GameController path the pad takes. No-op in Switch mode (VID 0x057E,
         // handled by the Nintendo HID path instead).
 		startEightBitDoHIDMonitoringIfNeeded(for: controller, reason: "controller setup")
+
+        // Joy-Cons (one, or a combined pair) are read from raw HID: every
+        // control incl. SL/SR, the sticks and battery, in a fixed layout (see
+        // ControllerService+JoyConHID). Checked before extendedGamepad, which
+        // a pair (and on some OS versions a single Joy-Con) also exposes.
+        if let layout = Self.joyConLayout(vendorName: controller.vendorName, productCategory: controller.productCategory) {
+            controllerName = layout.displayName
+            if joyConRawHIDAvailable {
+                clearGameControllerHandlers(for: controller)
+                startJoyConHIDMonitoringIfNeeded()
+                refreshActiveJoyConLayout()  // A pair may have only one half attached
+                NSLog("[ControllerKeys] %@ input via raw HID", layout.displayName)
+                return
+            }
+            NSLog("[ControllerKeys] %@ without Input Monitoring — GameController fallback", layout.displayName)
+            if layout != .pair {
+                setupPhysicalInputProfileHandlers(controller.physicalInputProfile, from: controller)
+                return
+            }
+        }
 
         // Try extendedGamepad first (works for Xbox, DualSense, Pro Controller, paired Joy-Cons)
         guard let gamepad = controller.extendedGamepad else {
@@ -2753,11 +2798,9 @@ class ControllerService: ObservableObject {
         NSLog("[ControllerKeys] Nintendo detected — vendorName=%@  productCategory=%@",
               controller.vendorName ?? "(nil)", controller.productCategory)
 
-        // Check both vendorName and productCategory for L/R — vendorName is "Joy-Con (L)",
-        // productCategory is "Nintendo Switch Joy-Con (L)". Check both for robustness.
-        let combined = vendorName + " " + productCategory
-        let isLeft = combined.contains("(l)") && !combined.contains("(l/r)")
-        let isRight = combined.contains("(r)") && !combined.contains("(l/r)")
+        let layout = Self.joyConLayout(vendorName: controller.vendorName, productCategory: controller.productCategory)
+        let isLeft = layout?.includes(.left) == true
+        let isRight = layout?.includes(.right) == true
         NSLog("[ControllerKeys] Joy-Con L/R detection: isLeft=%d  isRight=%d", isLeft ? 1 : 0, isRight ? 1 : 0)
 
         storage.lock.lock()

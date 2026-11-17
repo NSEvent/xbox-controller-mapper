@@ -42,6 +42,8 @@ extension ControllerButton {
 			return .paddle
 		case .xboxPaddle1, .xboxPaddle2, .xboxPaddle3, .xboxPaddle4:
 			return .paddle
+		case .joyConLeftSL, .joyConLeftSR, .joyConRightSL, .joyConRightSR:
+			return .paddle
 		case .gestureTiltBack, .gestureTiltForward, .gestureSteerLeft, .gestureSteerRight:
 			return .touchpad
 		case .ouraTap, .ouraDoubleTap, .ouraTripleTap, .ouraFiveTap,

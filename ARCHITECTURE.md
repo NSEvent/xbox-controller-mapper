@@ -12,12 +12,54 @@ The app supports controller families through different input backends, all norma
 |----------------|---------|-----------|
 | Xbox (One/Series/360) | GameController framework | Automatic via `GCController` |
 | DualSense (PS5) | GameController framework + IOKit HID (for mic/LEDs/touchpad) | Automatic via `GCController` |
+| Nintendo Joy-Con, single (L or R) or combined pair | GameController for connection/activation + raw IOKit HID input reports (0x30 full / 0x3F simple) for every control, both sticks and battery | `productCategory` "Nintendo Switch Joy-Con (L)" / "(R)" / "(L/R)"; HID VID/PID `0x057E:0x2006` / `0x2007` |
 | Third-party (8BitDo, Logitech, etc.) | IOKit HID + SDL gamecontrollerdb | 1-second fallback if GameController doesn't claim |
 | Logitech MX Master 3 / 3S | HID++ 2.0 over the mouse's vendor collection, opened shared (never seized) | BT PIDs `0xB023/B028/B034/B043`, or a Unifying/Bolt receiver slot whose name contains "MX Master 3" |
 | Xiaomi Remote 2 Pro (RC003) | Exact-device IOKit keyboard snapshots; exclusive open with a per-device native key translation block for shared mode | BLE VID/PID `0x2717:0x32B8`; 13 verified buttons |
 | Microsoft Surface Dial | Exact-device IOKit, exclusive open on a dedicated HID run loop; report-1 decoder (press bit, signed detent delta) | BLE VID/PID `0x045E:0x091B` |
 
 All controller types feed into the same `MappingEngine` which handles button→action mapping, chords, long hold, double tap, macros, and system commands.
+
+---
+
+## Joy-Cons (single or pair)
+
+A Joy-Con works on its own, held vertically like a remote, or with its
+partner. With both connected, macOS combines them into one "Joy-Con (L/R)"
+`GCController`. Joy-Cons keep the Pro Controller's identities, so one
+profile drives a Pro Controller, a pair, or either half. Each half adds its
+own SL and SR (`.joyConLeftSL/SR`, `.joyConRightSL/SR`, `isJoyConOnly`).
+
+- **Input source.** Apple's driver still owns connection and activation
+  (`GCController`), but every control, both sticks and the battery come from a
+  passive, non-exclusive IOKit listener on each Joy-Con
+  (`ControllerService+JoyConHID.swift`), on a dedicated HID run loop.
+  GameController doesn't expose SL/SR, shows a single Joy-Con sideways, and
+  reports 0% battery for Joy-Cons. The listener runs whatever controller is
+  active, so an idle Joy-Con's press can take over through
+  `prepareGameControllerInput`. Reports route to the half's own
+  `GCController`, or to the combined pair it belongs to. Without Input
+  Monitoring, a single Joy-Con falls back to `physicalInputProfile` and a pair
+  to the extended-gamepad (Pro Controller) binding.
+- **Reports** (`JoyConHIDParser.swift`, byte 0 = report ID):
+  - 0x30 full mode: battery in the byte 2 high nibble, buttons at bytes 3/4/5,
+    and 12-bit sticks at 6–8 (L) and 9–11 (R), where up is the high value.
+  - 0x3F simple mode: positional face bits and an 8-way hat in the sideways
+    frame, which is rotated back to vertical.
+  - Layouts come from dekuNukem's Switch reverse-engineering notes and SDL's
+    `SDL_hidapi_switch.c`.
+- **Mapping** (`JoyConMapping`):
+  - (L): d-pad, − → `.view`, Capture → `.share`, L/ZL, left stick.
+  - (R): A/B/X/Y by label, + → `.menu`, Home → `.xbox`, R/ZR, right stick.
+  - ZL/ZR drive the trigger path, the same way a Pro Controller's do.
+- **Calibration** (`JoyConStickCalibration`): the resting sample at connect is
+  the center, and the reach starts at ±1000 counts and widens to what the
+  stick reaches. It doesn't read factory SPI calibration, because those
+  subcommands would compete with Apple's driver.
+- **UI.** The `.joyCon(JoyConLayout)` visual family covers `.left`, `.right`
+  and `.pair`. Its vertical minimap (`ControllerVisualView+JoyCon.swift`) is
+  traced from overhead product photos. It shows one battery per half, from
+  `joyConBatteries`.
 
 ---
 

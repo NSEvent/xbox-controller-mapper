@@ -56,6 +56,8 @@ struct PairingMinimapView: View {
                 appleTVRemoteMinimap
             } else if visualDescriptor.isWiimote {
                 wiimoteMinimap
+            } else if let layout = visualDescriptor.joyConLayout {
+                joyConMinimap(layout: layout)
             } else {
                 gamepadMinimap
             }
@@ -116,6 +118,18 @@ struct PairingMinimapView: View {
         let scale = remoteTargetHeight / size.height
 
         return AppleTVRemoteMinimapView(controllerService: service)
+            .frame(width: size.width, height: size.height)
+            .scaleEffect(scale)
+            .frame(width: (size.width * scale).rounded(), height: remoteTargetHeight)
+    }
+
+    // MARK: - Joy-Con
+
+    private func joyConMinimap(layout: JoyConLayout) -> some View {
+        let size = JoyConMinimapView.previewSize(for: layout)
+        let scale = remoteTargetHeight / size.height
+
+        return JoyConMinimapView(layout: layout, controllerService: service)
             .frame(width: size.width, height: size.height)
             .scaleEffect(scale)
             .frame(width: (size.width * scale).rounded(), height: remoteTargetHeight)

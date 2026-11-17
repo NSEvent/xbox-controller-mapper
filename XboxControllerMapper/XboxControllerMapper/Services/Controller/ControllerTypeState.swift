@@ -136,7 +136,16 @@ struct ControllerPresentationState: Equatable, Sendable {
 
 	var isSingleJoyCon: Bool {
 		guard case let .nintendo(side) = controllerType else { return false }
-		return side.isLeft || side.isRight
+		return side == .left || side == .right
+	}
+
+	var joyConLayout: JoyConLayout? {
+		switch controllerType {
+		case .nintendo(.left): return .left
+		case .nintendo(.right): return .right
+		case .nintendo(.pair): return .pair
+		default: return nil
+		}
 	}
 }
 

@@ -35,7 +35,11 @@ extension ControllerService {
 		let bluetoothLevel = batteryMonitor.batteryLevel
 		let prefersBluetoothBattery = isXbox || (isAppleTVRemote && bluetoothLevel != nil)
 		let controllerBattery = batteryController?.battery
-		if let reading = ControllerBatteryReadingResolver.resolve(
+		if let layout = activeJoyConLayout {
+			let reading = joyConBatteryReading(for: layout)
+			batteryLevel = reading?.level ?? -1
+			batteryState = reading?.state ?? .unknown
+		} else if let reading = ControllerBatteryReadingResolver.resolve(
 			prefersBluetoothBattery: prefersBluetoothBattery,
 			bluetoothLevel: bluetoothLevel,
 			bluetoothIsCharging: batteryMonitor.isCharging,

@@ -227,6 +227,8 @@ struct ControllerVisualView: View, ControllerTypeProviding {
 					appleTVRemoteLayout
 				} else if isWiimote {
 					wiimoteLayout
+				} else if let layout = visualDescriptor.joyConLayout {
+					joyConLayout(layout: layout)
 				} else {
 					standardControllerLayout
 				}

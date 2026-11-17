@@ -116,6 +116,11 @@ extension ControllerButton {
         ControllerButton.surfaceDialButtons.contains(self)
     }
 
+    /// Rail buttons that exist only on Joy-Cons (not the Pro Controller).
+    var isJoyConOnly: Bool {
+        ControllerButton.joyConRailButtons.contains(self)
+    }
+
     /// Instant press-and-release steps (a Dial rotation detent, an MX Master
     /// wheel notch) rather than a button someone holds. A turn sends dozens
     /// per second, so they skip the chord window instead of each waiting it out.
@@ -422,7 +427,7 @@ extension ControllerButton {
         allCases.filter {
             !$0.isPlayStationOnly && !$0.isXboxEliteOnly && !$0.isSteamControllerOnly
                 && !$0.isAppleTVRemoteOnly && !$0.isOuraRingOnly && !$0.isBeamdeskHandOnly
-				&& !$0.isS29RingOnly && !$0.isXiaomiRemoteOnly && !$0.isFootPedalOnly && !$0.isMXMasterOnly && !$0.isSurfaceDialOnly
+				&& !$0.isS29RingOnly && !$0.isXiaomiRemoteOnly && !$0.isFootPedalOnly && !$0.isMXMasterOnly && !$0.isSurfaceDialOnly && !$0.isJoyConOnly
         }
     }
 
@@ -437,7 +442,7 @@ extension ControllerButton {
         allCases.filter {
             !$0.isDualSenseOnly && !$0.isXboxEliteOnly && !$0.isSteamControllerOnly
                 && !$0.isAppleTVRemoteOnly && !$0.isOuraRingOnly && !$0.isBeamdeskHandOnly
-				&& !$0.isS29RingOnly && !$0.isXiaomiRemoteOnly && !$0.isFootPedalOnly && !$0.isMXMasterOnly && !$0.isSurfaceDialOnly && $0 != .share
+				&& !$0.isS29RingOnly && !$0.isXiaomiRemoteOnly && !$0.isFootPedalOnly && !$0.isMXMasterOnly && !$0.isSurfaceDialOnly && !$0.isJoyConOnly && $0 != .share
         }
     }
 
@@ -447,7 +452,7 @@ extension ControllerButton {
             $0 != .share && !$0.isDualSenseEdgeOnly && !$0.isGestureButton
                 && !$0.isXboxEliteOnly && !$0.isSteamControllerOnly
                 && !$0.isAppleTVRemoteOnly && !$0.isOuraRingOnly && !$0.isBeamdeskHandOnly
-				&& !$0.isS29RingOnly && !$0.isXiaomiRemoteOnly && !$0.isFootPedalOnly && !$0.isMXMasterOnly && !$0.isSurfaceDialOnly
+				&& !$0.isS29RingOnly && !$0.isXiaomiRemoteOnly && !$0.isFootPedalOnly && !$0.isMXMasterOnly && !$0.isSurfaceDialOnly && !$0.isJoyConOnly
         }
     }
 
@@ -457,7 +462,7 @@ extension ControllerButton {
         allCases.filter {
             !$0.isPlayStationOnly && !$0.isXboxEliteOnly && !$0.isSteamControllerOnly
                 && !$0.isAppleTVRemoteOnly && !$0.isOuraRingOnly && !$0.isBeamdeskHandOnly
-				&& !$0.isS29RingOnly && !$0.isXiaomiRemoteOnly && !$0.isFootPedalOnly && !$0.isMXMasterOnly && !$0.isSurfaceDialOnly
+				&& !$0.isS29RingOnly && !$0.isXiaomiRemoteOnly && !$0.isFootPedalOnly && !$0.isMXMasterOnly && !$0.isSurfaceDialOnly && !$0.isJoyConOnly
         }
     }
 
@@ -529,6 +534,11 @@ extension ControllerButton {
     static let mxMasterButtons: [ControllerButton] = [
         .mxMasterLeftClick, .mxMasterRightClick, .mxMasterMiddle, .mxMasterBack, .mxMasterForward, .mxMasterGesture, .mxMasterModeShift,
         .mxMasterWheelUp, .mxMasterWheelDown, .mxMasterThumbWheelLeft, .mxMasterThumbWheelRight,
+    ]
+
+    /// SL/SR on each Joy-Con's rail.
+    static let joyConRailButtons: [ControllerButton] = [
+        .joyConLeftSL, .joyConLeftSR, .joyConRightSL, .joyConRightSR,
     ]
 
     /// The Surface Dial's mappable controls.

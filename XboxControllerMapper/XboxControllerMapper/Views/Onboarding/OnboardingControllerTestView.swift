@@ -103,6 +103,9 @@ struct OnboardingControllerTestView: View {
         case .dualSenseEdge: return .dualSenseEdge
         case .dualShock: return .dualShock
         case .nintendo: return .nintendo
+        case .joyCon(.left): return .joyConLeft
+        case .joyCon(.right): return .joyConRight
+        case .joyCon(.pair): return .joyConPair
         case .wiimote: return .wiimote
         case .steam: return .steam
         case .eightBitDo(let model):

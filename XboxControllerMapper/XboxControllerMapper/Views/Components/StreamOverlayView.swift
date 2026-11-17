@@ -63,6 +63,8 @@ struct StreamOverlayView: View, MappingControllerTypeProviding {
                     appleTVRemoteGraphic
                 } else if isWiimote {
                     wiimoteGraphic
+                } else if let layout = visualDescriptor.joyConLayout {
+                    joyConGraphic(layout: layout)
                 } else {
                     controllerGraphic
                 }
@@ -178,6 +180,17 @@ struct StreamOverlayView: View, MappingControllerTypeProviding {
             .frame(width: size.width, height: size.height)
             .scaleEffect(scale)
             .frame(width: graphicWidth, height: height)
+    }
+
+    private func joyConGraphic(layout: JoyConLayout) -> some View {
+        let size = JoyConMinimapView.previewSize(for: layout)
+        let height: CGFloat = 165
+        let scale = height / size.height
+
+        return JoyConMinimapView(layout: layout, controllerService: controllerService)
+            .frame(width: size.width, height: size.height)
+            .scaleEffect(scale)
+            .frame(width: (size.width * scale).rounded(), height: height)
     }
 
 	private var ouraRingGraphic: some View {

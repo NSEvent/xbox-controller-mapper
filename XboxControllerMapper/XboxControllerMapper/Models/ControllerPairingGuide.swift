@@ -202,6 +202,25 @@ extension ControllerPreviewLayout {
                 guideURL: PairingGuideURL.nintendo
             )
 
+        case .joyConLeft, .joyConRight, .joyConPair:
+            let name = self == .joyConLeft ? "Joy-Con (L)" : (self == .joyConRight ? "Joy-Con (R)" : "Joy-Cons")
+            return ControllerPairingGuide(
+                title: String(format: loc("Pair Your %@"), name),
+                tagline: self == .joyConPair
+                    ? loc("Both Joy-Cons together, like a Pro Controller with SL/SR")
+                    : loc("One Joy-Con on its own, held upright like a remote"),
+                systemImage: systemImage,
+                bluetoothSteps: [
+                    loc("Slide the Joy-Con off the Switch, then hold the small **sync button** on its rail (between SL and SR) until the green LEDs run back and forth."),
+                    loc("On your Mac, open **System Settings → Bluetooth**."),
+                    loc("Under **Nearby Devices**, select **Joy-Con (L)** or **Joy-Con (R)** to connect. Pair each Joy-Con separately.")
+                ],
+                wiredNote: nil,
+                tip: loc("Joy-Cons share the Pro Controller's buttons, so one profile works for all three. Each Joy-Con adds its own **SL** and **SR**. With both connected, macOS combines them into **Joy-Con (L/R)**; on its own, each half covers its side of the pad."),
+                nativeSupportNote: loc("Native Joy-Con support requires macOS 13 Ventura or later. Grant Input Monitoring so ControllerKeys can read SL, SR and battery."),
+                guideURL: PairingGuideURL.nintendo
+            )
+
         case .wiimote:
             return ControllerPairingGuide(
                 title: loc("Pair Your Wii Remote"),
