@@ -7,10 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.12.2] - 2026-12-04
+
 ### Added
 
 - **Logitech MX Master 3 / 3S support**: map left and right click, the middle, back, forward, gesture, and mode-shift buttons, and each direction of the main wheel and thumb wheel to any ControllerKeys action, including holds, double taps, chords, sequences, and layers. The pointer is never taken over, and every unmapped button or wheel direction keeps working normally. A new **Hardware → Mouse** tab sets pointer sensitivity (DPI), reverses each wheel independently of macOS natural scrolling, and tunes SmartShift. Works over Bluetooth or a Unifying/Bolt receiver; quit Logi Options+ first.
 - **Microsoft Surface Dial support**: map Press, Rotate Clockwise, and Rotate Counterclockwise to any ControllerKeys action, including holds, chords, sequences, and layers. Each 10° click is one step. Pick a rotation preset (Scroll, Scroll Reversed, Zoom, Zoom Reversed, Volume, Brightness) from the Dial's map, or map each direction yourself. Scrolling moves one step per click when turned slowly and glides smoothly with acceleration on a quick spin, even a short 15° flick; the slightest turn back (1°) or a press stops a glide dead. Rotation actions like Volume, Brightness, and Zoom fire on every click with no chord wait, and a quick turn sends its shortcut steps as one fast burst, so it keeps up. Mapped MX Master scroll and thumb wheel notches skip the chord wait too. An unmapped direction scrolls too. Optional haptic clicks on every rotation step. Includes a three-quarter-view preview and a pairing guide.
+- **Nintendo Switch Joy-Con support**: use a single Joy-Con held vertically or a left/right pair as one controller. Each half shows its own battery, the SL/SR rail buttons are mappable, and a pair keeps working on the remaining half when one powers off.
+- **Azeron Cyborg support**: a drawing of the one-handed keypad that lights up as you press, a **Calibrate Keys** walkthrough that learns which button number each key sends, and left-hand and thumbstick options. Nothing changes until you press Done.
+- **Generic Joystick mode**: button boxes, flight sticks, and other HID joysticks without a known layout connect with their buttons shown by their real numbers (up to 32). Unknown gamepads with more than 12 buttons keep the normal gamepad layout and show the rest under **Extra Buttons**.
+
+### Changed
+
+- **Gyro Aiming is easier to find**: it now sits at the top of the Gestures tab, and the help text explains that the focus-mode modifier must come from a controller button mapping.
+- **Accessibility labels** for list item actions in on-screen keyboard and swipe-typing settings.
+
+### Fixed
+
+- **Apple TV Remote touch surface** now comes back after a Bluetooth reconnect instead of staying dead until relaunch.
+- **Touchpad tap then drag**: a quick swipe right after a tap moves the cursor instead of freezing until you lift (#219).
+- **Foot pedals holding a modifier** no longer trigger gamepad focus mode, so the DualSense doesn't buzz or slow its stick (#218).
+- **Modifier-clicks**: a quick ⌘-click mapping always carries ⌘.
+- **Microphone level meter** puts the system input back the way it was when it stops.
+- **Universal Control**: keys and modifiers released on the other Mac no longer send stray key-ups when the cursor returns.
+- **Clipboard restore**: every paste feature, including instant Type Text and script `paste()`, now restores your clipboard, and overlapping pastes can't paste each other's text.
+- **Connection Guides in Light Mode**: card text is readable again instead of black on the dark cards.
 
 ## [2.12.1] - 2026-11-08
 
