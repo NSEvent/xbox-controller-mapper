@@ -406,6 +406,34 @@ extension ControllerPreviewLayout {
 				tip: loc("Left and right hands are independent inputs, and press/release events support holds, layers, chords, and sequences."),
 				pairingButtons: [.beamdeskLeftThumbTap, .beamdeskRightThumbTap]
 			)
+
+		case .azeronCyborg:
+			return ControllerPairingGuide(
+				title: loc("Connect Your Azeron Cyborg"),
+				tagline: loc("Azeron Cyborg one-handed keypad over USB"),
+				systemImage: systemImage,
+				bluetoothSteps: [
+					loc("Plug the Cyborg into a **USB** port on your Mac."),
+					loc("Allow **Input Monitoring** for ControllerKeys, then enable mapping."),
+					loc("On the Cyborg's map, click **Calibrate Keys** and press each key as it lights up, so the drawing matches your keypad.")
+				],
+				tip: loc("ControllerKeys reads keys that your Azeron profile sets to **joystick buttons**. Keys set to keyboard keys keep typing on their own. The thumbstick works as the left stick and the 4-way rocker as the d-pad."),
+				pairingButtons: []
+			)
+
+		case .hidJoystick:
+			return ControllerPairingGuide(
+				title: loc("Connect a Generic Joystick or Button Box"),
+				tagline: loc("Any USB or Bluetooth joystick with numbered buttons"),
+				systemImage: systemImage,
+				bluetoothSteps: [
+					loc("Plug the device in over **USB**, or pair it in **System Settings → Bluetooth**."),
+					loc("Allow **Input Monitoring** for ControllerKeys, then enable mapping."),
+					loc("Press a button; it appears as **Button 1**, **Button 2** and so on, numbered the way the device reports them.")
+				],
+				tip: loc("The first two axes drive the stick and a hat switch drives the d-pad. Devices with a known controller mapping keep their gamepad layout instead."),
+				pairingButtons: []
+			)
         }
     }
 

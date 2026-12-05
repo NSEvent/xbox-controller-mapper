@@ -167,6 +167,17 @@ Axes: `leftx`, `lefty`, `rightx`, `righty` (sticks), `lefttrigger`, `righttrigge
 - `genericDeviceRemoved()` -- Calls `controllerDisconnected()` for cleanup
 - Generic controllers show Xbox layout in UI (no DualSense-specific features)
 
+### Numbered Buttons (Azeron Cyborg, button boxes)
+
+The inferred gamepad mapping only names b0–b11. `NumberedHIDDevice.resolve` picks one of 3 kinds:
+- `.azeronCyborg`: Azeron Cyborg / Cyborg II (`16D0:113C` / `16D0:12F7`), always, since its keys emit whatever joystick button the user's Azeron profile assigns.
+- `.joystick`: a button box with no SDL row and no stick or hat (fewer than 2 axes, no hat), which the inferred gamepad mapping can't adopt. `canInferMapping` admits these.
+- `.gamepadExtras`: any other device with no SDL row and more than 12 buttons. It keeps the inferred gamepad mapping, so existing profiles don't change, and only buttons past b11 are numbered; the gamepad canvas lists them under "Extra Buttons".
+
+For the first 2 kinds, `GenericHIDController.numberedMapping` leaves every button unnamed, maps the first two axes to the left stick and the hat to the d-pad. Unnamed buttons emit `ControllerButton.hidButton1…32` where N is the button's HID Button-page usage (matching Joystick Mapper and Azeron's numbering). Usages can skip numbers, so `NumberedHIDDevice.buttonNumbers` carries the real list; usages above 32 are not mappable.
+
+The UI families are `.hidJoystick` ("Generic Joystick", numbered grid) and `.azeronCyborg` (`AzeronCyborgMinimapView`, drawn after Azeron's product photos; the stick's hat mode shows as chevrons on its housing). Cyborg keys have no fixed button, so `AzeronCyborgCalibration` stores which button each drawn key sends (UserDefaults, per Mac); unplaced buttons stay mappable under "Other Buttons". The calibration sheet edits a `draft()` that only Done `adopt`s, and mutes mapping with `beginInputPreview`/`endInputPreview`.
+
 ### Database Storage
 
 - Bundled: `Bundle.main.path(forResource: "gamecontrollerdb", ofType: "txt")`

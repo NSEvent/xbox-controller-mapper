@@ -28,6 +28,11 @@ enum ControllerVisualFamily: Equatable {
 	case surfaceDial
 	case beamdeskHands
 	case wiimote
+	/// Generic HID joystick with numbered buttons (button boxes, flight sticks).
+	case hidJoystick
+	/// Azeron Cyborg one-handed keypad: numbered buttons placed on its keys
+	/// by the user's calibration, plus the thumbstick and 4-way rocker.
+	case azeronCyborg
 }
 
 struct ControllerVisualDescriptor: Equatable {
@@ -35,6 +40,9 @@ struct ControllerVisualDescriptor: Equatable {
 	/// A Micro preview may represent a Switch-mode controller. Its Star uses
 	/// the Nintendo Capture mapping; D-input's firmware Turbo key emits none.
 	var eightBitDoStarIsCapture: Bool = false
+	/// The connected numbered-button device. Nil (previews, no device)
+	/// shows all 32 buttons, a stick and a d-pad on the numbered layouts.
+	var hidDevice: NumberedHIDDevice? = nil
 
 	var isAppleTVRemote: Bool {
 		family == .appleTVRemote
@@ -59,6 +67,27 @@ struct ControllerVisualDescriptor: Equatable {
 	var isMXMaster: Bool { family == .mxMaster }
 
 	var isSurfaceDial: Bool { family == .surfaceDial }
+
+	var isHIDJoystick: Bool { family == .hidJoystick }
+
+	var isAzeronCyborg: Bool { family == .azeronCyborg }
+
+	/// Devices whose buttons are numbered HID buttons rather than gamepad names.
+	var usesNumberedButtons: Bool { isHIDJoystick || isAzeronCyborg }
+
+	var numberedButtons: [ControllerButton] {
+		usesNumberedButtons ? (hidDevice?.buttons ?? ControllerButton.numberedHIDButtons) : []
+	}
+
+	/// Buttons an inferred gamepad has beyond the ones it can name.
+	var extraNumberedButtons: [ControllerButton] {
+		guard !usesNumberedButtons, let hidDevice, hidDevice.kind == .gamepadExtras else { return [] }
+		return hidDevice.buttons
+	}
+
+	var numberedHasStick: Bool { hidDevice?.hasStick ?? true }
+
+	var numberedHasHat: Bool { hidDevice?.hasHat ?? true }
 
 	/// Non-gamepad devices with their own canvas: no sticks, triggers,
 	/// shoulders, or system-button rows.
@@ -144,7 +173,7 @@ struct ControllerVisualDescriptor: Equatable {
 
 	/// The command wheel is driven by the right stick.
 	var supportsCommandWheel: Bool {
-		hasSticks && (joyConLayout?.includes(.right) ?? true)
+		hasSticks && !usesNumberedButtons && (joyConLayout?.includes(.right) ?? true)
 	}
 
 	var hasTriggers: Bool {
@@ -152,6 +181,7 @@ struct ControllerVisualDescriptor: Equatable {
 			&& !isAuxiliaryInputDevice
 			&& !isAppleTVRemote
 			&& !isWiimote
+			&& !usesNumberedButtons
 	}
 
 	/// Exact logical controls represented by this descriptor's editor. Keep
@@ -179,6 +209,17 @@ struct ControllerVisualDescriptor: Equatable {
 			// Only the halves that are connected: a (L) has no face buttons
 			// or right stick, a (R) no d-pad or left stick.
 			return JoyConMapping.supportedButtons(for: layout)
+		case .hidJoystick, .azeronCyborg:
+			// One stick (the first two axes) and the hat as a d-pad.
+			var buttons = Set(numberedButtons)
+			if numberedHasHat {
+				buttons.formUnion([.dpadUp, .dpadDown, .dpadLeft, .dpadRight])
+			}
+			if numberedHasStick {
+				buttons.insert(.leftThumbstick)
+				buttons.formUnion(ControllerButton.allCases.filter { $0.joystickSide == .left })
+			}
+			return buttons
 		case .wiimote:
 			// Eleven physical controls: A, B (trigger), 1, 2, +, −, Home,
 			// d-pad. The power button is hardware-only (hold = remote off)
@@ -225,6 +266,7 @@ struct ControllerVisualDescriptor: Equatable {
 			buttons.remove(.leftTrigger)
 			buttons.remove(.rightTrigger)
 		}
+		buttons.formUnion(extraNumberedButtons)
 		return buttons
 	}
 
@@ -252,6 +294,8 @@ struct ControllerVisualDescriptor: Equatable {
 		case .mxMaster: return MXMasterIdentity.displayName
 		case .surfaceDial: return SurfaceDialIdentity.displayName
 		case .beamdeskHands: return "Beamdesk Hands"
+		case .hidJoystick: return "Generic Joystick"
+		case .azeronCyborg: return AzeronCyborgIdentity.displayName
 		}
 	}
 
@@ -302,13 +346,13 @@ struct ControllerVisualDescriptor: Equatable {
 			return nil
 		case .beamdeskHands:
 			return nil
-		case .wiimote, .joyCon:
+		case .wiimote, .joyCon, .hidJoystick, .azeronCyborg:
 			return nil
 		}
 	}
 
 	func shoulderButtons(side: JoystickSide) -> [ControllerButton] {
-		if isAuxiliaryInputDevice || isAppleTVRemote || isWiimote { return [] }
+		if isAuxiliaryInputDevice || isAppleTVRemote || isWiimote || usesNumberedButtons { return [] }
 		if let joyConLayout {
 			let half: JoyConSide = side == .left ? .left : .right
 			guard joyConLayout.includes(half) else { return [] }
@@ -323,7 +367,7 @@ struct ControllerVisualDescriptor: Equatable {
 	}
 
 	var leftSystemButtons: [ControllerButton] {
-		if isAuxiliaryInputDevice { return [] }
+		if isAuxiliaryInputDevice || usesNumberedButtons { return [] }
 		if let joyConLayout { return joyConLayout.includes(.left) ? [.view, .share] : [] }
 		var buttons: [ControllerButton] = [.view]
 		if eightBitDoModel != .zero2 {
@@ -333,7 +377,7 @@ struct ControllerVisualDescriptor: Equatable {
 	}
 
 	var rightSystemButtons: [ControllerButton] {
-		if isAuxiliaryInputDevice { return [] }
+		if isAuxiliaryInputDevice || usesNumberedButtons { return [] }
 		if isWiimote { return [.menu] }
 		if let joyConLayout { return joyConLayout.includes(.right) ? [.menu, .xbox] : [] }
 		var buttons: [ControllerButton] = [.menu]
@@ -412,10 +456,25 @@ extension ControllerVisualDescriptor {
 			return ControllerVisualDescriptor(family: .beamdeskHands)
 		case .wiimote:
 			return ControllerVisualDescriptor(family: .wiimote)
+		case .hidJoystick:
+			return ControllerVisualDescriptor(family: .hidJoystick)
+		case .azeronCyborg:
+			return ControllerVisualDescriptor(family: .azeronCyborg)
 		}
 	}
 
 	static func active(from state: ControllerPresentationState) -> ControllerVisualDescriptor {
+		var descriptor: ControllerVisualDescriptor
+		switch state.numberedHIDDevice?.kind {
+		case .azeronCyborg?: descriptor = ControllerVisualDescriptor(family: .azeronCyborg)
+		case .joystick?: descriptor = ControllerVisualDescriptor(family: .hidJoystick)
+		case .gamepadExtras?, nil: descriptor = gamepad(from: state)
+		}
+		descriptor.hidDevice = state.numberedHIDDevice
+		return descriptor
+	}
+
+	private static func gamepad(from state: ControllerPresentationState) -> ControllerVisualDescriptor {
 		if state.isAppleTVRemote {
 			return ControllerVisualDescriptor(family: .appleTVRemote)
 		}
@@ -504,6 +563,12 @@ extension ControllerVisualDescriptor {
 	) -> ControllerVisualDescriptor {
 		guard var descriptor = concrete(for: previewLayout) else { return active(from: presentationState) }
 		descriptor.eightBitDoStarIsCapture = descriptor.eightBitDoModel == .micro && presentationState.isNintendo
+		// Carry the device's real buttons into its own layout (and a gamepad's
+		// extras into the layout it is shown as), never into other previews.
+		let active = active(from: presentationState)
+		if descriptor.family == active.family {
+			descriptor.hidDevice = active.hidDevice
+		}
 		return descriptor
 	}
 

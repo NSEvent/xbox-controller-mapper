@@ -171,6 +171,14 @@ enum ControllerButton: String, Codable, CaseIterable, Identifiable, Sendable {
     case xiaomiOK, xiaomiBack, xiaomiHome, xiaomiMenu
     case xiaomiVolumeUp, xiaomiVolumeDown, xiaomiTV, xiaomiMicrophone, xiaomiPower
 
+    // Numbered buttons on generic HID joysticks (Azeron keypads, button boxes,
+    // flight sticks). N is the HID Button-page usage, so "Button 1" matches
+    // the numbering in Joystick Mapper and the device makers' own software.
+    case hidButton1, hidButton2, hidButton3, hidButton4, hidButton5, hidButton6, hidButton7, hidButton8
+    case hidButton9, hidButton10, hidButton11, hidButton12, hidButton13, hidButton14, hidButton15, hidButton16
+    case hidButton17, hidButton18, hidButton19, hidButton20, hidButton21, hidButton22, hidButton23, hidButton24
+    case hidButton25, hidButton26, hidButton27, hidButton28, hidButton29, hidButton30, hidButton31, hidButton32
+
     var id: String { rawValue }
 
 }

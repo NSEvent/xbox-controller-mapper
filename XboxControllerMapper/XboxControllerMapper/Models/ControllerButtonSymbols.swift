@@ -121,6 +121,7 @@ extension ControllerButton {
 	}
 
 	private var xboxSystemImageName: String? {
+		if let number = hidButtonNumber { return "\(number).circle" }
 		switch self {
 		case .dpadUp: return "arrowtriangle.up.fill"
 		case .dpadDown: return "arrowtriangle.down.fill"

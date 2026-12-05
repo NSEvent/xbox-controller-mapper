@@ -139,6 +139,11 @@ extension ControllerButton {
 		case .xiaomiTV: return "TV"
 		case .xiaomiMicrophone: return "Microphone"
 		case .xiaomiPower: return "Power"
+		case .hidButton1, .hidButton2, .hidButton3, .hidButton4, .hidButton5, .hidButton6, .hidButton7, .hidButton8,
+			.hidButton9, .hidButton10, .hidButton11, .hidButton12, .hidButton13, .hidButton14, .hidButton15, .hidButton16,
+			.hidButton17, .hidButton18, .hidButton19, .hidButton20, .hidButton21, .hidButton22, .hidButton23, .hidButton24,
+			.hidButton25, .hidButton26, .hidButton27, .hidButton28, .hidButton29, .hidButton30, .hidButton31, .hidButton32:
+			return "Button \(hidButtonNumber ?? 0)"
         }
     }
 
@@ -393,6 +398,11 @@ extension ControllerButton {
 		case .xiaomiTV: return "TV"
 		case .xiaomiMicrophone: return "Mic"
 		case .xiaomiPower: return "PWR"
+		case .hidButton1, .hidButton2, .hidButton3, .hidButton4, .hidButton5, .hidButton6, .hidButton7, .hidButton8,
+			.hidButton9, .hidButton10, .hidButton11, .hidButton12, .hidButton13, .hidButton14, .hidButton15, .hidButton16,
+			.hidButton17, .hidButton18, .hidButton19, .hidButton20, .hidButton21, .hidButton22, .hidButton23, .hidButton24,
+			.hidButton25, .hidButton26, .hidButton27, .hidButton28, .hidButton29, .hidButton30, .hidButton31, .hidButton32:
+			return "B\(hidButtonNumber ?? 0)"
         }
     }
 

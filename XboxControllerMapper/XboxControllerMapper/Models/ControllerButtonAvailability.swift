@@ -115,6 +115,32 @@ extension ControllerButton {
             || isS29RingOnly || isOuraRingOnly || isBeamdeskHandOnly
     }
 
+    /// Numbered generic-HID buttons ("Button 1"…"Button 32"). They carry no
+    /// gamepad identity, so gamepad families never list them.
+    var isNumberedHIDButton: Bool {
+        hidButtonNumber != nil
+    }
+
+    /// The HID Button-page usage (1-based) behind a numbered button.
+    var hidButtonNumber: Int? {
+        Self.hidButtonNumbers[self]
+    }
+
+    /// The numbered button for a HID Button-page usage, if within 1…32.
+    static func hidButton(number: Int) -> ControllerButton? {
+        (1...maxHIDButtonNumber).contains(number) ? numberedHIDButtons[number - 1] : nil
+    }
+
+    static let maxHIDButtonNumber = 32
+
+    /// Every numbered button, 1…32.
+    static let numberedHIDButtons: [ControllerButton] =
+        (1...maxHIDButtonNumber).compactMap { ControllerButton(rawValue: "hidButton\($0)") }
+
+    /// Built once: `hidButtonNumber` runs per button on every canvas redraw.
+    private static let hidButtonNumbers: [ControllerButton: Int] =
+        Dictionary(uniqueKeysWithValues: numberedHIDButtons.enumerated().map { ($1, $0 + 1) })
+
     /// Buttons that exist only on the MX Master mouse.
     var isMXMasterOnly: Bool {
         ControllerButton.mxMasterButtons.contains(self)
@@ -436,7 +462,7 @@ extension ControllerButton {
         allCases.filter {
             !$0.isPlayStationOnly && !$0.isXboxEliteOnly && !$0.isSteamControllerOnly
                 && !$0.isAppleTVRemoteOnly && !$0.isOuraRingOnly && !$0.isBeamdeskHandOnly
-				&& !$0.isS29RingOnly && !$0.isXiaomiRemoteOnly && !$0.isFootPedalOnly && !$0.isMXMasterOnly && !$0.isSurfaceDialOnly && !$0.isJoyConOnly
+				&& !$0.isS29RingOnly && !$0.isXiaomiRemoteOnly && !$0.isFootPedalOnly && !$0.isMXMasterOnly && !$0.isSurfaceDialOnly && !$0.isJoyConOnly && !$0.isNumberedHIDButton
         }
     }
 
@@ -451,7 +477,7 @@ extension ControllerButton {
         allCases.filter {
             !$0.isDualSenseOnly && !$0.isXboxEliteOnly && !$0.isSteamControllerOnly
                 && !$0.isAppleTVRemoteOnly && !$0.isOuraRingOnly && !$0.isBeamdeskHandOnly
-				&& !$0.isS29RingOnly && !$0.isXiaomiRemoteOnly && !$0.isFootPedalOnly && !$0.isMXMasterOnly && !$0.isSurfaceDialOnly && !$0.isJoyConOnly && $0 != .share
+				&& !$0.isS29RingOnly && !$0.isXiaomiRemoteOnly && !$0.isFootPedalOnly && !$0.isMXMasterOnly && !$0.isSurfaceDialOnly && !$0.isJoyConOnly && !$0.isNumberedHIDButton && $0 != .share
         }
     }
 
@@ -461,7 +487,7 @@ extension ControllerButton {
             $0 != .share && !$0.isDualSenseEdgeOnly && !$0.isGestureButton
                 && !$0.isXboxEliteOnly && !$0.isSteamControllerOnly
                 && !$0.isAppleTVRemoteOnly && !$0.isOuraRingOnly && !$0.isBeamdeskHandOnly
-				&& !$0.isS29RingOnly && !$0.isXiaomiRemoteOnly && !$0.isFootPedalOnly && !$0.isMXMasterOnly && !$0.isSurfaceDialOnly && !$0.isJoyConOnly
+				&& !$0.isS29RingOnly && !$0.isXiaomiRemoteOnly && !$0.isFootPedalOnly && !$0.isMXMasterOnly && !$0.isSurfaceDialOnly && !$0.isJoyConOnly && !$0.isNumberedHIDButton
         }
     }
 
@@ -471,7 +497,7 @@ extension ControllerButton {
         allCases.filter {
             !$0.isPlayStationOnly && !$0.isXboxEliteOnly && !$0.isSteamControllerOnly
                 && !$0.isAppleTVRemoteOnly && !$0.isOuraRingOnly && !$0.isBeamdeskHandOnly
-				&& !$0.isS29RingOnly && !$0.isXiaomiRemoteOnly && !$0.isFootPedalOnly && !$0.isMXMasterOnly && !$0.isSurfaceDialOnly && !$0.isJoyConOnly
+				&& !$0.isS29RingOnly && !$0.isXiaomiRemoteOnly && !$0.isFootPedalOnly && !$0.isMXMasterOnly && !$0.isSurfaceDialOnly && !$0.isJoyConOnly && !$0.isNumberedHIDButton
         }
     }
 

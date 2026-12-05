@@ -209,7 +209,11 @@ struct ControllerVisualView: View, ControllerTypeProviding {
 
 	    var body: some View {
 			Group {
-				if isXiaomiRemote {
+				if visualDescriptor.isAzeronCyborg {
+					azeronCyborgLayout
+				} else if visualDescriptor.isHIDJoystick {
+					hidJoystickLayout
+				} else if isXiaomiRemote {
 					xiaomiRemoteLayout
 				} else if isBeamdeskHands {
 					beamdeskHandsLayout
@@ -380,6 +384,10 @@ struct ControllerVisualView: View, ControllerTypeProviding {
                         }
                     }
                 }
+
+				if !visualDescriptor.extraNumberedButtons.isEmpty {
+					extraNumberedButtonsSection
+				}
             }
             .frame(width: 460)
 
@@ -727,7 +735,7 @@ struct ControllerVisualView: View, ControllerTypeProviding {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var dpadDirectionCluster: some View {
+    var dpadDirectionCluster: some View {
         directionCluster(
             title: "D-Pad",
             up: .dpadUp,
@@ -1459,7 +1467,7 @@ struct ControllerVisualView: View, ControllerTypeProviding {
 	}
 
     @ViewBuilder
-    private func referenceRow(for button: ControllerButton) -> some View {
+    func referenceRow(for button: ControllerButton) -> some View {
         let layerActivator = layerForButton(button)
         let showsLayerActivator = layerActivator != nil && !isEditingDifferentLayer(button)
         let currentMapping = mapping(for: button)

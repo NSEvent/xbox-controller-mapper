@@ -26,6 +26,8 @@ enum ControllerPreviewLayout: String, Codable, CaseIterable, Identifiable {
 	case mxMaster
 	case surfaceDial
 	case beamdeskHands
+	case hidJoystick
+	case azeronCyborg
 
 	var id: String { rawValue }
 
@@ -60,6 +62,8 @@ enum ControllerPreviewLayout: String, Codable, CaseIterable, Identifiable {
 		case .mxMaster: return MXMasterIdentity.displayName
 		case .surfaceDial: return SurfaceDialIdentity.displayName
 		case .beamdeskHands: return "Beamdesk Hands"
+		case .hidJoystick: return "Generic Joystick"
+		case .azeronCyborg: return AzeronCyborgIdentity.displayName
 		}
 	}
 
@@ -89,6 +93,8 @@ enum ControllerPreviewLayout: String, Codable, CaseIterable, Identifiable {
 		case .mxMaster: return "Logitech MX Master 3 / 3S mouse"
 		case .surfaceDial: return "Microsoft Surface Dial"
 		case .beamdeskHands: return "Meta Quest hand tracking"
+		case .hidJoystick: return "Button box / flight stick (numbered buttons)"
+		case .azeronCyborg: return "One-handed gaming keypad"
 		}
 	}
 
@@ -114,6 +120,8 @@ enum ControllerPreviewLayout: String, Codable, CaseIterable, Identifiable {
 		case .mxMaster: return "computermouse.fill"
 		case .surfaceDial: return "dial.medium.fill"
 		case .beamdeskHands: return "hand.raised.fingers.spread"
+		case .hidJoystick: return "button.programmable"
+		case .azeronCyborg: return "hand.raised.fill"
 		}
 	}
 }

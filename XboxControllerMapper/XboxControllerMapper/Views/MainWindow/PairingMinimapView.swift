@@ -44,6 +44,10 @@ struct PairingMinimapView: View {
 				beamdeskHandsMinimap
 			} else if visualDescriptor.isS29Ring {
 				s29RingMinimap
+			} else if visualDescriptor.isAzeronCyborg {
+				azeronCyborgMinimap
+			} else if visualDescriptor.isHIDJoystick {
+				hidJoystickMinimap
 			} else if visualDescriptor.isFootPedal {
 				footPedalMinimap
 			} else if visualDescriptor.isMXMaster {
@@ -182,6 +186,27 @@ struct PairingMinimapView: View {
         let scale = targetWidth / size.width
 
         return FootPedalMinimapView(pressedButtons: pressedButtons)
+            .frame(width: size.width, height: size.height)
+            .scaleEffect(scale)
+            .frame(width: targetWidth, height: (size.height * scale).rounded())
+    }
+
+    private var azeronCyborgMinimap: some View {
+        let size = AzeronCyborgMinimapView.previewSize
+        let scale = targetWidth / size.width
+
+        return AzeronCyborgMinimapView(calibration: .shared, pressedButtons: pressedButtons)
+            .frame(width: size.width, height: size.height)
+            .scaleEffect(scale)
+            .frame(width: targetWidth, height: (size.height * scale).rounded())
+    }
+
+    private var hidJoystickMinimap: some View {
+        let buttons = visualDescriptor.numberedButtons
+        let size = NumberedButtonPanelView.previewSize(buttonCount: buttons.count)
+        let scale = targetWidth / size.width
+
+        return NumberedButtonPanelView(buttons: buttons, pressedButtons: pressedButtons)
             .frame(width: size.width, height: size.height)
             .scaleEffect(scale)
             .frame(width: targetWidth, height: (size.height * scale).rounded())

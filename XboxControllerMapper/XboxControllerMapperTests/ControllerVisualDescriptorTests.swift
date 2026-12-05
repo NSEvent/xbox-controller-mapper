@@ -42,6 +42,8 @@ final class ControllerVisualDescriptorTests: XCTestCase {
 			.mxMaster: .mxMaster,
 			.surfaceDial: .surfaceDial,
 			.beamdeskHands: .beamdeskHands,
+			.hidJoystick: .hidJoystick,
+			.azeronCyborg: .azeronCyborg,
 		]
 
 		for layout in ControllerPreviewLayout.concreteLayouts {

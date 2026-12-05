@@ -37,5 +37,10 @@ struct ConnectionGuidesView: View {
             }
             .ignoresSafeArea()
         )
+        // The tint above is always dark, so the text must be too: in Light
+        // Mode `.primary` resolved to black on the near-black guide cards.
+        // Scoped to this view; `.preferredColorScheme` would recolor the
+        // whole window.
+        .environment(\.colorScheme, .dark)
     }
 }

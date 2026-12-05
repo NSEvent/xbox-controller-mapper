@@ -124,22 +124,45 @@ extension ControllerService {
 	let productName = IOHIDDeviceGetProperty(device, kIOHIDProductKey as CFString) as? String
 	let fallbackName = productName?.isEmpty == false ? productName! : "Generic HID Controller"
 	let layout = HIDElementLayout.layout(for: device)
-	guard let mapping = GameControllerDatabase.shared.lookup(
-		vendorID: vendorID, productID: productID,
-		version: version, transport: transport,
-		compatibleWith: layout
-	) ?? GenericHIDController.inferredMapping(
-	    for: device,
-	    fallbackName: fallbackName,
-	    guid: guid
-        ) else {
+	let sdlMapping = AzeronCyborgIdentity.matches(vendorID: vendorID, productID: productID)
+		? nil
+		: GameControllerDatabase.shared.lookup(
+			vendorID: vendorID, productID: productID,
+			version: version, transport: transport,
+			compatibleWith: layout
+		)
+	let numberedDevice = NumberedHIDDevice.resolve(
+		vendorID: vendorID,
+		productID: productID,
+		layout: layout,
+		hasSDLMapping: sdlMapping != nil
+	)
+	let resolvedMapping: SDLControllerMapping?
+	switch numberedDevice?.kind {
+	case .azeronCyborg?, .joystick?:
+		let name = numberedDevice?.kind == .azeronCyborg
+			? AzeronCyborgIdentity.controllerName(productID: productID)
+			: fallbackName
+		resolvedMapping = layout.map { GenericHIDController.numberedMapping(layout: $0, name: name, guid: guid) }
+	case .gamepadExtras?, nil:
+		resolvedMapping = sdlMapping ?? GenericHIDController.inferredMapping(
+			for: device,
+			fallbackName: fallbackName,
+			guid: guid
+		)
+	}
+	guard let mapping = resolvedMapping else {
             #if DEBUG
             print("[GenericHID] No mapping found for GUID: \(guid) (vendor=0x\(String(vendorID, radix: 16)), product=0x\(String(productID, radix: 16)))")
             #endif
             return
         }
 
-        guard let controller = GenericHIDController(device: device, mapping: mapping) else {
+        guard let controller = GenericHIDController(
+			device: device,
+			mapping: mapping,
+			emitsNumberedButtons: numberedDevice != nil
+		) else {
             #if DEBUG
             print("[GenericHID] Failed to initialize controller for: \(mapping.name)")
             #endif
@@ -177,6 +200,11 @@ extension ControllerService {
         isConnected = true
         isGenericController = true
         controllerName = mapping.name
+		if let numberedDevice {
+			storage.lock.lock()
+			storage.numberedHIDDevice = numberedDevice
+			storage.lock.unlock()
+		}
         if let model = Self.eightBitDoMinimapModel(forControllerName: mapping.name) {
             storage.lock.lock()
             storage.eightBitDoModel = model

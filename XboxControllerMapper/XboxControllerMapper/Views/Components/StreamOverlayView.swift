@@ -53,6 +53,10 @@ struct StreamOverlayView: View, MappingControllerTypeProviding {
 					ouraRingGraphic
 				} else if isS29Ring {
 					s29RingGraphic
+				} else if visualDescriptor.isAzeronCyborg {
+					azeronCyborgGraphic
+				} else if visualDescriptor.isHIDJoystick {
+					hidJoystickGraphic
 				} else if visualDescriptor.isFootPedal {
 					footPedalGraphic
 				} else if visualDescriptor.isMXMaster {
@@ -237,6 +241,27 @@ struct StreamOverlayView: View, MappingControllerTypeProviding {
 		let scale = graphicWidth / size.width
 
 		return FootPedalMinimapView(pressedButtons: controllerService.activeButtons)
+			.frame(width: size.width, height: size.height)
+			.scaleEffect(scale)
+			.frame(width: graphicWidth, height: (size.height * scale).rounded())
+	}
+
+	private var azeronCyborgGraphic: some View {
+		let size = AzeronCyborgMinimapView.previewSize
+		let scale = graphicWidth / size.width
+
+		return AzeronCyborgMinimapView(calibration: .shared, pressedButtons: controllerService.activeButtons)
+			.frame(width: size.width, height: size.height)
+			.scaleEffect(scale)
+			.frame(width: graphicWidth, height: (size.height * scale).rounded())
+	}
+
+	private var hidJoystickGraphic: some View {
+		let buttons = visualDescriptor.numberedButtons
+		let size = NumberedButtonPanelView.previewSize(buttonCount: buttons.count)
+		let scale = graphicWidth / size.width
+
+		return NumberedButtonPanelView(buttons: buttons, pressedButtons: controllerService.activeButtons)
 			.frame(width: size.width, height: size.height)
 			.scaleEffect(scale)
 			.frame(width: graphicWidth, height: (size.height * scale).rounded())

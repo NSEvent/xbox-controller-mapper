@@ -124,6 +124,8 @@ struct OnboardingControllerTestView: View {
         case .mxMaster: return .mxMaster
         case .surfaceDial: return .surfaceDial
         case .beamdeskHands: return .beamdeskHands
+        case .hidJoystick: return .hidJoystick
+        case .azeronCyborg: return .azeronCyborg
         }
     }
 

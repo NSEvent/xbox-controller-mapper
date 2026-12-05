@@ -570,6 +570,11 @@ struct ButtonMappingsTab: View {
 			if presentationState.isDualShock {
 				layouts.insert(.dualShock)
 			}
+			switch presentationState.numberedHIDDevice?.kind {
+			case .azeronCyborg: layouts.insert(.azeronCyborg)
+			case .joystick: layouts.insert(.hidJoystick)
+			case .gamepadExtras, nil: break
+			}
 			// Small 8BitDo pads connected in D-input mode (the generic HID
 			// path identifies them by SDL product name). In Switch mode they
 			// are byte-perfect Pro Controller clones and land on .nintendo.

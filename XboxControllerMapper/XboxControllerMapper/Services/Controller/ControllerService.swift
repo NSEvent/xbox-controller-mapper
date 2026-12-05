@@ -63,6 +63,9 @@ final class ControllerStorage: @unchecked Sendable {
     /// True when the connected pad is an 8BitDo Ultimate 2 Wireless in D-input
     /// mode (drives the Elite-style preview with four back paddles).
     var isEightBitDoUltimate2: Bool = false
+    /// Non-nil when the generic HID controller maps as numbered buttons
+    /// (Azeron keypads, button boxes); drives their dedicated layouts.
+    var numberedHIDDevice: NumberedHIDDevice?
     /// D-pad buttons we emitted (as real .dpad* presses) before the stickless
     /// clone detector latched. Tracked so a release arriving after the latch
     /// still fires, instead of leaving a button stuck down.
@@ -2260,6 +2263,7 @@ class ControllerService: ObservableObject {
     func resetCloneDetectionStateLocked() {
         storage.eightBitDoModel = nil
         storage.isEightBitDoUltimate2 = false
+        storage.numberedHIDDevice = nil
         storage.emittedCloneDpadButtons.removeAll()
     }
 

@@ -36,9 +36,15 @@ extension GenericHIDController {
 		kHIDUsage_GD_Keyboard,
 	]
 
+	/// Buttons the inferred mapping names (a…misc1), by index; any further
+	/// buttons map as numbered extras.
+	static var inferredButtonNameCount: Int { fallbackButtonNames.count }
+
 	static func canInferMapping(from device: IOHIDDevice) -> Bool {
 		guard !hasKeyboardOrPointerTopLevelUsage(device) else { return false }
 		guard let layout = HIDElementLayout.layout(for: device) else { return false }
+		// Button boxes have no gamepad shape but map as numbered buttons.
+		if NumberedHIDDevice.isButtonBox(layout) { return true }
 		return inferredMapping(
 			buttonCount: layout.buttonCount,
 			axisCount: layout.axisCount,
@@ -98,6 +104,27 @@ extension GenericHIDController {
 			buttonMap: buttonMap,
 			axisMap: axisMap
 		)
+	}
+
+	/// Mapping for numbered-button devices: every button stays unnamed (and
+	/// so is emitted as "Button N"), the first two axes drive the left stick,
+	/// and the hat drives the d-pad. Further axes (twist, throttle, unused
+	/// analog inputs) are left unmapped so a slider resting at one end can't
+	/// pin the right stick.
+	static func numberedMapping(layout: HIDElementLayout, name: String, guid: String) -> SDLControllerMapping {
+		var buttonMap: [String: SDLElementRef] = [:]
+		if layout.hasHat {
+			buttonMap["dpup"] = .hat(0, direction: .up)
+			buttonMap["dpright"] = .hat(0, direction: .right)
+			buttonMap["dpdown"] = .hat(0, direction: .down)
+			buttonMap["dpleft"] = .hat(0, direction: .left)
+		}
+		var axisMap: [String: SDLElementRef] = [:]
+		if layout.axisCount >= 2 {
+			axisMap["leftx"] = .axis(0, inverted: false, polarity: .full)
+			axisMap["lefty"] = .axis(1, inverted: false, polarity: .full)
+		}
+		return SDLControllerMapping(guid: guid, name: name, buttonMap: buttonMap, axisMap: axisMap)
 	}
 
 	private static func hasKeyboardOrPointerTopLevelUsage(_ device: IOHIDDevice) -> Bool {

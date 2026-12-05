@@ -271,6 +271,10 @@ struct ButtonIconView: View {
                         .foregroundColor(.white)
                         .shadow(color: .black.opacity(0.8), radius: 1, x: 0, y: 1)
                 }
+            } else if let number = button.hidButtonNumber {
+                Text("\(number)")
+                    .font(.system(size: number < 10 ? fontSize : fontSize - 2, weight: .bold, design: .rounded))
+                    .foregroundColor(.white.opacity(0.95))
             } else if isDualSense && button.category == .face {
                 Text(button.shortLabel(forDualSense: true, forNintendo: false))
                     .font(.system(size: fontSize, weight: .bold, design: .rounded))

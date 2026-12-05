@@ -80,6 +80,8 @@ struct ControllerPresentationState: Equatable, Sendable {
 	let eightBitDoModel: EightBitDoMinimapModel?
 	/// 8BitDo Ultimate 2 Wireless: an Elite-shaped pad with four back paddles.
 	var isEightBitDoUltimate2: Bool = false
+	/// Generic HID joystick mapped as numbered buttons (Azeron Cyborg, button boxes).
+	var numberedHIDDevice: NumberedHIDDevice? = nil
 
 	var isAppleTVRemote: Bool {
 		controllerType == .appleTVRemote
@@ -270,7 +272,8 @@ extension ControllerStorage {
 		ControllerPresentationState(
 			controllerType: controllerTypeStateLocked,
 			eightBitDoModel: eightBitDoModel,
-			isEightBitDoUltimate2: isEightBitDoUltimate2
+			isEightBitDoUltimate2: isEightBitDoUltimate2,
+			numberedHIDDevice: numberedHIDDevice
 		)
 	}
 }

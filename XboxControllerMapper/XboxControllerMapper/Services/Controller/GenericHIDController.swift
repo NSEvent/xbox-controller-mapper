@@ -14,6 +14,10 @@ class GenericHIDController {
 
     /// Sorted elements matching SDL's index scheme
     private var buttonElements: [IOHIDElement] = []
+	/// Numbered button for each entry in `buttonElements`, by HID usage.
+	private var numberedButtonByIndex: [ControllerButton?] = []
+	/// Buttons the SDL mapping doesn't name are emitted as numbered buttons.
+	let emitsNumberedButtons: Bool
     private var axisElements: [IOHIDElement] = []
     private var hatElement: IOHIDElement?
 
@@ -133,10 +137,11 @@ class GenericHIDController {
 
     // MARK: - Initialization
 
-    init?(device: IOHIDDevice, mapping: SDLControllerMapping) {
+    init?(device: IOHIDDevice, mapping: SDLControllerMapping, emitsNumberedButtons: Bool = false) {
         self.device = device
         self.mapping = mapping
         self.deviceName = mapping.name
+		self.emitsNumberedButtons = emitsNumberedButtons
 
         guard enumerateElements() else { return nil }
 
@@ -157,6 +162,7 @@ class GenericHIDController {
 		}
 
 		buttonElements = enumeration.buttonElements
+		numberedButtonByIndex = buttonElements.map { ControllerButton.hidButton(number: Int(IOHIDElementGetUsage($0))) }
 		buttonIndexByCookie = Self.indexByCookie(for: buttonElements)
 
 		axisElements = enumeration.axisElements
@@ -290,6 +296,11 @@ class GenericHIDController {
                 return
             }
         }
+
+		if emitsNumberedButtons,
+		   let button = numberedButtonByIndex[buttonIndex] {
+			onButtonAction?(button, pressed)
+		}
     }
 
     // MARK: - Axis Translation

@@ -66,6 +66,11 @@ extension ControllerButton {
 		case .xiaomiOK, .xiaomiBack, .xiaomiHome, .xiaomiMenu,
 			.xiaomiVolumeUp, .xiaomiVolumeDown, .xiaomiTV, .xiaomiMicrophone, .xiaomiPower:
 			return .special
+		case .hidButton1, .hidButton2, .hidButton3, .hidButton4, .hidButton5, .hidButton6, .hidButton7, .hidButton8,
+			.hidButton9, .hidButton10, .hidButton11, .hidButton12, .hidButton13, .hidButton14, .hidButton15, .hidButton16,
+			.hidButton17, .hidButton18, .hidButton19, .hidButton20, .hidButton21, .hidButton22, .hidButton23, .hidButton24,
+			.hidButton25, .hidButton26, .hidButton27, .hidButton28, .hidButton29, .hidButton30, .hidButton31, .hidButton32:
+			return .face
 		}
 	}
 }

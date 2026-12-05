@@ -125,6 +125,59 @@ final class ControllerVisualRenderingTests: XCTestCase {
 		}
 	}
 
+	func testCalibratedAzeronCyborgRendersInBothHands() throws {
+		let suite = "ControllerVisualRenderingTests.azeron"
+		let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+		defaults.removePersistentDomain(forName: suite)
+		defer { defaults.removePersistentDomain(forName: suite) }
+		let calibration = AzeronCyborgCalibration(defaults: defaults)
+		for (index, key) in AzeronCyborgLayout.keys.enumerated() {
+			calibration.assign(try XCTUnwrap(ControllerButton.hidButton(number: index + 1)), to: key)
+		}
+
+		let size = AzeronCyborgMinimapView.previewSize
+		for leftHanded in [false, true] {
+			calibration.isLeftHanded = leftHanded
+			let image = try render(
+				AzeronCyborgMinimapView(
+					calibration: calibration,
+					pressedButtons: [.hidButton5, .dpadUp],
+					stick: CGPoint(x: 0.6, y: 0.4)
+				)
+				.background(Color.black),
+				size: size, label: leftHanded ? "cyborg left" : "cyborg right"
+			)
+			let stats = try sampledStats(from: image)
+			XCTAssertGreaterThan(stats.foregroundSamples, 250)
+			XCTAssertGreaterThan(stats.foregroundBounds.width, 250)
+			try writePNGIfRequested(image, name: "azeron-cyborg-calibrated-\(leftHanded ? "left" : "right")")
+		}
+	}
+
+	/// The Buttons tab scales the canvas to fit its natural size, so a
+	/// 32-button layout must grow wide rather than tall.
+	func testNumberedLayoutsKeepAGamepadLikeNaturalHeight() throws {
+		for layout in [ControllerPreviewLayout.hidJoystick, .azeronCyborg] {
+			let controllerService = ControllerService(enableHardwareMonitoring: false)
+			Self.retainedControllerServices.append(controllerService)
+			let renderer = ImageRenderer(content: ControllerVisualView(
+				selectedButton: .constant(nil),
+				selectedLayerId: nil,
+				previewLayout: layout,
+				onButtonTap: { _ in }
+			)
+			.environmentObject(controllerService)
+			.environmentObject(ProfileManager(configDirectoryOverride: temporaryConfigDirectory(for: layout)))
+			.background(Color(NSColor.windowBackgroundColor)))
+			renderer.scale = 1
+			let image = try XCTUnwrap(renderer.nsImage, "\(layout.rawValue) did not render")
+
+			XCTAssertLessThanOrEqual(image.size.height, 820, "\(layout.rawValue) natural height")
+			XCTAssertLessThanOrEqual(image.size.width, 1800, "\(layout.rawValue) natural width")
+			try writePNGIfRequested(image, name: "natural-\(layout.rawValue)")
+		}
+	}
+
 	func testNoControllerChooserRendersVisibleCompactGrid() throws {
 		let image = try renderPairingChooser()
 		let stats = try sampledStats(from: image)
@@ -340,6 +393,12 @@ private struct StaticControllerMinimapPreview: View {
 				s29RingMinimap
 			} else if descriptor.isFootPedal {
 				footPedalMinimap
+			} else if descriptor.isAzeronCyborg {
+				scaled(AzeronCyborgMinimapView(calibration: .shared, pressedButtons: pressedButtons),
+					size: AzeronCyborgMinimapView.previewSize)
+			} else if descriptor.isHIDJoystick {
+				scaled(NumberedButtonPanelView(buttons: descriptor.numberedButtons, pressedButtons: pressedButtons),
+					size: NumberedButtonPanelView.previewSize(buttonCount: descriptor.numberedButtons.count))
 			} else if descriptor.isOuraRing {
 				ouraRingMinimap
 			} else if descriptor.isAppleTVRemote {
@@ -379,6 +438,14 @@ private struct StaticControllerMinimapPreview: View {
 		let scale = remoteTargetHeight / size.height
 		return XiaomiRemoteMinimapView(pressedButtons: pressedButtons)
 			.scaleEffect(scale).frame(width: (size.width * scale).rounded(), height: remoteTargetHeight)
+	}
+
+	private func scaled(_ view: some View, size: CGSize) -> some View {
+		let scale = targetWidth / size.width
+		return view
+			.frame(width: size.width, height: size.height)
+			.scaleEffect(scale)
+			.frame(width: targetWidth, height: (size.height * scale).rounded())
 	}
 
 	private var footPedalMinimap: some View {
