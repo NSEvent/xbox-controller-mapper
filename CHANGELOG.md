@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.12.3] - 2026-12-08
+
+### Changed
+
+- **Azeron Cyborg Buttons tab follows your hand**: after calibration, the finger columns run Index, Middle, Ring, Pinky in the order your fingers sit, with each tower's keys on the same row, and Thumb and Other Buttons sit beside the thumbstick and D-pad. A left-hand unit shows the mirror image.
+
+### Fixed
+
+- **Buttons tab in Light Mode**: mapping tiles, including the D-pad, are now light with dark text instead of dark text on dark gray cards.
+- **Azeron Cyborg and Generic Joystick thumbstick** no longer shows the Xbox stick-click mapping, which those devices don't have. Their stick press is one of the numbered buttons.
+
 ## [2.12.2] - 2026-12-04
 
 ### Added
