@@ -218,16 +218,16 @@ extension ControllerVisualView {
 						.font(.system(size: 10, weight: .bold))
 						.foregroundColor(.secondary)
 						.padding(.horizontal, 4)
-						.frame(width: 200, alignment: .leading)
+						.frame(width: 220, alignment: .leading)
 				}
 			}
 			ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
 				GridRow {
 					ForEach(Array(row.enumerated()), id: \.offset) { _, button in
 						if let button {
-							referenceRow(for: button).frame(width: 200)
+							referenceRow(for: button).frame(width: 220)
 						} else {
-							Color.clear.frame(width: 200, height: 1)
+							Color.clear.frame(width: 220, height: 1)
 						}
 					}
 				}

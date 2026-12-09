@@ -1544,6 +1544,7 @@ struct ControllerVisualView: View, ControllerTypeProviding {
                                 .font(.system(size: 11, weight: .semibold))
                             Text("Add mapping")
                                 .font(.system(size: 12, weight: .medium))
+                                .lineLimit(1)
                         }
                         .foregroundColor(.primary.opacity(0.34))
                     }
