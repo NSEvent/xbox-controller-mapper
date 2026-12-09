@@ -1124,6 +1124,14 @@ struct GlassCardBackground: View {
     var isHovered: Bool = false
     var isMuted: Bool = false
     var cornerRadius: CGFloat = 10
+    /// Cards whose text uses semantic colors (`.primary`, `.secondary`) turn
+    /// light in Light Mode; dark text on the dark card was unreadable. Cards
+    /// with hard-coded white text keep the default dark look.
+    var adaptsToLightMode = false
+
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var isLight: Bool { adaptsToLightMode && colorScheme == .light }
 
     var body: some View {
         ZStack {
@@ -1132,7 +1140,9 @@ struct GlassCardBackground: View {
             } else if isHovered {
                 Color.accentColor.opacity(0.08)
             } else if isMuted {
-                Color.black.opacity(0.16)
+                Color.black.opacity(isLight ? 0.035 : 0.16)
+            } else if isLight {
+                Color.white.opacity(0.75)
             } else {
                 Color.black.opacity(0.4)
             }
@@ -1149,9 +1159,10 @@ struct GlassCardBackground: View {
 
     private var borderColor: Color {
         if isActive { return Color.accentColor.opacity(0.8) }
-        if isHovered { return Color.white.opacity(0.3) }
-        if isMuted { return Color.white.opacity(0.06) }
-        return Color.white.opacity(0.1)
+        let edge = isLight ? Color.black : Color.white
+        if isHovered { return edge.opacity(isLight ? 0.2 : 0.3) }
+        if isMuted { return edge.opacity(isLight ? 0.08 : 0.06) }
+        return edge.opacity(isLight ? 0.12 : 0.1)
     }
 }
 

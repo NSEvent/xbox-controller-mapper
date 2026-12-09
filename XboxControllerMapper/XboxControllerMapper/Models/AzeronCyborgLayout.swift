@@ -135,6 +135,27 @@ enum AzeronCyborgLayout {
 		keys.first { $0.id == id }
 	}
 
+	/// Tower key slots from fingertip to palm, the rows of the Buttons tab's
+	/// finger grid. Only the index and pinky towers have an outer key.
+	static let towerSlots = ["forward", "left", "top", "right", "pull", "outer"]
+
+	/// Fingers in the order the hand meets them, thumb side first. A left-hand
+	/// unit is held mirrored, so its pinky is leftmost.
+	static func fingerOrder(leftHanded: Bool) -> [AzeronFinger] {
+		let fingers: [AzeronFinger] = [.index, .middle, .ring, .pinky]
+		return leftHanded ? fingers.reversed() : fingers
+	}
+
+	/// One row per tower slot, one cell per finger, so keys at the same spot
+	/// on each tower line up. Rows with no calibrated key are dropped.
+	static func fingerGridRows<Value>(_ fingers: [AzeronFinger],
+		value: (AzeronCyborgKey) -> Value?) -> [[Value?]] {
+		towerSlots.compactMap { slot in
+			let row = fingers.map { finger in key(id: "\(finger.rawValue).\(slot)").flatMap(value) }
+			return row.contains { $0 != nil } ? row : nil
+		}
+	}
+
 	static func keys(for finger: AzeronFinger) -> [AzeronCyborgKey] {
 		keys.filter { $0.finger == finger }
 	}

@@ -60,11 +60,12 @@ extension ControllerVisualView {
 	}
 
 	/// Stick and d-pad sit under the drawing so the side columns stay short.
-	/// Button boxes have neither.
+	/// Button boxes have neither. A numbered device's stick press is one of
+	/// its numbered buttons, so the stick section has no center click.
 	func numberedStickAndDpad(stickTitle: String) -> some View {
 		VStack(spacing: 16) {
 			if visualDescriptor.numberedHasStick {
-				stickModeSection(title: stickTitle, side: .left, center: .leftThumbstick)
+				stickModeSection(title: stickTitle, side: .left, center: nil)
 			}
 			if visualDescriptor.numberedHasHat {
 				dpadDirectionCluster
@@ -167,68 +168,93 @@ extension ControllerVisualView {
 		}
 	}
 
+	/// Calibrated, the columns follow the hand: thumb keys (and leftovers)
+	/// beside the drawing on the thumb side, the four fingers in a grid on the
+	/// other side with each tower's keys on the same row. A left-hand unit is
+	/// the mirror image.
+	@ViewBuilder
 	private func azeronCyborgLayout(calibration: AzeronCyborgCalibration) -> some View {
 		let buttons = visualDescriptor.numberedButtons
-		let placed: (AzeronFinger) -> [ControllerButton] = { finger in
-			AzeronCyborgLayout.keys(for: finger).compactMap(calibration.button(for:))
-		}
 		let unplaced = calibration.unplacedButtons(from: buttons)
-		let (left, right) = Self.numberedColumnSides(unplaced)
-
-		return HStack(alignment: .top, spacing: 28) {
-			if calibration.isCalibrated {
-				HStack(alignment: .top, spacing: 24) {
-					VStack(alignment: .trailing, spacing: 16) {
-						fingerGroup(.middle, placed(.middle))
-					}
-					.frame(width: 240)
-					VStack(alignment: .trailing, spacing: 16) {
-						fingerGroup(.thumb, placed(.thumb))
-						fingerGroup(.index, placed(.index))
-					}
-					.frame(width: 240)
+		if calibration.isCalibrated {
+			let leftHanded = calibration.isLeftHanded
+			let thumbColumn = VStack(alignment: leftHanded ? .leading : .trailing, spacing: 16) {
+				fingerGroup(.thumb, AzeronCyborgLayout.keys(for: .thumb).compactMap(calibration.button(for:)))
+				numberedButtonGroup(unplaced, title: "Other Buttons")
+			}
+			.frame(width: 240)
+			let fingers = azeronFingerGrid(calibration: calibration)
+			HStack(alignment: .top, spacing: 28) {
+				if leftHanded {
+					fingers
+					azeronCyborgCenter(calibration: calibration, buttons: buttons)
+					thumbColumn
+				} else {
+					thumbColumn
+					azeronCyborgCenter(calibration: calibration, buttons: buttons)
+					fingers
 				}
-			} else {
+			}
+			.padding(28)
+		} else {
+			let (left, right) = Self.numberedColumnSides(unplaced)
+			HStack(alignment: .top, spacing: 28) {
 				numberedColumns(left, alignment: .trailing)
-			}
-
-			VStack(spacing: 16) {
-				layerScopeChip(nameMaxWidth: 120)
-				AzeronCyborgStickReader(controllerService: controllerService) { stick in
-					AzeronCyborgMinimapView(
-						calibration: calibration,
-						pressedButtons: Set(controllerService.activeButtons),
-						stick: stick,
-						selectedButton: selectedButton,
-						swapSourceButton: swapFirstButton,
-						onButtonTap: onButtonTap,
-						onButtonHover: handleButtonHover,
-						onSwapRequest: performSwap
-					)
-				}
-				.accessibilityHidden(true)
-				AzeronCyborgCalibrationBar(calibration: calibration, buttons: buttons)
-				numberedStickAndDpad(stickTitle: "Thumbstick")
-			}
-			.frame(width: AzeronCyborgMinimapView.previewSize.width)
-
-			if calibration.isCalibrated {
-				HStack(alignment: .top, spacing: 24) {
-					VStack(alignment: .leading, spacing: 16) {
-						fingerGroup(.ring, placed(.ring))
-						fingerGroup(.pinky, placed(.pinky))
-					}
-					.frame(width: 240)
-					VStack(alignment: .leading, spacing: 16) {
-						numberedButtonGroup(unplaced, title: "Other Buttons")
-					}
-					.frame(width: 240)
-				}
-			} else {
+				azeronCyborgCenter(calibration: calibration, buttons: buttons)
 				numberedColumns(right, alignment: .leading)
 			}
+			.padding(28)
 		}
-		.padding(28)
+	}
+
+	private func azeronFingerGrid(calibration: AzeronCyborgCalibration) -> some View {
+		let fingers = AzeronCyborgLayout.fingerOrder(leftHanded: calibration.isLeftHanded)
+		let rows = AzeronCyborgLayout.fingerGridRows(fingers, value: calibration.button(for:))
+		return Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 8) {
+			GridRow {
+				ForEach(fingers, id: \.self) { finger in
+					Text(LocalizedStringKey(finger.displayName))
+						.textCase(.uppercase)
+						.font(.system(size: 10, weight: .bold))
+						.foregroundColor(.secondary)
+						.padding(.horizontal, 4)
+						.frame(width: 200, alignment: .leading)
+				}
+			}
+			ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+				GridRow {
+					ForEach(Array(row.enumerated()), id: \.offset) { _, button in
+						if let button {
+							referenceRow(for: button).frame(width: 200)
+						} else {
+							Color.clear.frame(width: 200, height: 1)
+						}
+					}
+				}
+			}
+		}
+	}
+
+	private func azeronCyborgCenter(calibration: AzeronCyborgCalibration, buttons: [ControllerButton]) -> some View {
+		VStack(spacing: 16) {
+			layerScopeChip(nameMaxWidth: 120)
+			AzeronCyborgStickReader(controllerService: controllerService) { stick in
+				AzeronCyborgMinimapView(
+					calibration: calibration,
+					pressedButtons: Set(controllerService.activeButtons),
+					stick: stick,
+					selectedButton: selectedButton,
+					swapSourceButton: swapFirstButton,
+					onButtonTap: onButtonTap,
+					onButtonHover: handleButtonHover,
+					onSwapRequest: performSwap
+				)
+			}
+			.accessibilityHidden(true)
+			AzeronCyborgCalibrationBar(calibration: calibration, buttons: buttons)
+			numberedStickAndDpad(stickTitle: "Thumbstick")
+		}
+		.frame(width: AzeronCyborgMinimapView.previewSize.width)
 	}
 
 	@ViewBuilder

@@ -665,7 +665,7 @@ struct ControllerVisualView: View, ControllerTypeProviding {
     }
 
     @ViewBuilder
-    func stickModeSection(title: String, side: JoystickSide, center: ControllerButton) -> some View {
+    func stickModeSection(title: String, side: JoystickSide, center: ControllerButton?) -> some View {
 		let tuning = stickTuning(side: side)
 		let mode = tuning.mode
 		let buttons = mode.exposesJoystickDirections
@@ -714,7 +714,7 @@ struct ControllerVisualView: View, ControllerTypeProviding {
                     left: buttons.contains(ControllerButton.joystickDirectionButton(side: side, direction: .left))
                         ? ControllerButton.joystickDirectionButton(side: side, direction: .left)
                         : nil,
-                    center: .button(center),
+                    center: center.map { DirectionClusterCenter.button($0) } ?? .label(""),
                     right: buttons.contains(ControllerButton.joystickDirectionButton(side: side, direction: .right))
                         ? ControllerButton.joystickDirectionButton(side: side, direction: .right)
                         : nil,
@@ -728,7 +728,7 @@ struct ControllerVisualView: View, ControllerTypeProviding {
 						? ControllerButton.joystickDirectionButton(side: side, direction: .downRight)
                         : nil
                 )
-            } else {
+            } else if let center {
                 referenceRow(for: center)
             }
         }
@@ -1545,7 +1545,7 @@ struct ControllerVisualView: View, ControllerTypeProviding {
                             Text("Add mapping")
                                 .font(.system(size: 12, weight: .medium))
                         }
-                        .foregroundColor(.white.opacity(0.34))
+                        .foregroundColor(.primary.opacity(0.34))
                     }
                     Spacer()
                 }
@@ -1923,7 +1923,7 @@ struct HoverableGlassContainer<Content: View>: View {
     var body: some View {
         content
             .contentShape(Rectangle())
-            .background(GlassCardBackground(isActive: isActive, isHovered: isHovered, isMuted: isMuted))
+            .background(GlassCardBackground(isActive: isActive, isHovered: isHovered, isMuted: isMuted, adaptsToLightMode: true))
             .onHover { hovering in
                 isHovered = hovering
                 if hovering {
