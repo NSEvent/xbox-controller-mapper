@@ -10,6 +10,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **PCsensor 3-key keypad support**: the wired 3-key USB-C macro keypad (MK321U) now shows up as its own device, with a Buttons-tab preview drawn from the real keypad. Map the Left, Middle and Right keys to any ControllerKeys action, including holds, double taps, chords, sequences and layers. While mapping is on, the keys stop typing A, B and C; turn mapping off and they type again. If you use Karabiner-Elements, add the keypad to its ignored devices first.
+- **Pinned controller layouts.** Choose **Pin This Layout to Profile** in the Buttons layout menu to keep that diagram when you use another controller or disconnect. Choose **Follow Controller** to resume automatic selection.
+- **Mapping labels.** On the Buttons tab, choose **Hints**, **Actions**, or **Both** to see your labels, the mapped keys or actions, or both together.
+- **Per-direction joystick deadzones.** In **Hardware → Joysticks**, open **Direction Deadzones** in 4-direction Custom mode to set how far you need to move the stick up, down, left, or right. Each direction can also use the shared center deadzone.
+- **Custom controller layouts.** Choose **Import Controller Layout…** from the Buttons layout menu to add your own controller image with clickable regions for inputs ControllerKeys already recognizes. [Layout guide and example](docs/controller-layouts/README.md)
+
+### Changed
+
+- **Separate editing and active profiles.** Select a profile in the sidebar to edit it while the current profile keeps handling controller input. Use the toolbar’s **Active** menu to switch which profile is running. Linked apps and controllers can still activate their assigned profiles.
+
+### Fixed
+
+- **Profile editing.** Gesture and touchpad drafts stay with the profile they were opened for. Activating a profile preserves its latest saved mappings.
 
 ## [2.12.3] - 2026-12-08
 
