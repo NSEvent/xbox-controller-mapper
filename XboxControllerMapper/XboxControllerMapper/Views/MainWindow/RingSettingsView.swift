@@ -7,7 +7,7 @@ struct RingSettingsView: View {
 	@EnvironmentObject var ouraRingInputService: OuraRingInputService
 
 	private var settings: JoystickSettings {
-		profileManager.activeProfile?.joystickSettings ?? .default
+		profileManager.editingProfile?.joystickSettings ?? .default
 	}
 
 	private var ringSettings: OuraMotionSettings {
@@ -15,7 +15,7 @@ struct RingSettingsView: View {
 	}
 
 	private var motionOutputMode: OuraMotionOutputMode {
-		profileManager.activeProfile?.ouraMotionOutputMode ?? settings.ouraMotionOutputMode
+		profileManager.editingProfile?.ouraMotionOutputMode ?? settings.ouraMotionOutputMode
 	}
 
 	var body: some View {
@@ -63,7 +63,7 @@ struct RingSettingsView: View {
 			Picker("Motion Output", selection: Binding(
 				get: { motionOutputMode },
 				set: { output in
-					profileManager.setOuraMotionOutputMode(output)
+					profileManager.setOuraMotionOutputMode(output, in: profileManager.editingProfile)
 				}
 			)) {
 				ForEach(OuraMotionOutputMode.allCases) { output in
@@ -185,7 +185,7 @@ struct RingSettingsView: View {
 	private func updateSettings(_ mutate: (inout JoystickSettings) -> Void) {
 		var newSettings = settings
 		mutate(&newSettings)
-		profileManager.updateJoystickSettings(newSettings)
+		profileManager.updateJoystickSettings(newSettings, in: profileManager.editingProfile)
 	}
 }
 

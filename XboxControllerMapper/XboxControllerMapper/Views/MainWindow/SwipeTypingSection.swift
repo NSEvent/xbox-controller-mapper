@@ -12,11 +12,11 @@ struct SwipeTypingSection: View {
     var body: some View {
         Section("Swipe Typing") {
             Toggle(isOn: Binding(
-                get: { profileManager.onScreenKeyboardSettings.swipeTypingEnabled },
+				get: { profileManager.editingOnScreenKeyboardSettings.swipeTypingEnabled },
                 set: { newValue in
-                    var settings = profileManager.onScreenKeyboardSettings
+					var settings = profileManager.editingOnScreenKeyboardSettings
                     settings.swipeTypingEnabled = newValue
-                    profileManager.updateOnScreenKeyboardSettings(settings)
+					profileManager.updateOnScreenKeyboardSettings(settings, in: profileManager.editingProfile)
                 }
             )) {
                 VStack(alignment: .leading, spacing: 4) {
@@ -27,22 +27,22 @@ struct SwipeTypingSection: View {
                 }
             }
 
-            if profileManager.onScreenKeyboardSettings.swipeTypingEnabled {
+			if profileManager.editingOnScreenKeyboardSettings.swipeTypingEnabled {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
                         Text("Sensitivity")
                         Spacer()
-                        Text(String(format: "%.1f", profileManager.onScreenKeyboardSettings.swipeTypingSensitivity))
+						Text(String(format: "%.1f", profileManager.editingOnScreenKeyboardSettings.swipeTypingSensitivity))
                             .foregroundColor(.secondary)
                             .monospacedDigit()
                     }
                     Slider(
                         value: Binding(
-                            get: { profileManager.onScreenKeyboardSettings.swipeTypingSensitivity },
+							get: { profileManager.editingOnScreenKeyboardSettings.swipeTypingSensitivity },
                             set: { newValue in
-                                var settings = profileManager.onScreenKeyboardSettings
+								var settings = profileManager.editingOnScreenKeyboardSettings
                                 settings.swipeTypingSensitivity = newValue
-                                profileManager.updateOnScreenKeyboardSettings(settings)
+								profileManager.updateOnScreenKeyboardSettings(settings, in: profileManager.editingProfile)
                             }
                         ),
                         in: 0.1...1.0,
@@ -51,17 +51,17 @@ struct SwipeTypingSection: View {
                 }
 
                 Stepper(value: Binding(
-                    get: { profileManager.onScreenKeyboardSettings.swipeTypingPredictionCount },
+					get: { profileManager.editingOnScreenKeyboardSettings.swipeTypingPredictionCount },
                     set: { newValue in
-                        var settings = profileManager.onScreenKeyboardSettings
+						var settings = profileManager.editingOnScreenKeyboardSettings
                         settings.swipeTypingPredictionCount = newValue
-                        profileManager.updateOnScreenKeyboardSettings(settings)
+						profileManager.updateOnScreenKeyboardSettings(settings, in: profileManager.editingProfile)
                     }
                 ), in: 1...10) {
                     HStack {
                         Text("Predictions")
                         Spacer()
-                        Text("\(profileManager.onScreenKeyboardSettings.swipeTypingPredictionCount)")
+						Text("\(profileManager.editingOnScreenKeyboardSettings.swipeTypingPredictionCount)")
                             .foregroundColor(.secondary)
                             .monospacedDigit()
                     }

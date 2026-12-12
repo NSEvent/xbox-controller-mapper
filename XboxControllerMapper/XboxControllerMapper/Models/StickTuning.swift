@@ -59,6 +59,12 @@ struct StickTuning: Codable, Equatable {
     var customHorizontalSliceSize: Double
     var customVerticalSliceSize: Double
     var customDeadzone: Double
+	var cardinalDeadzones: [String: Double]?
+
+	func customDeadzone(for direction: JoystickDirection) -> Double {
+		guard customDirectionLayout == .fourWay else { return customDeadzone }
+		return cardinalDeadzones?[direction.rawValue] ?? customDeadzone
+	}
 
     init(
         mode: StickMode,
@@ -113,7 +119,10 @@ struct StickTuning: Codable, Equatable {
             (0.0...0.99).contains(scrollDeadzone) &&
             unit.contains(customHorizontalSliceSize) &&
             unit.contains(customVerticalSliceSize) &&
-            unit.contains(customDeadzone)
+			unit.contains(customDeadzone) &&
+			(cardinalDeadzones?.allSatisfy { key, value in
+				StickDirectionLayout.fourWay.directions.contains { $0.rawValue == key } && unit.contains(value)
+			} ?? true)
     }
 
     // MARK: - Codable (lenient: unknown mode → keep, clamp ranges, default missing)
@@ -123,7 +132,7 @@ struct StickTuning: Codable, Equatable {
         case mode
         case mouseSensitivity, mouseAcceleration, mouseDeadzone, invertMouseY
 		case scrollSensitivity, scrollAcceleration, scrollDeadzone, invertScrollX, invertScrollY
-		case customDirectionLayout, customHorizontalSliceSize, customVerticalSliceSize, customDeadzone
+		case customDirectionLayout, customHorizontalSliceSize, customVerticalSliceSize, customDeadzone, cardinalDeadzones
     }
 
     init(from decoder: Decoder) throws {
@@ -147,6 +156,11 @@ struct StickTuning: Codable, Equatable {
             .customVerticalSliceSize, default: JoystickSettings.defaultCustomSliceSize, clampedTo: unit)
         customDeadzone = try container.decode(
             .customDeadzone, default: JoystickSettings.defaultCustomDeadzone, clampedTo: unit)
+		let decoded = (try? container.decode([String: Double].self, forKey: .cardinalDeadzones)) ?? [:]
+		let valid = decoded.filter { key, value in
+			StickDirectionLayout.fourWay.directions.contains { $0.rawValue == key } && unit.contains(value)
+		}
+		cardinalDeadzones = valid.isEmpty ? nil : valid
     }
 }
 

@@ -3,6 +3,7 @@ import SwiftUI
 /// Sheet for configuring a touchpad region mapping (one of the 4 quadrants).
 /// Lets the user assign separate actions for touch and click, or the same action for both.
 struct TouchpadRegionMappingSheet: View {
+	@State private var editorScope = MappingEditorScope()
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject var profileManager: ProfileManager
 
@@ -69,6 +70,7 @@ struct TouchpadRegionMappingSheet: View {
             .padding(20)
         }
         .frame(width: 720, height: showingKeyboard ? 880 : 600)
+		.mappingEditorScope($editorScope, profileId: profileManager.editingProfileID)
         .onAppear { loadExisting() }
     }
 
@@ -147,7 +149,7 @@ struct TouchpadRegionMappingSheet: View {
 
     @ViewBuilder
     private func macroPicker(slot: Binding<ActionSlot>) -> some View {
-        if let profile = profileManager.activeProfile,
+		if let profile = profileManager.editingProfile,
            !profile.macros.isEmpty || !profileManager.sharedLibraryMacros.isEmpty {
             Picker("Macro", selection: slot.macroId) {
                 Text("Select a macro...").tag(nil as UUID?)
@@ -232,7 +234,8 @@ struct TouchpadRegionMappingSheet: View {
     }
 
     private func save() {
-        guard var profile = profileManager.activeProfile else { return }
+		guard editorScope.canSave(to: profileManager.editingProfileID),
+			  var profile = profileManager.editingProfile else { return }
         profile.touchpadRegionMappings.removeAll { $0.region == region }
 
         let touchMapping = touchSlot.buildMapping(region: region, trigger: .touch)
@@ -248,7 +251,7 @@ struct TouchpadRegionMappingSheet: View {
             if let c = clickMapping { profile.touchpadRegionMappings.append(c) }
         }
 
-        profileManager.updateTouchpadRegionMappings(profile.touchpadRegionMappings)
+		profileManager.updateTouchpadRegionMappings(profile.touchpadRegionMappings, in: profile)
         dismiss()
     }
 }

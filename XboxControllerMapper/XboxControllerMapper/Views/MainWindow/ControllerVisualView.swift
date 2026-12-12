@@ -115,6 +115,7 @@ struct ControllerVisualView: View, ControllerTypeProviding {
     var swapFirstButton: ControllerButton? = nil  // First button selected in swap mode
     var isSwapMode: Bool = false
 	var previewLayout: ControllerPreviewLayout = .active
+	var customLayout: CustomControllerLayout?
     var onButtonTap: (ControllerButton) -> Void
 
     @State private var hoveredButton: ControllerButton?
@@ -144,13 +145,13 @@ struct ControllerVisualView: View, ControllerTypeProviding {
 	var hasSticks: Bool { visualDescriptor.hasSticks }
 
     private var joystickSettings: JoystickSettings {
-        profileManager.activeProfile?.joystickSettings ?? .default
+		profileManager.editingProfile?.joystickSettings ?? .default
     }
 
     /// Returns the currently selected layer, if any
     private var selectedLayer: Layer? {
         guard let layerId = selectedLayerId,
-              let profile = profileManager.activeProfile else { return nil }
+			  let profile = profileManager.editingProfile else { return nil }
         return profile.layers.first(where: { $0.id == layerId })
     }
 
@@ -166,14 +167,14 @@ struct ControllerVisualView: View, ControllerTypeProviding {
     /// Checks if a button is a layer activator
     private func isLayerActivator(_ button: ControllerButton) -> Bool {
 		let button = remoteReferenceButton(for: button)
-        guard let profile = profileManager.activeProfile else { return false }
+		guard let profile = profileManager.editingProfile else { return false }
         return profile.layers.contains { $0.activatorButton == button }
     }
 
     /// Returns the layer that a button activates, if any
     private func layerForButton(_ button: ControllerButton) -> Layer? {
 		let button = remoteReferenceButton(for: button)
-        guard let profile = profileManager.activeProfile else { return nil }
+		guard let profile = profileManager.editingProfile else { return nil }
         return profile.layers.first { $0.activatorButton == button }
     }
 
@@ -210,7 +211,9 @@ struct ControllerVisualView: View, ControllerTypeProviding {
 
 	    var body: some View {
 			Group {
-				if visualDescriptor.isAzeronCyborg {
+				if let customLayout {
+					customControllerLayout(customLayout)
+				} else if visualDescriptor.isAzeronCyborg {
 					azeronCyborgLayout
 				} else if visualDescriptor.isHIDJoystick {
 					hidJoystickLayout
@@ -252,6 +255,47 @@ struct ControllerVisualView: View, ControllerTypeProviding {
 				}
 			}
 	    }
+
+	private func customControllerLayout(_ layout: CustomControllerLayout) -> some View {
+		HStack(alignment: .top, spacing: 20) {
+			if let artwork = NSImage(data: layout.image), artwork.size.width > 0, artwork.size.height > 0 {
+				let scale = min(460 / artwork.size.width, 360 / artwork.size.height)
+				let width = artwork.size.width * scale
+				let height = artwork.size.height * scale
+				ZStack(alignment: .topLeading) {
+					Image(nsImage: artwork)
+						.resizable()
+						.accessibilityHidden(true)
+					ForEach(layout.controls) { control in
+						let active = controllerService.activeButtons.contains(control.input)
+						Button {
+							onButtonTap(control.input)
+						} label: {
+							RoundedRectangle(cornerRadius: 6)
+								.fill(active ? Color.accentColor.opacity(0.65) : Color.black.opacity(0.12))
+								.overlay {
+									RoundedRectangle(cornerRadius: 6).strokeBorder(active ? Color.accentColor : Color.white.opacity(0.55), lineWidth: 1)
+								}
+						}
+						.buttonStyle(.plain)
+						.accessibilityLabel(visualDescriptor.buttonLabel(control.input))
+						.frame(width: width * control.width, height: height * control.height)
+						.position(
+							x: width * (control.x + control.width / 2),
+							y: height * (control.y + control.height / 2)
+						)
+					}
+				}
+				.frame(width: width, height: height)
+			}
+			LazyVGrid(columns: [GridItem(.fixed(220)), GridItem(.fixed(220))], alignment: .leading, spacing: 8) {
+				ForEach(layout.controls) { control in
+					referenceRow(for: control.input)
+				}
+			}
+		}
+		.padding(20)
+	}
 
 	    @ViewBuilder
 	    private var standardControllerLayout: some View {
@@ -419,14 +463,14 @@ struct ControllerVisualView: View, ControllerTypeProviding {
     // MARK: - Touchpad Buttons Section (mode picker + bindings)
 
     private var touchpadInputMode: TouchpadInputMode {
-        profileManager.activeProfile?.touchpadInputMode ?? .wholePad
+		profileManager.editingProfile?.touchpadInputMode ?? .wholePad
     }
 
     /// Toggle between whole-pad and quadrants mode. Routes through
     /// `ProfileManager.setTouchpadInputMode` so the change persists and
     /// `MappingEngine` re-syncs the controller-side flag.
     private func setTouchpadInputMode(_ mode: TouchpadInputMode) {
-        profileManager.setTouchpadInputMode(mode)
+		profileManager.setTouchpadInputMode(mode, in: profileManager.editingProfile)
     }
 
     @ViewBuilder
@@ -627,9 +671,9 @@ struct ControllerVisualView: View, ControllerTypeProviding {
 		let target = remoteReferenceButton(for: target)
         guard source != target else { return }
         if let layerId = selectedLayerId {
-            profileManager.swapLayerMappings(button1: source, button2: target, in: layerId)
+			profileManager.swapLayerMappings(button1: source, button2: target, in: layerId, profile: profileManager.editingProfile)
         } else {
-            profileManager.swapMappings(button1: source, button2: target)
+			profileManager.swapMappings(button1: source, button2: target, in: profileManager.editingProfile)
         }
     }
 
@@ -795,7 +839,7 @@ struct ControllerVisualView: View, ControllerTypeProviding {
     /// route the axis to the d-pad; Mouse / Scroll switch the axis directly.
     private var sticklessDpadModeMenu: some View {
         let mode = stickMode(side: .left)
-        let preset = profileManager.activeProfile?.dpadPreset ?? .custom
+		let preset = profileManager.editingProfile?.dpadPreset ?? .custom
         let label: String = {
             switch mode {
             case .mouse: return "Mouse"
@@ -808,15 +852,15 @@ struct ControllerVisualView: View, ControllerTypeProviding {
 
         return Menu {
             sticklessDpadModeButton("Arrow Keys", selected: isKeyMode && preset == .arrows) {
-                profileManager.setDPadPreset(.arrows)
+				profileManager.setDPadPreset(.arrows, in: profileManager.editingProfile)
                 setStickMode(.dpad, side: .left)
             }
             sticklessDpadModeButton("WASD", selected: isKeyMode && preset == .wasd) {
-                profileManager.setDPadPreset(.wasd)
+				profileManager.setDPadPreset(.wasd, in: profileManager.editingProfile)
                 setStickMode(.dpad, side: .left)
             }
             sticklessDpadModeButton("Custom", selected: isKeyMode && preset == .custom) {
-                profileManager.setDPadPreset(.custom)
+				profileManager.setDPadPreset(.custom, in: profileManager.editingProfile)
                 setStickMode(.dpad, side: .left)
             }
             Divider()
@@ -881,7 +925,7 @@ struct ControllerVisualView: View, ControllerTypeProviding {
         if let layer = selectedLayer {
             scopedMappings = layer.buttonMappings
         } else {
-            scopedMappings = profileManager.activeProfile?.buttonMappings ?? [:]
+			scopedMappings = profileManager.editingProfile?.buttonMappings ?? [:]
         }
         return scopedMappings.keys.contains { directionButtons.contains($0) }
     }
@@ -915,12 +959,12 @@ struct ControllerVisualView: View, ControllerTypeProviding {
 
     private func setStickMode(_ mode: StickMode, side: JoystickSide) {
         guard mode.isVisibleInUI else { return }
-        profileManager.setStickMode(mode, side: side, layerId: selectedLayerId)
+		profileManager.setStickMode(mode, side: side, layerId: selectedLayerId, in: profileManager.editingProfile)
     }
 
     private func clearStickModeOverride(side: JoystickSide) {
         guard let layerId = selectedLayerId else { return }
-        profileManager.setStickMode(nil, side: side, layerId: layerId)
+		profileManager.setStickMode(nil, side: side, layerId: layerId, in: profileManager.editingProfile)
     }
 
     private func stickModeMenu(side: JoystickSide) -> some View {
@@ -988,12 +1032,12 @@ struct ControllerVisualView: View, ControllerTypeProviding {
     }
 
     private func stickPresetMenu(side: JoystickSide) -> some View {
-        let selectedPreset = profileManager.stickDirectionPreset(side: side)
+		let selectedPreset = profileManager.stickDirectionPreset(side: side, in: profileManager.editingProfile)
 
         return Menu {
             ForEach(StickDirectionPreset.allCases) { preset in
                 Button {
-                    profileManager.setStickDirectionPreset(preset, side: side)
+					profileManager.setStickDirectionPreset(preset, side: side, in: profileManager.editingProfile)
                 } label: {
                     if preset == selectedPreset {
                         Label {
@@ -1119,17 +1163,17 @@ struct ControllerVisualView: View, ControllerTypeProviding {
     }
 
 	private var dpadPresetMenu: some View {
-		let preset = profileManager.activeProfile?.dpadPreset ?? .custom
+		let preset = profileManager.editingProfile?.dpadPreset ?? .custom
 
 		return Menu {
 			Button("Arrow Keys") {
-				profileManager.setDPadPreset(.arrows)
+				profileManager.setDPadPreset(.arrows, in: profileManager.editingProfile)
 			}
 			Button("WASD") {
-				profileManager.setDPadPreset(.wasd)
+				profileManager.setDPadPreset(.wasd, in: profileManager.editingProfile)
 			}
 			Button("Custom") {
-				profileManager.setDPadPreset(.custom)
+				profileManager.setDPadPreset(.custom, in: profileManager.editingProfile)
 			}
 		} label: {
             VStack(spacing: 3) {
@@ -1197,6 +1241,8 @@ struct ControllerVisualView: View, ControllerTypeProviding {
 		.help(layerName.map { "Layer: \($0)" } ?? "Base layer")
 	}
 
+    @Environment(\.mappingLabelMode) private var mappingLabelMode
+
     private func compactActionTile(for button: ControllerButton) -> some View {
         let layerActivator = layerForButton(button)
         let showsLayerActivator = layerActivator != nil && !isEditingDifferentLayer(button)
@@ -1216,16 +1262,21 @@ struct ControllerVisualView: View, ControllerTypeProviding {
                 compactTileHeader(for: button, badges: badges)
                 .frame(maxWidth: .infinity)
 
-                Text(compactPrimaryText(mapping: currentMapping, layer: layerActivator, showsLayer: showsLayerActivator))
-                    .font(.system(size: 10, weight: .semibold, design: .rounded))
-                    .foregroundStyle(tileActive ? .white.opacity(0.92) : .secondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.5)
-                    .frame(maxWidth: .infinity)
+				if mappingLabelMode == .hints || showsLayerActivator || currentMapping == nil {
+					compactMappingText(
+						compactPrimaryText(mapping: currentMapping, layer: layerActivator, showsLayer: showsLayerActivator),
+						active: tileActive
+					)
+				} else if let currentMapping {
+					ForEach(Array(compactActionLabels(for: currentMapping).enumerated()), id: \.offset) { _, label in
+						compactMappingText(label, active: tileActive)
+					}
+				}
             }
             .padding(.horizontal, 5)
             .padding(.vertical, 5)
-            .frame(width: 68, height: 50)
+			.frame(width: 68, height: mappingLabelMode == .hints ? 50 : 96)
+
         }
         .overlay(
 			layerOverrideOutline(for: button, cornerRadius: 10)
@@ -1260,7 +1311,7 @@ struct ControllerVisualView: View, ControllerTypeProviding {
 					Label("Open Layer", systemImage: "square.stack.3d.up")
 				}
 				Button {
-					_ = profileManager.setLayerActivator(layer, button: nil)
+					_ = profileManager.setLayerActivator(layer, button: nil, in: profileManager.editingProfile)
 				} label: {
 					Label("Remove Layer Activator", systemImage: "link.badge.minus")
 				}
@@ -1289,9 +1340,9 @@ struct ControllerVisualView: View, ControllerTypeProviding {
             if mapping(for: button) != nil {
                 Button {
                     if let layer = selectedLayer {
-						profileManager.removeLayerMapping(for: remoteReferenceButton(for: button), from: layer)
+						profileManager.removeLayerMapping(for: remoteReferenceButton(for: button), from: layer, profile: profileManager.editingProfile)
                     } else {
-						profileManager.removeMapping(for: remoteReferenceButton(for: button))
+						profileManager.removeMapping(for: remoteReferenceButton(for: button), in: profileManager.editingProfile)
                     }
                 } label: {
                     Label("Clear Mapping", systemImage: "xmark.circle")
@@ -1419,25 +1470,32 @@ struct ControllerVisualView: View, ControllerTypeProviding {
             return "Map"
         }
 
-        if let hint = mapping.hint, !hint.isEmpty {
-            return hint
-        }
+		return mapping.isEmpty ? "No tap" : mappingLabelMode.label(for: mapping, in: profileManager.editingProfile).text
+    }
 
-        if let systemCommand = mapping.systemCommand {
-            return systemCommand.displayName
-        }
+    private func compactMappingText(_ label: String, active: Bool) -> some View {
+		Text(label)
+			.font(.system(size: 10, weight: .semibold, design: .rounded))
+			.foregroundStyle(active ? .white.opacity(0.92) : .secondary)
+			.lineLimit(1)
+			.minimumScaleFactor(0.5)
+			.frame(maxWidth: .infinity)
+    }
 
-        if let macroId = mapping.macroId,
-           let profile = profileManager.activeProfile,
-           let macroName = profile.macroDisplayName(for: macroId) {
-            return macroName
+    private func compactActionLabels(for mapping: KeyMapping) -> [String] {
+		let profile = profileManager.editingProfile
+		var labels: [String] = []
+		if !mapping.isEmpty { labels.append(mappingLabelMode.label(for: mapping, in: profile).text) }
+		if let action = mapping.longHoldMapping, !action.isEmpty {
+			labels.append("⏱ " + mappingLabelMode.label(for: action, in: profile).text)
         }
-
-        if !mapping.isEmpty {
-            return mapping.displayString
+		if let action = mapping.doubleTapMapping, !action.isEmpty {
+			labels.append("2× " + mappingLabelMode.label(for: action, in: profile).text)
         }
-
-        return "No tap"
+		if let action = mapping.effectiveReleaseMapping {
+			labels.append("↑ " + mappingLabelMode.label(for: action, in: profile).text)
+		}
+		return labels
     }
 
     private func compactHelpText(
@@ -1539,6 +1597,7 @@ struct ControllerVisualView: View, ControllerTypeProviding {
                     } else if let mapping = currentMapping {
                         MappingLabelView(
                             mapping: mapping,
+							profile: profileManager.editingProfile,
                             font: .system(size: 15, weight: .semibold, design: .rounded)
                         )
                     } else {
@@ -1591,7 +1650,7 @@ struct ControllerVisualView: View, ControllerTypeProviding {
 					Label("Open Layer", systemImage: "square.stack.3d.up")
 				}
 				Button {
-					_ = profileManager.setLayerActivator(layer, button: nil)
+					_ = profileManager.setLayerActivator(layer, button: nil, in: profileManager.editingProfile)
 				} label: {
 					Label("Remove Layer Activator", systemImage: "link.badge.minus")
 				}
@@ -1620,9 +1679,9 @@ struct ControllerVisualView: View, ControllerTypeProviding {
 			if currentMapping != nil {
                 Button {
                     if let layer = selectedLayer {
-						profileManager.removeLayerMapping(for: remoteReferenceButton(for: button), from: layer)
+						profileManager.removeLayerMapping(for: remoteReferenceButton(for: button), from: layer, profile: profileManager.editingProfile)
                     } else {
-						profileManager.removeMapping(for: remoteReferenceButton(for: button))
+						profileManager.removeMapping(for: remoteReferenceButton(for: button), in: profileManager.editingProfile)
                     }
                 } label: {
                     Label("Clear Mapping", systemImage: "xmark.circle")
@@ -1646,7 +1705,7 @@ struct ControllerVisualView: View, ControllerTypeProviding {
     }
 
 	private func eliteReferenceButton(for physicalButton: ControllerButton) -> ControllerButton {
-		guard let profile = profileManager.activeProfile else {
+		guard let profile = profileManager.editingProfile else {
 			return physicalButton.logicalEquivalent ?? physicalButton
 		}
 		let layerActivatorMap = Dictionary(uniqueKeysWithValues: profile.layers.compactMap { layer in
@@ -1663,7 +1722,7 @@ struct ControllerVisualView: View, ControllerTypeProviding {
 
     private func mapping(for button: ControllerButton) -> KeyMapping? {
 		let button = remoteReferenceButton(for: button)
-        guard let profile = profileManager.activeProfile else { return nil }
+		guard let profile = profileManager.editingProfile else { return nil }
 
         // If viewing a layer, check layer mapping first
         if selectedLayerId != nil {
@@ -1719,9 +1778,9 @@ struct ControllerVisualView: View, ControllerTypeProviding {
 		let button = remoteReferenceButton(for: button)
 		guard let mapping = ControllerMappingPasteboard.read() else { return }
 		if let layer = selectedLayer {
-			profileManager.setLayerMapping(mapping, for: button, in: layer)
+			profileManager.setLayerMapping(mapping, for: button, in: layer, profile: profileManager.editingProfile)
 		} else {
-			profileManager.setMapping(mapping, for: button)
+			profileManager.setMapping(mapping, for: button, in: profileManager.editingProfile)
 		}
 	}
 
@@ -1747,7 +1806,7 @@ struct ControllerVisualView: View, ControllerTypeProviding {
     private func isBaseFallthrough(for button: ControllerButton) -> Bool {
 		let button = remoteReferenceButton(for: button)
         guard let layer = selectedLayer,
-              let profile = profileManager.activeProfile else { return false }
+			  let profile = profileManager.editingProfile else { return false }
 
         // Not a fallthrough if button is the layer's activator
         if layer.activatorButton == button { return false }

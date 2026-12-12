@@ -260,7 +260,7 @@ struct StreamDeckImportSheet: View {
 
     private func installAndDismiss(_ profile: Profile) {
         let imported = profileManager.importStreamDeckProfile(profile)
-        profileManager.setActiveProfile(imported)
+		profileManager.activateAndEditProfile(imported)
         dismiss()
     }
 

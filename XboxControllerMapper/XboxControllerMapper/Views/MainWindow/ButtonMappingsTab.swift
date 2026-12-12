@@ -1,5 +1,6 @@
 import SwiftUI
 import GameController
+import UniformTypeIdentifiers
 
 private struct ControllerCanvasContentSizePreferenceKey: PreferenceKey {
 	static var defaultValue: CGSize = .zero
@@ -42,6 +43,7 @@ struct ButtonMappingsTab: View {
     var actionFeedbackEnabled: Binding<Bool>
     var streamOverlayEnabled: Binding<Bool>
 	var physicalCapture: PhysicalInputCaptureSession? = nil
+    @AppStorage("buttonsMappingLabelMode") private var mappingLabelMode = MappingLabelMode.hints
     @AppStorage(ButtonMappingsTabSection.hiddenDefaultsKey) private var hiddenSectionTags = ""
 
     // Canvas pan/zoom. The pan offset is view state (resets on relaunch);
@@ -49,6 +51,27 @@ struct ButtonMappingsTab: View {
     @State private var canvasPan: CGSize = .zero
 	@State private var pairingHintDismissed = false
 	@State private var showingCopyMappingsSheet = false
+	@State private var showingLayoutImporter = false
+	@State private var layoutImportError: String?
+	@State private var layoutImportProfileID: UUID?
+	@State private var customLayouts: [CustomControllerLayout] = []
+
+	private var layoutLibrary: CustomControllerLayoutLibrary {
+		CustomControllerLayoutLibrary(
+			directory: URL(fileURLWithPath: Config.configDirectory).appendingPathComponent("controller-layouts", isDirectory: true)
+		)
+	}
+
+	private var selectedCustomLayout: CustomControllerLayout? {
+		customLayouts.first { $0.id == profileManager.editingProfile?.customControllerLayoutID }
+	}
+
+	private func setCustomLayout(_ layout: CustomControllerLayout?) {
+		guard var profile = profileManager.editingProfile else { return }
+		guard profile.customControllerLayoutID != layout?.id else { return }
+		profile.customControllerLayoutID = layout?.id
+		profileManager.updateProfile(profile)
+	}
     @State private var panDragBase: CGSize?
     @State private var pinchBase: (scale: CGFloat, pan: CGSize, anchor: CGPoint)?
     /// Bumped when a pinch begins, so the previous pinch's delayed
@@ -174,6 +197,7 @@ struct ButtonMappingsTab: View {
 				VStack(spacing: 6) {
 					HStack(spacing: 8) {
 						layoutPreviewMenu
+						mappingLabelMenu
 
 						LayerTabBar(
 							selectedLayerId: $selectedLayerId,
@@ -195,8 +219,9 @@ struct ButtonMappingsTab: View {
 						.padding(.horizontal, 16).padding(.vertical, 6)
 					}
 
-					if let runtimeLayerId = mappingEngine.activeRuntimeLayerId,
-					   let runtimeLayer = profileManager.activeProfile?.layers.first(where: { $0.id == runtimeLayerId }) {
+					if profileManager.editingProfileID == profileManager.activeProfileId,
+					   let runtimeLayerId = mappingEngine.activeRuntimeLayerId,
+					   let runtimeLayer = profileManager.editingProfile?.layers.first(where: { $0.id == runtimeLayerId }) {
 						Button {
 							selectedLayerId = runtimeLayerId
 						} label: {
@@ -215,7 +240,7 @@ struct ButtonMappingsTab: View {
 				// doesn't also cross-fade the picker label / mismatch note / layer
 				// bar, which change on the same `isConnected` flip.
 				Group {
-					if !controllerService.isConnected && !pairingHintDismissed {
+					if !controllerService.isConnected && !pairingHintDismissed && selectedCustomLayout == nil {
 						ControllerPairingHintView(
 							previewLayout: controllerPreviewLayout,
 							onSelectLayout: { controllerPreviewLayout = $0 },
@@ -259,15 +284,19 @@ struct ButtonMappingsTab: View {
                         swapFirstButton: swapFirstButton,
                         isSwapMode: isSwapMode,
 						previewLayout: controllerPreviewLayout,
+						customLayout: selectedCustomLayout,
                         onButtonTap: { button in
                             // Ignore taps during magnification gestures to prevent accidental triggers
                             guard !isMagnifying else { return }
-                            // Async dispatch to avoid layout recursion if triggered during layout pass
+							// Defer past layout without moving a tap to a new profile.
+							let profileID = profileManager.editingProfileID
                             DispatchQueue.main.async {
+								guard profileManager.editingProfileID == profileID else { return }
 								handleButtonTap(button)
                             }
                         }
                     )
+					.environment(\.mappingLabelMode, mappingLabelMode)
 					.fixedSize()
 					.background(
 						GeometryReader { contentProxy in
@@ -400,12 +429,12 @@ struct ButtonMappingsTab: View {
             AddLayerSheet()
         }
 		.sheet(isPresented: $showingCopyMappingsSheet) {
-			if let profileId = profileManager.activeProfileId {
+			if let profileId = profileManager.editingProfileID {
 				CopyControllerMappingsSheet(sourceProfileId: profileId, layout: controllerPreviewLayout)
 			}
 		}
         .sheet(item: $editingLayerId) { layerId in
-            if let profile = profileManager.activeProfile,
+			if let profile = profileManager.editingProfile,
                let layer = profile.layers.first(where: { $0.id == layerId }) {
                 EditLayerSheet(layer: layer)
             }
@@ -437,11 +466,39 @@ struct ButtonMappingsTab: View {
 		}
 	}
 
+	private func importLayout(_ result: Result<URL, Error>) {
+		do {
+			let layout = try layoutLibrary.importLayout(from: result.get())
+			customLayouts = layoutLibrary.installedLayouts()
+			if profileManager.editingProfileID == layoutImportProfileID { setCustomLayout(layout) }
+		} catch {
+			layoutImportError = error.localizedDescription
+		}
+		layoutImportProfileID = nil
+	}
+
+	private var mappingLabelMenu: some View {
+		Menu {
+			Picker("Mapping Labels", selection: $mappingLabelMode) {
+				ForEach(MappingLabelMode.allCases) { mode in
+					Text(mode.title).tag(mode)
+				}
+			}
+		} label: {
+			Image(systemName: "text.bubble")
+		}
+		.menuStyle(.borderlessButton)
+		.fixedSize()
+		.help("Mapping Labels")
+		.accessibilityLabel("Mapping Labels")
+	}
+
 	private var layoutPreviewMenu: some View {
 		HStack {
 			Menu {
 				ForEach(ControllerPreviewLayout.allCases) { layout in
 					Button {
+						setCustomLayout(nil)
 						controllerPreviewLayout = layout
 					} label: {
 						if controllerPreviewLayout == layout {
@@ -451,8 +508,39 @@ struct ButtonMappingsTab: View {
 						}
 					}
 				}
+
+				Divider()
+				ForEach(customLayouts) { layout in
+					Button {
+						setCustomLayout(layout)
+					} label: {
+						Label(layout.name, systemImage: selectedCustomLayout?.id == layout.id ? "checkmark" : "photo")
+					}
+				}
+				Button("Import Controller Layout…", systemImage: "square.and.arrow.down") {
+					layoutImportProfileID = profileManager.editingProfileID
+					showingLayoutImporter = true
+				}
+
+				Divider()
+				if selectedCustomLayout != nil {
+					Button("Show Built-in Layout", systemImage: "gamecontroller") { setCustomLayout(nil) }
+				} else if profileManager.editingProfile?.pinnedControllerPreviewLayout != nil {
+					Button("Follow Controller", systemImage: "pin.slash") {
+						profileManager.setControllerPreviewPin(nil, in: profileManager.editingProfile)
+					}
+				} else {
+					Button("Pin This Layout to Profile", systemImage: "pin") {
+						profileManager.setControllerPreviewPin(controllerPreviewLayout, in: profileManager.editingProfile)
+					}
+					.disabled(controllerPreviewLayout == .active)
+				}
 			} label: {
-				Label(controllerPreviewLayout.displayName, systemImage: controllerPreviewLayout.systemImage)
+				Label(
+					selectedCustomLayout?.name ?? controllerPreviewLayout.displayName,
+					systemImage: selectedCustomLayout != nil ? "photo" : profileManager.editingProfile?.pinnedControllerPreviewLayout == nil
+						? controllerPreviewLayout.systemImage : "pin.fill"
+				)
 					.font(.system(size: 11, weight: .semibold))
 					.padding(.horizontal, 10)
 					.frame(height: 26)
@@ -468,6 +556,17 @@ struct ButtonMappingsTab: View {
 			// even on a wide window). Pin it to its label width instead.
 			.fixedSize()
 			.help("Preview controller layout")
+			.onAppear { customLayouts = layoutLibrary.installedLayouts() }
+			.fileImporter(isPresented: $showingLayoutImporter, allowedContentTypes: [.json], onCompletion: importLayout)
+			.alert("Couldn’t Import Controller Layout", isPresented: Binding(
+				get: { layoutImportError != nil },
+				set: { if !$0 { layoutImportError = nil } }
+			)) {
+				Button("OK") { layoutImportError = nil }
+			} message: {
+				Text(layoutImportError ?? "")
+			}
+
 
 			Button {
 				showingCopyMappingsSheet = true
@@ -485,7 +584,7 @@ struct ButtonMappingsTab: View {
 			.buttonStyle(.plain)
 			.help("Copy these controller mappings to another profile")
 			.accessibilityLabel("Copy controller mappings to another profile")
-			.disabled(profileManager.profiles.count < 2)
+			.disabled(profileManager.profiles.count < 2 || selectedCustomLayout != nil)
 
 			if let note = layoutPreviewMismatchNote {
 				Label(note, systemImage: "exclamationmark.triangle.fill")
@@ -499,7 +598,7 @@ struct ButtonMappingsTab: View {
 	}
 
 	private var layoutPreviewMismatchNote: String? {
-		guard controllerPreviewLayout != .active else { return nil }
+		guard selectedCustomLayout == nil, controllerPreviewLayout != .active else { return nil }
 
 		// When no controller is connected, the pairing-hint card owns the
 		// messaging — suppress every mismatch warning so the two can't
@@ -704,13 +803,13 @@ struct ButtonMappingsTab: View {
 		ButtonSwapSelection.bindingButton(
 			for: button,
 			descriptor: ControllerVisualDescriptor.resolved(previewLayout: controllerPreviewLayout, using: controllerService),
-			profile: profileManager.activeProfile,
+			profile: profileManager.editingProfile,
 			layerId: selectedLayerId
 		)
 	}
 
 	private func layerToOpen(for button: ControllerButton) -> Layer? {
-		guard let profile = profileManager.activeProfile,
+		guard let profile = profileManager.editingProfile,
 			  let layer = profile.layers.first(where: { $0.activatorButton == button }),
 			  selectedLayerId == nil || selectedLayerId == layer.id else {
 			return nil
@@ -734,7 +833,7 @@ struct ButtonMappingsTab: View {
 
 	private var editingScopeName: String {
 		guard let selectedLayerId else { return String(localized: "Base") }
-		return profileManager.activeProfile?.layers.first(where: { $0.id == selectedLayerId })?.name
+		return profileManager.editingProfile?.layers.first(where: { $0.id == selectedLayerId })?.name
 			?? String(localized: "Base")
 	}
 

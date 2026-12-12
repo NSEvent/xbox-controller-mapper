@@ -6,7 +6,7 @@ struct InputSettingsView: View {
     @EnvironmentObject var profileManager: ProfileManager
 
     private var latencyMode: InputLatencyMode {
-        profileManager.activeProfile?.inputLatencyMode ?? .standard
+		profileManager.editingProfile?.inputLatencyMode ?? .standard
     }
 
     var body: some View {
@@ -34,7 +34,7 @@ struct InputSettingsView: View {
     }
 
     private func updateLatencyMode(_ mode: InputLatencyMode) {
-        guard let profile = profileManager.activeProfile else { return }
+		guard let profile = profileManager.editingProfile else { return }
         profileManager.setInputLatencyMode(mode, for: profile)
     }
 }

@@ -21,7 +21,7 @@ struct WebsiteLinksSection: View {
     @State private var draggedWebsiteLink: WebsiteLink?
 
     private var websiteLinks: [WebsiteLink] {
-	profileManager.onScreenKeyboardSettings.websiteLinks
+	profileManager.editingOnScreenKeyboardSettings.websiteLinks
     }
 
     var body: some View {
@@ -55,7 +55,7 @@ struct WebsiteLinksSection: View {
             }
             .sheet(item: $editingWebsiteLink) { link in
                 EditWebsiteLinkSheet(link: link) { updatedLink in
-                    profileManager.updateWebsiteLink(updatedLink)
+					profileManager.updateWebsiteLink(updatedLink, in: profileManager.editingProfile)
                 }
             }
 
@@ -83,7 +83,7 @@ struct WebsiteLinksSection: View {
                                 items: websiteLinks,
                                 draggedItem: $draggedWebsiteLink,
                                 moveItems: { from, to in
-                                    profileManager.moveWebsiteLinks(from: from, to: to)
+									profileManager.moveWebsiteLinks(from: from, to: to, in: profileManager.editingProfile)
                                 }
                             ))
                     }
@@ -106,7 +106,7 @@ struct WebsiteLinksSection: View {
                 editingWebsiteLink = link
             },
             onDelete: {
-                profileManager.removeWebsiteLink(link)
+				profileManager.removeWebsiteLink(link, in: profileManager.editingProfile)
             }
         )
     }
@@ -140,7 +140,7 @@ struct WebsiteLinksSection: View {
             )
 
             await MainActor.run {
-                profileManager.addWebsiteLink(link)
+				profileManager.addWebsiteLink(link, in: profileManager.editingProfile)
                 newWebsiteURL = ""
                 isFetchingWebsiteMetadata = false
             }

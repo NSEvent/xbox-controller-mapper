@@ -11,7 +11,7 @@ struct SequenceMappingSheet: View, MappingControllerTypeProviding {
     var editingSequence: SequenceMapping?
 
     private var joystickSettings: JoystickSettings {
-        profileManager.activeProfile?.joystickSettings ?? .default
+		profileManager.editingProfile?.joystickSettings ?? .default
     }
 
 	@State private var sequenceDraft = SequenceEditorDraft()
@@ -73,7 +73,7 @@ struct SequenceMappingSheet: View, MappingControllerTypeProviding {
     /// Whether the current step sequence already exists (excluding the one being edited)
     private var sequenceAlreadyExists: Bool {
 		guard sequenceDraft.steps.count >= 2,
-              let profile = profileManager.activeProfile else { return false }
+			  let profile = profileManager.editingProfile else { return false }
         return profile.sequenceMappings.contains { seq in
 			seq.inputSteps == sequenceDraft.steps && seq.id != editingSequence?.id
         }
@@ -81,7 +81,7 @@ struct SequenceMappingSheet: View, MappingControllerTypeProviding {
 
 	private var sharesPrefix: Bool {
 		guard sequenceDraft.steps.count >= 2 else { return false }
-		return profileManager.activeProfile?.sequenceMappings.contains { sequence in
+		return profileManager.editingProfile?.sequenceMappings.contains { sequence in
 			guard sequence.id != editingSequence?.id, sequence.inputSteps != sequenceDraft.steps else { return false }
 			return sequence.inputSteps.starts(with: sequenceDraft.steps) || sequenceDraft.steps.starts(with: sequence.inputSteps)
 		} == true
@@ -97,7 +97,7 @@ struct SequenceMappingSheet: View, MappingControllerTypeProviding {
     }
 
     private func saveSequence() {
-		guard editorScope.canSave(to: profileManager.activeProfileId) else { return }
+		guard editorScope.canSave(to: profileManager.editingProfileID) else { return }
 		guard canSave, !physicalCapture.isBusy else { return }
 
         let hintValue = hint.isEmpty ? nil : hint
@@ -121,7 +121,7 @@ struct SequenceMappingSheet: View, MappingControllerTypeProviding {
 			updated.midiControlChange = finalMIDIControlChange
             updated.hint = hintValue
             updated.hapticStyle = hapticStyle
-            profileManager.updateSequence(updated)
+			profileManager.updateSequence(updated, in: profileManager.editingProfile)
         } else {
             let sequence = SequenceMapping(
 				chordSteps: sequenceDraft.steps,
@@ -135,7 +135,7 @@ struct SequenceMappingSheet: View, MappingControllerTypeProviding {
                 hint: hintValue,
                 hapticStyle: hapticStyle
             )
-            profileManager.addSequence(sequence)
+			profileManager.addSequence(sequence, in: profileManager.editingProfile)
         }
         dismiss()
     }
@@ -228,7 +228,7 @@ struct SequenceMappingSheet: View, MappingControllerTypeProviding {
                                 .foregroundColor(.secondary)
                         }
                     } else if mappingType == .macro {
-                        if let profile = profileManager.activeProfile,
+						if let profile = profileManager.editingProfile,
                            !profile.macros.isEmpty || !profileManager.sharedLibraryMacros.isEmpty {
                             Picker("Select Macro", selection: $selectedMacroId) {
                                 Text("Select a Macro...").tag(nil as UUID?)
@@ -261,7 +261,7 @@ struct SequenceMappingSheet: View, MappingControllerTypeProviding {
                             .cornerRadius(8)
                         }
                     } else if mappingType == .script {
-                        if let profile = profileManager.activeProfile, !profile.scripts.isEmpty {
+						if let profile = profileManager.editingProfile, !profile.scripts.isEmpty {
                             Picker("Select Script", selection: $selectedScriptId) {
                                 Text("Select a Script...").tag(nil as UUID?)
                                 ForEach(profile.scripts) { script in
@@ -332,7 +332,7 @@ struct SequenceMappingSheet: View, MappingControllerTypeProviding {
         .onSubmit { saveSequence() }
         .frame(width: 850)
 		.onDisappear { physicalCapture.cancel() }
-		.mappingEditorScope($editorScope, profileId: profileManager.activeProfileId)
+		.mappingEditorScope($editorScope, profileId: profileManager.editingProfileID)
         .onAppear {
             if let sequence = editingSequence {
 				sequenceDraft.load(sequence)

@@ -43,6 +43,7 @@ private struct MacroStepDropDelegate: DropDelegate {
 }
 
 struct MacroEditorSheet: View {
+	@State private var editorScope = MappingEditorScope()
     @EnvironmentObject var profileManager: ProfileManager
     @Environment(\.dismiss) private var dismiss
 
@@ -156,6 +157,7 @@ struct MacroEditorSheet: View {
         .onSubmit { save() }
         .padding(.vertical, 20)
         .frame(width: 600, height: 600)
+		.mappingEditorScope($editorScope, profileId: profileManager.editingProfileID)
         // Sheet for editing existing steps
         .sheet(isPresented: $showingStepEditor) {
             if let index = editingStepIndex, index < identifiedSteps.count {
@@ -203,17 +205,17 @@ struct MacroEditorSheet: View {
     }
 
     private func save() {
-        guard canSave else { return }
+		guard canSave, editorScope.canSave(to: profileManager.editingProfileID) else { return }
         let macroName = name.isEmpty ? "Macro \(Date().formatted(date: .abbreviated, time: .shortened))" : name
         if let original = originalMacro {
             var updated = original
             updated.name = macroName
             updated.steps = steps
-            profileManager.updateMacro(updated)
+			profileManager.updateMacro(updated, in: profileManager.editingProfile)
             onSave?(updated)
         } else {
             let newMacro = Macro(name: macroName, steps: steps)
-            profileManager.addMacro(newMacro)
+			profileManager.addMacro(newMacro, in: profileManager.editingProfile)
             onSave?(newMacro)
         }
         dismiss()

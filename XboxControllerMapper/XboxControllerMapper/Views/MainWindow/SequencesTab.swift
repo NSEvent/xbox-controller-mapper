@@ -18,7 +18,7 @@ struct SequencesTab: View, MappingControllerTypeProviding {
                 }
                 .padding(.vertical, 4)
 
-                if let profile = profileManager.activeProfile, !profile.sequenceMappings.isEmpty {
+				if let profile = profileManager.editingProfile, !profile.sequenceMappings.isEmpty {
                     SequenceListView(
                         sequences: profile.sequenceMappings,
 						descriptor: presentationState,
@@ -27,12 +27,12 @@ struct SequencesTab: View, MappingControllerTypeProviding {
                             editingSequence = sequence
                         },
                         onDelete: { sequence in
-							guard profileManager.activeProfileId == profile.id else { return }
-                            profileManager.removeSequence(sequence)
+							guard profileManager.editingProfileID == profile.id else { return }
+							profileManager.removeSequence(sequence, in: profileManager.editingProfile)
                         },
                         onClearAction: { sequence in
-							guard profileManager.activeProfileId == profile.id else { return }
-                            profileManager.updateSequence(sequence.clearingAllActions())
+							guard profileManager.editingProfileID == profile.id else { return }
+							profileManager.updateSequence(sequence.clearingAllActions(), in: profileManager.editingProfile)
                         },
 						onMove: { ids, source, destination in
 							profileManager.moveSequenceSection(ids: ids, from: source, to: destination, profileId: profile.id)

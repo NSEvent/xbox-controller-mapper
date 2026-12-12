@@ -9,21 +9,21 @@ struct GesturesTab: View {
         Form {
             Section {
                 Toggle("Gyro Aiming", isOn: Binding(
-                    get: { profileManager.activeProfile?.joystickSettings.gyroAimingEnabled ?? false },
+					get: { profileManager.editingProfile?.joystickSettings.gyroAimingEnabled ?? false },
                     set: { newValue in
-                        guard var settings = profileManager.activeProfile?.joystickSettings else { return }
+						guard var settings = profileManager.editingProfile?.joystickSettings else { return }
                         settings.gyroAimingEnabled = newValue
-                        profileManager.updateJoystickSettings(settings)
+						profileManager.updateJoystickSettings(settings, in: profileManager.editingProfile)
                     }
                 ))
 
-                if profileManager.activeProfile?.joystickSettings.gyroAimingEnabled == true {
+				if profileManager.editingProfile?.joystickSettings.gyroAimingEnabled == true {
                     Picker("Activation", selection: Binding(
-                        get: { profileManager.activeProfile?.joystickSettings.gyroActivationMode ?? .focusModifier },
+						get: { profileManager.editingProfile?.joystickSettings.gyroActivationMode ?? .focusModifier },
                         set: { newValue in
-                            guard var settings = profileManager.activeProfile?.joystickSettings else { return }
+							guard var settings = profileManager.editingProfile?.joystickSettings else { return }
                             settings.gyroActivationMode = newValue
-                            profileManager.updateJoystickSettings(settings)
+							profileManager.updateJoystickSettings(settings, in: profileManager.editingProfile)
                         }
                     )) {
                         ForEach(GyroActivationMode.allCases, id: \.self) { mode in
@@ -39,11 +39,11 @@ struct GesturesTab: View {
                     SliderRow(
                         label: "Sensitivity",
                         value: Binding(
-                            get: { profileManager.activeProfile?.joystickSettings.gyroAimingSensitivity ?? 0.3 },
+							get: { profileManager.editingProfile?.joystickSettings.gyroAimingSensitivity ?? 0.3 },
                             set: { newValue in
-                                guard var settings = profileManager.activeProfile?.joystickSettings else { return }
+								guard var settings = profileManager.editingProfile?.joystickSettings else { return }
                                 settings.gyroAimingSensitivity = newValue
-                                profileManager.updateJoystickSettings(settings)
+								profileManager.updateJoystickSettings(settings, in: profileManager.editingProfile)
                             }
                         ),
                         range: 0...1.0,
@@ -53,11 +53,11 @@ struct GesturesTab: View {
                     SliderRow(
                         label: "Deadzone",
                         value: Binding(
-                            get: { profileManager.activeProfile?.joystickSettings.gyroAimingDeadzone ?? 0.3 },
+							get: { profileManager.editingProfile?.joystickSettings.gyroAimingDeadzone ?? 0.3 },
                             set: { newValue in
-                                guard var settings = profileManager.activeProfile?.joystickSettings else { return }
+								guard var settings = profileManager.editingProfile?.joystickSettings else { return }
                                 settings.gyroAimingDeadzone = newValue
-                                profileManager.updateJoystickSettings(settings)
+								profileManager.updateJoystickSettings(settings, in: profileManager.editingProfile)
                             }
                         ),
                         range: 0...1.0,
@@ -76,13 +76,13 @@ struct GesturesTab: View {
 
             Section {
                 GestureListView(
-                    gestureMappings: profileManager.activeProfile?.gestureMappings ?? [],
+					gestureMappings: profileManager.editingProfile?.gestureMappings ?? [],
                     onEdit: { gestureType in
                         editingGestureType = gestureType
                     },
                     onClear: { gestureType in
-                        if let mapping = profileManager.gestureMapping(for: gestureType) {
-                            profileManager.removeGesture(mapping)
+						if let mapping = profileManager.gestureMapping(for: gestureType, in: profileManager.editingProfile) {
+							profileManager.removeGesture(mapping, in: profileManager.editingProfile)
                         }
                     }
                 )
@@ -98,11 +98,11 @@ struct GesturesTab: View {
                 SliderRow(
                     label: "Sensitivity",
                     value: Binding(
-                        get: { profileManager.activeProfile?.joystickSettings.gestureSensitivity ?? 0.5 },
+						get: { profileManager.editingProfile?.joystickSettings.gestureSensitivity ?? 0.5 },
                         set: { newValue in
-                            guard var settings = profileManager.activeProfile?.joystickSettings else { return }
+							guard var settings = profileManager.editingProfile?.joystickSettings else { return }
                             settings.gestureSensitivity = newValue
-                            profileManager.updateJoystickSettings(settings)
+							profileManager.updateJoystickSettings(settings, in: profileManager.editingProfile)
                         }
                     ),
                     range: 0...1.0,
@@ -112,11 +112,11 @@ struct GesturesTab: View {
                 SliderRow(
                     label: "Cooldown",
                     value: Binding(
-                        get: { profileManager.activeProfile?.joystickSettings.gestureCooldown ?? 0.5 },
+						get: { profileManager.editingProfile?.joystickSettings.gestureCooldown ?? 0.5 },
                         set: { newValue in
-                            guard var settings = profileManager.activeProfile?.joystickSettings else { return }
+							guard var settings = profileManager.editingProfile?.joystickSettings else { return }
                             settings.gestureCooldown = newValue
-                            profileManager.updateJoystickSettings(settings)
+							profileManager.updateJoystickSettings(settings, in: profileManager.editingProfile)
                         }
                     ),
                     range: 0...1.0,
@@ -137,7 +137,7 @@ struct GesturesTab: View {
     }
 
     private var activationModeDescription: String {
-        switch profileManager.activeProfile?.joystickSettings.gyroActivationMode ?? .focusModifier {
+		switch profileManager.editingProfile?.joystickSettings.gyroActivationMode ?? .focusModifier {
         case .focusModifier:
             return String(localized: "Gyro aims while the focus-mode modifier is held. The modifier must come from a controller button mapped to it — holding the key on your keyboard does not count.")
         case .alwaysOn:

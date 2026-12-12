@@ -145,6 +145,12 @@ private struct ProfileToolbarMenu: View {
 
 			Divider()
 
+			if profileManager.selectedEditingProfileID != nil {
+				Button("Edit Active Profile", systemImage: "pencil") {
+					profileManager.selectProfileForEditing(nil)
+				}
+			}
+
 			Button {
 				profileSidebarVisible.toggle()
 			} label: {
@@ -155,7 +161,15 @@ private struct ProfileToolbarMenu: View {
 			}
 			.keyboardShortcut("b", modifiers: .command)
 		} label: {
-			Label(profileManager.activeProfile?.name ?? "Profiles", systemImage: profileManager.activeProfile?.icon ?? "rectangle.stack")
+			Label {
+				if let active = profileManager.activeProfile {
+					Text("Active: \(active.name)")
+				} else {
+					Text("Active Profile")
+				}
+			} icon: {
+				Image(systemName: profileManager.activeProfile?.icon ?? "rectangle.stack")
+			}
 				.font(.caption.bold())
 				.lineLimit(1)
 				.padding(.horizontal, 12)

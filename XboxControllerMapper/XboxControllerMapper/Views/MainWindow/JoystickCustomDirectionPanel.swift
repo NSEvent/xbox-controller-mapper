@@ -8,6 +8,8 @@ struct JoystickCustomDirectionPanel: View {
     @Binding var horizontalSliceSize: Double
     @Binding var verticalSliceSize: Double
     @Binding var deadzone: Double
+	@Binding var cardinalDeadzones: [String: Double]?
+	@State private var showDirectionDeadzones = false
     @Binding var invertY: Bool
 
     private var sideLabel: String {
@@ -43,6 +45,7 @@ struct JoystickCustomDirectionPanel: View {
             horizontalSliceSize: horizontalSliceSize,
             verticalSliceSize: verticalSliceSize,
             deadzone: deadzone,
+			cardinalDeadzones: cardinalDeadzones,
             invertY: invertY
         )
         .frame(width: 216, height: 216)
@@ -87,14 +90,44 @@ struct JoystickCustomDirectionPanel: View {
                 range: 0...0.5
             )
 
+			if layout == .fourWay {
+				DisclosureGroup("Direction Deadzones", isExpanded: $showDirectionDeadzones) {
+					ForEach([JoystickDirection.up, .down, .left, .right]) { direction in
+						HStack {
+							JoystickTuningSlider(
+								label: direction.displayName,
+								systemImage: "circle.dashed",
+								value: directionDeadzone(direction),
+								range: 0...1
+							)
+							Button("Use Center") { updateDeadzone(nil, for: direction) }
+								.disabled(cardinalDeadzones?[direction.rawValue] == nil)
+						}
+					}
+				}
+			}
+
             Toggle("Invert Y Axis", isOn: $invertY)
                 .toggleStyle(.switch)
         }
         .frame(minWidth: 260, maxWidth: .infinity, alignment: .leading)
     }
 
+	private func directionDeadzone(_ direction: JoystickDirection) -> Binding<Double> {
+		Binding(
+			get: { cardinalDeadzones?[direction.rawValue] ?? deadzone },
+			set: { updateDeadzone($0, for: direction) }
+		)
+	}
+
+	private func updateDeadzone(_ value: Double?, for direction: JoystickDirection) {
+		var values = cardinalDeadzones ?? [:]
+		values[direction.rawValue] = value
+		cardinalDeadzones = values.isEmpty ? nil : values
+	}
+
     private var presetMenu: some View {
-        let preset = profileManager.stickDirectionPreset(side: side)
+		let preset = profileManager.stickDirectionPreset(side: side, in: profileManager.editingProfile)
 
         return HStack(spacing: 8) {
             Image(systemName: "keyboard")
@@ -109,10 +142,10 @@ struct JoystickCustomDirectionPanel: View {
 
             Menu {
                 Button("WASD") {
-                    profileManager.setStickDirectionPreset(.wasd, side: side)
+					profileManager.setStickDirectionPreset(.wasd, side: side, in: profileManager.editingProfile)
                 }
                 Button("Arrow Keys") {
-                    profileManager.setStickDirectionPreset(.arrows, side: side)
+					profileManager.setStickDirectionPreset(.arrows, side: side, in: profileManager.editingProfile)
                 }
             } label: {
                 HStack(spacing: 5) {
@@ -249,6 +282,7 @@ private struct JoystickDirectionRadialPreview: View {
     let horizontalSliceSize: Double
     let verticalSliceSize: Double
     let deadzone: Double
+	let cardinalDeadzones: [String: Double]?
     let invertY: Bool
 
     private var directions: [JoystickDirection] {
@@ -280,7 +314,8 @@ private struct JoystickDirectionRadialPreview: View {
                 ForEach(directions, id: \.self) { direction in
                     JoystickDirectionSector(
                         centerDegrees: centerDegrees(for: direction),
-                        sweepDegrees: sweepDegrees(for: direction)
+						sweepDegrees: sweepDegrees(for: direction),
+						innerRadiusFraction: clamped(layout == .fourWay ? cardinalDeadzones?[direction.rawValue] ?? deadzone : deadzone)
                     )
                     .fill(fillColor(for: direction))
                     .frame(width: side, height: side)
@@ -302,6 +337,7 @@ private struct JoystickDirectionRadialPreview: View {
 
                 Circle()
                     .fill(Color(nsColor: .windowBackgroundColor))
+					.opacity(layout == .fourWay && cardinalDeadzones?.isEmpty == false ? 0 : 1)
                     .frame(width: deadzoneDiameter, height: deadzoneDiameter)
                     .overlay(
                         Circle()
@@ -371,6 +407,7 @@ private struct JoystickDirectionRadialPreview: View {
 private struct JoystickDirectionSector: Shape {
     let centerDegrees: CGFloat
     let sweepDegrees: CGFloat
+	let innerRadiusFraction: Double
 
     func path(in rect: CGRect) -> Path {
         var path = Path()
@@ -379,7 +416,7 @@ private struct JoystickDirectionSector: Shape {
         let start = Angle.degrees(Double(centerDegrees - sweepDegrees / 2))
         let end = Angle.degrees(Double(centerDegrees + sweepDegrees / 2))
 
-        path.move(to: center)
+		guard sweepDegrees > 0 else { return path }
         path.addArc(
             center: center,
             radius: radius,
@@ -387,6 +424,13 @@ private struct JoystickDirectionSector: Shape {
             endAngle: end,
             clockwise: false
         )
+		path.addArc(
+			center: center,
+			radius: radius * innerRadiusFraction,
+			startAngle: end,
+			endAngle: start,
+			clockwise: true
+		)
         path.closeSubpath()
         return path
     }

@@ -3,7 +3,7 @@ import SwiftUI
 /// Trigger analog output belongs to the triggers, independently of stick modes.
 struct TriggerSettingsView: View {
 	@EnvironmentObject private var profileManager: ProfileManager
-	private var settings: JoystickSettings { profileManager.activeProfile?.joystickSettings ?? .default }
+	private var settings: JoystickSettings { profileManager.editingProfile?.joystickSettings ?? .default }
 	var body: some View {
 		Form {
 			Section("Continuous Trigger MIDI") {
@@ -31,6 +31,6 @@ struct TriggerSettingsView: View {
 	private func updateSettings<T>(_ keyPath: WritableKeyPath<JoystickSettings, T>, _ value: T) {
 		var updated = settings
 		updated[keyPath: keyPath] = value
-		profileManager.updateJoystickSettings(updated)
+		profileManager.updateJoystickSettings(updated, in: profileManager.editingProfile)
 	}
 }

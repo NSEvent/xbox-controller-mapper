@@ -70,7 +70,7 @@ struct ContentView: View {
 
 	private var controllerPreviewLayout: ControllerPreviewLayout {
 		Self.effectivePreviewLayout(
-			pinned: profileManager.activeProfile?.controllerPreviewLayout,
+			pinned: profileManager.editingProfile?.controllerPreviewLayout,
 			screenshotVariant: AppRuntime.screenshotVariant
 		)
 	}
@@ -96,7 +96,7 @@ struct ContentView: View {
 	private var controllerPreviewLayoutBinding: Binding<ControllerPreviewLayout> {
 		Binding(
 			get: { controllerPreviewLayout },
-			set: { profileManager.setControllerPreviewLayout($0) }
+			set: { profileManager.setControllerPreviewLayout($0, in: profileManager.editingProfile) }
 		)
 	}
     @State private var showingGestureSheet = false
@@ -137,6 +137,16 @@ struct ContentView: View {
                 permissionBanner
 				InputPreviewStatusBanner()
 
+				if let profile = profileManager.editingProfile, profile.id != profileManager.activeProfileId {
+					Label("Editing \(profile.name)", systemImage: "pencil")
+						.font(.caption.weight(.medium))
+						.foregroundStyle(.secondary)
+						.lineLimit(1)
+						.frame(maxWidth: .infinity, alignment: .leading)
+						.padding(.horizontal, 16)
+						.padding(.vertical, 4)
+				}
+
                 // Custom tab bar + content
                 CustomTabBar(selectedTab: $selectedTab, tabs: customTabs)
 
@@ -164,7 +174,7 @@ struct ContentView: View {
 								supportsCommandWheel: controllerVisualDescriptor.supportsCommandWheel,
 								supportsPlayerAndMuteLEDs: ControllerLEDPresentationPolicy.supportsPlayerAndMuteLEDs(
 									descriptor: controllerVisualDescriptor,
-									previewLayout: profileManager.activeProfile?.controllerPreviewLayout ?? .active,
+									previewLayout: profileManager.editingProfile?.controllerPreviewLayout ?? .active,
 									activeConnectionIsBluetooth: controllerService.isBluetoothConnection
 								),
 								supportedButtons: controllerVisualDescriptor.supportedButtons,
@@ -282,9 +292,9 @@ struct ContentView: View {
         .isolatedSheet(item: $configuringButton) { button in
 			let isRemote = button.isXiaomiRemoteOnly || controllerVisualDescriptor.isXiaomiRemote || controllerVisualDescriptor.isAppleTVRemote
 			let bindingButton = isRemote ? RemoteButtonEquivalence.bindingButton(for: button,
-				profile: profileManager.activeProfile, layerId: selectedLayerId) : button
+				profile: profileManager.editingProfile, layerId: selectedLayerId) : button
 			let physicalButton = selectedButton.flatMap {
-				RemoteButtonEquivalence.bindingButton(for: $0, profile: profileManager.activeProfile,
+				RemoteButtonEquivalence.bindingButton(for: $0, profile: profileManager.editingProfile,
 					layerId: selectedLayerId) == bindingButton ? $0 : nil
 			} ?? button
             ButtonMappingSheet(
@@ -293,11 +303,11 @@ struct ContentView: View {
                     get: {
                         // Get mapping from layer if editing a layer, otherwise from base
                         if let layerId = selectedLayerId,
-                           let layer = profileManager.activeProfile?.layers.first(where: { $0.id == layerId }) {
+						   let layer = profileManager.editingProfile?.layers.first(where: { $0.id == layerId }) {
 							return layer.buttonMappings[bindingButton]
-								?? profileManager.activeProfile?.buttonMappings[bindingButton]
+								?? profileManager.editingProfile?.buttonMappings[bindingButton]
                         }
-						return profileManager.activeProfile?.buttonMappings[bindingButton]
+						return profileManager.editingProfile?.buttonMappings[bindingButton]
                     },
                     set: { _ in } // Read-only: ButtonMappingSheet saves directly via ProfileManager (see saveMapping())
                 ),
@@ -330,7 +340,7 @@ struct ContentView: View {
         .isolatedSheet(item: $editingGestureType) { gestureType in
             GestureMappingSheet(
                 gestureType: gestureType,
-                existingMapping: profileManager.gestureMapping(for: gestureType)
+				existingMapping: profileManager.gestureMapping(for: gestureType, in: profileManager.editingProfile)
             )
         }
         .isolatedSheet(isPresented: $showingSettingsSheet) {
@@ -604,10 +614,12 @@ struct ContentView: View {
         .onChange(of: hiddenSectionTags) { _, _ in
             selectFirstVisibleTabIfNeeded()
         }
-		.onChange(of: profileManager.activeProfileId) { _, _ in
-			// Layer IDs belong to one profile. Carrying an old ID across a
-			// profile switch makes the editor's scope disagree with its UI.
+		.onChange(of: profileManager.editingProfileID) { _, _ in
 			selectedLayerId = nil
+			selectedButton = nil
+			swapFirstButton = nil
+			isSwapMode = false
+			physicalCapture.cancel()
 		}
 		.onChange(of: showingSettingsSheet) { _, isShowing in
 			if !isShowing { scheduleConfigurationOverviewIntroduction() }
@@ -723,7 +735,7 @@ struct ContentView: View {
     private var paletteDestinations: [CommandPaletteDestination] {
         CommandPaletteDestinationProvider.destinations(
             visibleTabs: customTabs,
-            mappings: profileManager.activeProfile?.buttonMappings ?? [:],
+			mappings: profileManager.editingProfile?.buttonMappings ?? [:],
             descriptor: controllerVisualDescriptor
         )
     }
@@ -742,7 +754,9 @@ struct ContentView: View {
 			// whichever layer happened to be selected before the search.
 			selectedLayerId = nil
             selectedTab = MainWindowSection.buttons.rawValue
+			let profileID = profileManager.editingProfileID
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+				guard profileManager.editingProfileID == profileID else { return }
                 configuringButton = button
             }
         case .settings:
@@ -755,20 +769,21 @@ struct ContentView: View {
     /// Routes Overview rows back into the existing canonical editors. The
     /// overview is intentionally read-only; editing logic remains single-source.
 	private func applyOverviewNavigation(_ target: ConfigurationOverviewTarget) {
+		let profileID = profileManager.editingProfileID
 		switch target {
 		case .button(let button, let layerId):
 			selectOverviewSection(.buttons)
 			DispatchQueue.main.async {
-				// Apply the row's captured editing scope before presenting its sheet.
+				guard profileManager.editingProfileID == profileID else { return }
 				selectedLayerId = layerId
 				configuringButton = button
 			}
 		case .chord(let id):
-			if let chord = profileManager.activeProfile?.chordMappings.first(where: { $0.id == id }) {
+			if let chord = profileManager.editingProfile?.chordMappings.first(where: { $0.id == id }) {
 				editingChord = chord
 			}
 		case .sequence(let id):
-			if let sequence = profileManager.activeProfile?.sequenceMappings.first(where: { $0.id == id }) {
+			if let sequence = profileManager.editingProfile?.sequenceMappings.first(where: { $0.id == id }) {
 				editingSequence = sequence
 			}
 		case .gesture(let gestureType):
@@ -776,10 +791,11 @@ struct ContentView: View {
 		case .layer(let id):
 			selectOverviewSection(.buttons)
 			DispatchQueue.main.async {
+				guard profileManager.editingProfileID == profileID else { return }
 				editingLayerId = id
 			}
 		case .layerLED(let layerId):
-			guard let profileId = profileManager.activeProfile?.id else { return }
+			guard let profileId = profileManager.editingProfile?.id else { return }
 			layerLEDSettingsSelection = LayerConfigurationSelection(
 				profileId: profileId,
 				layerId: layerId

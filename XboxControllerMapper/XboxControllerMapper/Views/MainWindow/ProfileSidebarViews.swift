@@ -138,9 +138,10 @@ struct ProfileSidebar: View {
                     ForEach(profileManager.profiles) { profile in
                         ProfileListRow(profile: profile)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .hoverableGlassRow(isActive: profile.id == profileManager.activeProfileId) {
-                                profileManager.setActiveProfile(profile)
+							.hoverableGlassRow(isActive: profile.id == profileManager.editingProfileID) {
+								profileManager.selectProfileForEditing(profile)
                             }
+							.accessibilityAddTraits(profile.id == profileManager.editingProfileID ? .isSelected : [])
                             .padding(.horizontal, 12)
 							.onDrag {
 								draggedProfile = profile
@@ -210,7 +211,7 @@ struct ProfileSidebar: View {
             ) {
                 if !newProfileName.isEmpty {
                     let profile = profileManager.createProfile(name: newProfileName)
-                    profileManager.setActiveProfile(profile)
+					profileManager.activateAndEditProfile(profile)
                     newProfileName = ""
                 }
             } onCancel: {
@@ -265,7 +266,7 @@ struct ProfileSidebar: View {
                             )
                         } else {
                             let imported = profileManager.importFetchedProfile(candidate)
-                            profileManager.setActiveProfile(imported)
+							profileManager.activateAndEditProfile(imported)
                         }
                     } catch {
                         // Import failed, profile not loaded
@@ -306,7 +307,7 @@ struct ProfileSidebar: View {
                 report: request.report,
                 onApprove: {
                     let imported = profileManager.importFetchedProfile(request.profile)
-                    profileManager.setActiveProfile(imported)
+					profileManager.activateAndEditProfile(imported)
                 },
                 onCancel: {}
             )

@@ -21,11 +21,11 @@ struct TextSnippetsSection: View {
     @State private var editSuggestionIndex = 0
 
     private var textSnippets: [QuickText] {
-	profileManager.onScreenKeyboardSettings.quickTexts.filter { !$0.isTerminalCommand }
+	profileManager.editingOnScreenKeyboardSettings.quickTexts.filter { !$0.isTerminalCommand }
     }
 
     private var terminalCommands: [QuickText] {
-	profileManager.onScreenKeyboardSettings.quickTexts.filter { $0.isTerminalCommand }
+	profileManager.editingOnScreenKeyboardSettings.quickTexts.filter { $0.isTerminalCommand }
     }
 
     private var snippetSuggestionCount: Int {
@@ -105,8 +105,8 @@ struct TextSnippetsSection: View {
             // Typing Speed
             VStack(alignment: .leading, spacing: 6) {
                 Picker("Typing Speed", selection: Binding(
-                    get: { profileManager.onScreenKeyboardSettings.typingDelay },
-                    set: { profileManager.setTypingDelay($0) }
+					get: { profileManager.editingOnScreenKeyboardSettings.typingDelay },
+					set: { profileManager.setTypingDelay($0, in: profileManager.editingProfile) }
                 )) {
                     ForEach(OnScreenKeyboardSettings.typingSpeedPresets, id: \.delay) { preset in
                         Text(preset.name).tag(preset.delay)
@@ -138,7 +138,7 @@ struct TextSnippetsSection: View {
             onSave: { saveEdit(quickText) },
             onCancel: { cancelEdit() },
             onStartEdit: { startEdit(quickText) },
-            onDelete: { profileManager.removeQuickText(quickText) },
+			onDelete: { profileManager.removeQuickText(quickText, in: profileManager.editingProfile) },
             onEditTextChange: { newValue in
                 let shouldShow = OSKVariableAutocomplete.shouldShowSuggestions(for: newValue)
                 if shouldShow && !showEditSuggestions {
@@ -163,7 +163,7 @@ struct TextSnippetsSection: View {
         guard !trimmed.isEmpty else { return }
 
         let snippet = QuickText(text: trimmed, isTerminalCommand: false)
-        profileManager.addQuickText(snippet)
+		profileManager.addQuickText(snippet, in: profileManager.editingProfile)
         newTextSnippet = ""
     }
 
@@ -180,7 +180,7 @@ struct TextSnippetsSection: View {
 
         var updated = quickText
         updated.text = trimmed
-        profileManager.updateQuickText(updated)
+		profileManager.updateQuickText(updated, in: profileManager.editingProfile)
 
         editingTextId = nil
         editText = ""
@@ -195,9 +195,9 @@ struct TextSnippetsSection: View {
         var items = textSnippets
         items.move(fromOffsets: source, toOffset: destination)
 
-        var settings = profileManager.onScreenKeyboardSettings
+		var settings = profileManager.editingOnScreenKeyboardSettings
         settings.quickTexts = items + terminalCommands
-        profileManager.updateOnScreenKeyboardSettings(settings)
+		profileManager.updateOnScreenKeyboardSettings(settings, in: profileManager.editingProfile)
     }
 
     // MARK: - Variable Autocomplete

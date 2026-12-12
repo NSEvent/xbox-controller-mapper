@@ -42,7 +42,7 @@ extension ControllerVisualView {
 	}
 
 	private var ouraMotionOutputSection: some View {
-		let output = profileManager.activeProfile?.ouraMotionOutputMode ?? .off
+		let output = profileManager.editingProfile?.ouraMotionOutputMode ?? .off
 
 		return VStack(alignment: .leading, spacing: 8) {
 			HStack(alignment: .center, spacing: 8) {
@@ -139,7 +139,7 @@ extension ControllerVisualView {
 	}
 
 	private func setOuraMotionOutputMode(_ output: OuraMotionOutputMode) {
-		profileManager.setOuraMotionOutputMode(output)
+		profileManager.setOuraMotionOutputMode(output, in: profileManager.editingProfile)
 	}
 }
 

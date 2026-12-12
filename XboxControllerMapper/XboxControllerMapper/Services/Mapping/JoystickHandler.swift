@@ -851,7 +851,7 @@ extension MappingEngine {
 	) -> CGFloat? {
 		guard let direction = button.joystickDirection else { return nil }
 
-		let deadzone = tuning.customDeadzone
+		let deadzone = tuning.customDeadzone(for: direction)
 
 		let axisMagnitude: Double
 		switch direction {

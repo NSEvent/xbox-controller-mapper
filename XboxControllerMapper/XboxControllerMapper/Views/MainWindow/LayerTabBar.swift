@@ -46,7 +46,7 @@ struct LayerTabBar: View, MappingControllerTypeProviding {
     /// Below this width the pills drop their text and show icons only. Scales
     /// with layer count since each extra layer tab needs room for its label.
     private var compactThreshold: CGFloat {
-        let layerCount = profileManager.activeProfile?.layers.count ?? 0
+		let layerCount = profileManager.editingProfile?.layers.count ?? 0
 		return 510 + CGFloat(layerCount) * 96
     }
 
@@ -74,7 +74,7 @@ struct LayerTabBar: View, MappingControllerTypeProviding {
 			appEditingLayer = LayerAppSheetSelection(id: layer.id)
 		}
 		Button("Delete", role: .destructive) {
-			profileManager.deleteLayer(layer)
+			profileManager.deleteLayer(layer, from: profileManager.editingProfile)
 			if selectedLayerId == layer.id {
 				selectedLayerId = nil
 			}
@@ -111,7 +111,7 @@ struct LayerTabBar: View, MappingControllerTypeProviding {
             .hoverableButton()
 
             // Layer tabs
-            if let profile = profileManager.activeProfile {
+			if let profile = profileManager.editingProfile {
                 ForEach(profile.layers) { layer in
                     Button {
                         selectedLayerId = layer.id
@@ -194,7 +194,7 @@ struct LayerTabBar: View, MappingControllerTypeProviding {
                                     led.lightBarColor = CodableColor(color: colorEditingColor)
                                     led.lightBarEnabled = true
                                     updated.dualSenseLEDSettings = led
-                                    profileManager.updateLayer(updated)
+									profileManager.updateLayer(updated, in: profileManager.editingProfile)
                                     colorEditingLayerId = nil
                                 }
                                 .keyboardShortcut(.defaultAction)
@@ -223,7 +223,7 @@ struct LayerTabBar: View, MappingControllerTypeProviding {
             }
 
             // Add Layer button (if under max)
-            if let profile = profileManager.activeProfile, profile.layers.count < ProfileManager.maxLayers {
+			if let profile = profileManager.editingProfile, profile.layers.count < ProfileManager.maxLayers {
                 Button {
                     showingAddLayerSheet = true
                 } label: {
@@ -353,7 +353,7 @@ struct LayerTabBar: View, MappingControllerTypeProviding {
 		scheduleBarWidthUpdate(newValue)
 	}
     .sheet(item: $appEditingLayer) { selection in
-		if let profileId = profileManager.activeProfile?.id {
+		if let profileId = profileManager.editingProfile?.id {
 			LayerLinkedAppsSheet(profileId: profileId, layerId: selection.id)
 		}
     }

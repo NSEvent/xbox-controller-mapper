@@ -15,7 +15,7 @@ struct AddLayerSheet: View, MappingControllerTypeProviding {
 
     /// Buttons that are already used as layer activators
     private var usedActivators: Set<ControllerButton> {
-        Set(profileManager.activeProfile?.layers.compactMap { $0.activatorButton } ?? [])
+		Set(profileManager.editingProfile?.layers.compactMap { $0.activatorButton } ?? [])
     }
 
     private var availableButtons: [ControllerButton] {
@@ -87,11 +87,12 @@ struct AddLayerSheet: View, MappingControllerTypeProviding {
                 Spacer()
 
                 Button("Add Layer") {
-					guard editorScope.canSave(to: profileManager.activeProfileId), !layerName.isEmpty else { return }
+					guard editorScope.canSave(to: profileManager.editingProfileID), !layerName.isEmpty else { return }
 					if let layer = profileManager.createLayer(
 						name: layerName,
 						activatorButton: selectedActivator,
-						activationStyle: activationStyle
+						activationStyle: activationStyle,
+						in: profileManager.editingProfile
 					) {
                         // Override the auto-assigned color with the user's pick
                         var updated = layer
@@ -99,7 +100,7 @@ struct AddLayerSheet: View, MappingControllerTypeProviding {
                         led.lightBarColor = CodableColor(color: ledColor)
                         led.lightBarEnabled = true
                         updated.dualSenseLEDSettings = led
-                        profileManager.updateLayer(updated)
+						profileManager.updateLayer(updated, in: profileManager.editingProfile)
                     }
                     dismiss()
                 }
@@ -110,13 +111,13 @@ struct AddLayerSheet: View, MappingControllerTypeProviding {
         }
         .padding()
         .frame(width: 350)
-		.mappingEditorScope($editorScope, profileId: profileManager.activeProfileId)
+		.mappingEditorScope($editorScope, profileId: profileManager.editingProfileID)
         .onAppear {
             // Select first available activator
 			selectedActivator = availableButtons.first
             // Pre-fill color picker with the next distinct palette color
             // (matches what createLayer would auto-assign)
-            let existingLayers = profileManager.activeProfile?.layers ?? []
+			let existingLayers = profileManager.editingProfile?.layers ?? []
             ledColor = LayerColorPalette.nextColor(usedBy: existingLayers).color
         }
     }
@@ -140,7 +141,7 @@ struct EditLayerSheet: View, MappingControllerTypeProviding {
 
     /// Buttons that are already used as layer activators (excluding current layer)
     private var usedActivators: Set<ControllerButton> {
-        Set(profileManager.activeProfile?.layers
+		Set(profileManager.editingProfile?.layers
             .filter { $0.id != layer.id }
             .compactMap { $0.activatorButton } ?? [])
     }
@@ -217,7 +218,7 @@ struct EditLayerSheet: View, MappingControllerTypeProviding {
                 Spacer()
 
                 Button("Save") {
-					guard editorScope.canSave(to: profileManager.activeProfileId), !layerName.isEmpty else { return }
+					guard editorScope.canSave(to: profileManager.editingProfileID), !layerName.isEmpty else { return }
                     var updatedLayer = layer
                     updatedLayer.name = layerName
                     updatedLayer.activatorButton = selectedActivator
@@ -228,7 +229,7 @@ struct EditLayerSheet: View, MappingControllerTypeProviding {
 						color: CodableColor(color: ledColor),
 						didEditColor: didChangeLEDColor
 					)
-                    profileManager.updateLayer(updatedLayer)
+					profileManager.updateLayer(updatedLayer, in: profileManager.editingProfile)
                     dismiss()
                 }
                 .keyboardShortcut(.defaultAction)
@@ -238,7 +239,7 @@ struct EditLayerSheet: View, MappingControllerTypeProviding {
         }
         .padding()
         .frame(width: 350)
-		.mappingEditorScope($editorScope, profileId: profileManager.activeProfileId)
+		.mappingEditorScope($editorScope, profileId: profileManager.editingProfileID)
         .onAppear {
             layerName = layer.name
             selectedActivator = layer.activatorButton

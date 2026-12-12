@@ -17,7 +17,8 @@ enum JoystickDirectionResolver {
 				deadzone: config.deadzone,
 				horizontalSliceSize: config.horizontalSliceSize,
 				verticalSliceSize: config.verticalSliceSize,
-				invertY: config.invertY
+				invertY: config.invertY,
+				cardinalDeadzones: tuning.cardinalDeadzones
 			)
 		case .eightWay:
 			directions = activeEightWayDirections(
@@ -36,10 +37,11 @@ enum JoystickDirectionResolver {
         deadzone: Double,
         horizontalSliceSize: Double,
         verticalSliceSize: Double,
-        invertY: Bool
+		invertY: Bool,
+		cardinalDeadzones: [String: Double]? = nil
     ) -> [JoystickDirection] {
         let magnitudeSquared = stick.x * stick.x + stick.y * stick.y
-        guard magnitudeSquared > deadzone * deadzone else { return [] }
+		guard magnitudeSquared > 0 else { return [] }
 
         let x = Double(stick.x)
         let y = Double(stick.y) * (invertY ? -1.0 : 1.0)
@@ -52,7 +54,8 @@ enum JoystickDirectionResolver {
         ) else {
             return []
         }
-        return [direction]
+		let threshold = cardinalDeadzones?[direction.rawValue] ?? deadzone
+		return magnitudeSquared > threshold * threshold ? [direction] : []
     }
 
 	/// Resolves one of eight equal 45° sectors. Once a sector is active it retains
@@ -106,13 +109,17 @@ enum JoystickDirectionResolver {
 		threshold: Double = 0.4
 	) -> Set<ControllerButton> {
 		let config = customConfig(side: side, tuning: tuning)
-		return activeAxisButtons(
-			stick: stick,
-			side: side,
-			deadzone: config.deadzone,
-			invertY: config.invertY,
-			threshold: threshold
-		)
+		let ordinary = activeAxisDirections(stick: stick, deadzone: config.deadzone, invertY: config.invertY, threshold: threshold)
+		guard tuning.customDirectionLayout == .fourWay, let overrides = tuning.cardinalDeadzones, !overrides.isEmpty else {
+			return ordinary.map { ControllerButton.joystickDirectionButton(side: side, direction: $0) }.asSet()
+		}
+
+		let candidates = activeAxisDirections(stick: stick, deadzone: 0, invertY: config.invertY, threshold: 0)
+		return candidates.filter { direction in
+			guard let limit = overrides[direction.rawValue] else { return ordinary.contains(direction) }
+			let axis = direction == .left || direction == .right ? stick.x : stick.y
+			return abs(axis) > limit
+		}.map { ControllerButton.joystickDirectionButton(side: side, direction: $0) }.asSet()
 	}
 
     static func activeAxisDirections(

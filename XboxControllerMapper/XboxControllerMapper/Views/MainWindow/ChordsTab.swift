@@ -18,7 +18,7 @@ struct ChordsTab: View, MappingControllerTypeProviding {
                 }
                 .padding(.vertical, 4)
 
-                if let profile = profileManager.activeProfile, !profile.chordMappings.isEmpty {
+				if let profile = profileManager.editingProfile, !profile.chordMappings.isEmpty {
                     ChordListView(
                         chords: profile.chordMappings,
 						descriptor: presentationState,
@@ -27,12 +27,12 @@ struct ChordsTab: View, MappingControllerTypeProviding {
                             editingChord = chord
                         },
                         onDelete: { chord in
-							guard profileManager.activeProfileId == profile.id else { return }
-                            profileManager.removeChord(chord)
+							guard profileManager.editingProfileID == profile.id else { return }
+							profileManager.removeChord(chord, in: profileManager.editingProfile)
                         },
                         onClearAction: { chord in
-							guard profileManager.activeProfileId == profile.id else { return }
-                            profileManager.updateChord(chord.clearingAllActions())
+							guard profileManager.editingProfileID == profile.id else { return }
+							profileManager.updateChord(chord.clearingAllActions(), in: profileManager.editingProfile)
                         },
 						onMove: { ids, source, destination in
 							profileManager.moveChordSection(ids: ids, from: source, to: destination, profileId: profile.id)

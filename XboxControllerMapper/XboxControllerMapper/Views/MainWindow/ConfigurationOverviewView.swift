@@ -20,7 +20,7 @@ struct ConfigurationOverviewView: View {
 	@State private var showingOtherDeviceMappings = false
 
 	private func makeSnapshot() -> ConfigurationOverviewSnapshot? {
-		profileManager.activeProfile.map {
+		profileManager.editingProfile.map {
 			ConfigurationOverviewBuilder.make(
 				profile: $0,
 				selectedLayerId: selectedLayerId,
@@ -54,7 +54,7 @@ struct ConfigurationOverviewView: View {
 				)
 			}
 		}
-		.onChange(of: profileManager.activeProfileId) { _, _ in
+		.onChange(of: profileManager.editingProfileID) { _, _ in
 			selectedLayerId = nil
 		}
 		.onChange(of: query) { _, value in
@@ -101,7 +101,7 @@ struct ConfigurationOverviewView: View {
 				Label("Base", systemImage: selectedLayerId == nil ? "checkmark" : "square.stack.3d.up")
 			}
 
-			if let profile = profileManager.activeProfile, !profile.layers.isEmpty {
+			if let profile = profileManager.editingProfile, !profile.layers.isEmpty {
 				Divider()
 				ForEach(profile.layers) { layer in
 					Button {
@@ -197,7 +197,7 @@ struct ConfigurationOverviewView: View {
 				metric(snapshot.advancedTriggerCount, "advanced triggers", systemImage: "link")
 				metric(snapshot.commandWheelCount, "wheel actions", systemImage: "circle.hexagongrid")
 				metric(snapshot.automationCount, "automations", systemImage: "bolt.fill")
-				if let profile = profileManager.activeProfile {
+				if let profile = profileManager.editingProfile {
 					metric(profile.layers.count, "layers", systemImage: "square.stack.3d.up")
 				}
 			}
@@ -234,7 +234,7 @@ struct ConfigurationOverviewView: View {
 			}
 
 			if let activeLayerId = mappingEngine.activeRuntimeLayerId,
-			   let activeLayer = profileManager.activeProfile?.layers.first(where: { $0.id == activeLayerId }) {
+			   let activeLayer = profileManager.editingProfile?.layers.first(where: { $0.id == activeLayerId }) {
 				HStack {
 					Label(
 						String(

@@ -30,11 +30,11 @@ struct TerminalCommandsSection: View {
     @State private var editSuggestionIndex = 0
 
     private var textSnippets: [QuickText] {
-	profileManager.onScreenKeyboardSettings.quickTexts.filter { !$0.isTerminalCommand }
+	profileManager.editingOnScreenKeyboardSettings.quickTexts.filter { !$0.isTerminalCommand }
     }
 
     private var terminalCommands: [QuickText] {
-	profileManager.onScreenKeyboardSettings.quickTexts.filter { $0.isTerminalCommand }
+	profileManager.editingOnScreenKeyboardSettings.quickTexts.filter { $0.isTerminalCommand }
     }
 
     private var commandSuggestionCount: Int {
@@ -114,7 +114,7 @@ struct TerminalCommandsSection: View {
             // Default Terminal App
             Picker("Default App", selection: Binding(
                 get: {
-                    let current = profileManager.onScreenKeyboardSettings.defaultTerminalApp
+					let current = profileManager.editingOnScreenKeyboardSettings.defaultTerminalApp
                     if OnScreenKeyboardSettings.terminalOptions.contains(current) {
                         return current
                     }
@@ -125,7 +125,7 @@ struct TerminalCommandsSection: View {
                         isUsingCustomTerminal = true
                     } else {
                         isUsingCustomTerminal = false
-                        profileManager.setDefaultTerminalApp(newValue)
+						profileManager.setDefaultTerminalApp(newValue, in: profileManager.editingProfile)
                     }
                 }
             )) {
@@ -143,13 +143,13 @@ struct TerminalCommandsSection: View {
                         .textFieldStyle(.roundedBorder)
                         .onSubmit {
                             if !customTerminalApp.isEmpty {
-                                profileManager.setDefaultTerminalApp(customTerminalApp)
+								profileManager.setDefaultTerminalApp(customTerminalApp, in: profileManager.editingProfile)
                             }
                         }
 
                     Button("Set") {
                         if !customTerminalApp.isEmpty {
-                            profileManager.setDefaultTerminalApp(customTerminalApp)
+							profileManager.setDefaultTerminalApp(customTerminalApp, in: profileManager.editingProfile)
                         }
                     }
                     .disabled(customTerminalApp.isEmpty)
@@ -205,7 +205,7 @@ struct TerminalCommandsSection: View {
             onSave: { saveEdit(quickText) },
             onCancel: { cancelEdit() },
             onStartEdit: { startEdit(quickText) },
-            onDelete: { profileManager.removeQuickText(quickText) },
+			onDelete: { profileManager.removeQuickText(quickText, in: profileManager.editingProfile) },
             onEditTextChange: { newValue in
                 let shouldShow = OSKVariableAutocomplete.shouldShowSuggestions(for: newValue)
                 if shouldShow && !showEditSuggestions {
@@ -230,7 +230,7 @@ struct TerminalCommandsSection: View {
         guard !trimmed.isEmpty else { return }
 
         let command = QuickText(text: trimmed, isTerminalCommand: true)
-        profileManager.addQuickText(command)
+		profileManager.addQuickText(command, in: profileManager.editingProfile)
         newTerminalCommand = ""
     }
 
@@ -247,7 +247,7 @@ struct TerminalCommandsSection: View {
 
         var updated = quickText
         updated.text = trimmed
-        profileManager.updateQuickText(updated)
+		profileManager.updateQuickText(updated, in: profileManager.editingProfile)
 
         editingCommandId = nil
         editText = ""
@@ -262,9 +262,9 @@ struct TerminalCommandsSection: View {
         var items = terminalCommands
         items.move(fromOffsets: source, toOffset: destination)
 
-        var settings = profileManager.onScreenKeyboardSettings
+		var settings = profileManager.editingOnScreenKeyboardSettings
         settings.quickTexts = textSnippets + items
-        profileManager.updateOnScreenKeyboardSettings(settings)
+		profileManager.updateOnScreenKeyboardSettings(settings, in: profileManager.editingProfile)
     }
 
     // MARK: - Variable Autocomplete
@@ -308,7 +308,7 @@ struct TerminalCommandsSection: View {
     }
 
     private func setupCustomTerminal() {
-        let currentTerminal = profileManager.onScreenKeyboardSettings.defaultTerminalApp
+		let currentTerminal = profileManager.editingOnScreenKeyboardSettings.defaultTerminalApp
         if !OnScreenKeyboardSettings.terminalOptions.contains(currentTerminal) {
             isUsingCustomTerminal = true
             customTerminalApp = currentTerminal

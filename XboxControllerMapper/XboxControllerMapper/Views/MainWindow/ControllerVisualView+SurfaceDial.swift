@@ -51,7 +51,7 @@ struct SurfaceDialRotationControls: View {
 	@AppStorage(Config.surfaceDialHapticDetentsKey) private var hapticDetents = true
 
 	private var preset: SurfaceDialRotationPreset {
-		SurfaceDialRotationPreset.resolved(from: profileManager.activeProfile?.buttonMappings ?? [:])
+		SurfaceDialRotationPreset.resolved(from: profileManager.editingProfile?.buttonMappings ?? [:])
 	}
 
 	var body: some View {
@@ -89,7 +89,7 @@ struct SurfaceDialRotationControls: View {
 		Menu {
 			ForEach(SurfaceDialRotationPreset.selectable) { option in
 				Button {
-					profileManager.setSurfaceDialRotationPreset(option)
+					profileManager.setSurfaceDialRotationPreset(option, in: profileManager.editingProfile)
 				} label: {
 					if option == preset {
 						Label(option.displayName, systemImage: "checkmark")

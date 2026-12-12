@@ -124,7 +124,7 @@ struct GestureRow: View {
                 .lineLimit(1)
                 .tooltipIfPresent(mapping.hint != nil ? systemCommand.displayName : nil)
         } else if let macroId = mapping.macroId,
-                  let profile = profileManager.activeProfile,
+				  let profile = profileManager.editingProfile,
                   let macroName = profile.macroDisplayName(for: macroId) {
             Text(mapping.hint ?? macroName)
                 .font(.system(size: 13, weight: .medium))
@@ -132,7 +132,7 @@ struct GestureRow: View {
                 .lineLimit(1)
                 .tooltipIfPresent(mapping.hint != nil ? macroName : nil)
         } else if let scriptId = mapping.scriptId,
-                  let profile = profileManager.activeProfile,
+				  let profile = profileManager.editingProfile,
                   let script = profile.scripts.first(where: { $0.id == scriptId }) {
             Text(mapping.hint ?? script.name)
                 .font(.system(size: 13, weight: .medium))

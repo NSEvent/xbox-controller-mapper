@@ -28,7 +28,7 @@ protocol MappingControllerTypeProviding {
 extension MappingControllerTypeProviding {
 	var controllerPresentationState: ControllerVisualDescriptor {
 		ControllerVisualDescriptor.resolved(
-			previewLayout: profileManager.activeProfile?.controllerPreviewLayout ?? .active,
+			previewLayout: profileManager.editingProfile?.controllerPreviewLayout ?? .active,
 			using: controllerService
 		)
 	}

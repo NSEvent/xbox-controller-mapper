@@ -8,6 +8,14 @@ extension ProfileManager {
 	return onScreenKeyboardSettingsOwner(for: activeProfile)
     }
 
+	var editingOnScreenKeyboardSourceProfile: Profile? {
+		editingProfile.flatMap { onScreenKeyboardSettingsOwner(for: $0) }
+	}
+
+	var editingOnScreenKeyboardSettings: OnScreenKeyboardSettings {
+		editingProfile.map { resolvedOnScreenKeyboardSettings(for: $0) } ?? OnScreenKeyboardSettings()
+	}
+
     func resolvedOnScreenKeyboardSettings(for profile: Profile) -> OnScreenKeyboardSettings {
 	onScreenKeyboardSettingsOwner(for: profile)?.onScreenKeyboardSettings ?? profile.onScreenKeyboardSettings
     }
@@ -43,16 +51,18 @@ extension ProfileManager {
     }
 
     @discardableResult
-    private func mutateActiveOnScreenKeyboardSettings(
+    private func mutateOnScreenKeyboardSettings(
+		in target: Profile?,
         _ mutate: (inout OnScreenKeyboardSettings) -> Bool
     ) -> Bool {
-	guard let activeProfile else { return false }
-	let targetProfileId = onScreenKeyboardSettingsOwner(for: activeProfile)?.id ?? activeProfile.id
+	guard let targetProfile = target ?? activeProfile else { return false }
+	let targetProfileId = onScreenKeyboardSettingsOwner(for: targetProfile)?.id ?? targetProfile.id
 	guard var profile = profiles.first(where: { $0.id == targetProfileId }) else { return false }
         let didChange = mutate(&profile.onScreenKeyboardSettings)
         if didChange {
             updateProfile(profile)
-	    if targetProfileId != activeProfile.id {
+	    if let activeProfile, targetProfileId != activeProfile.id,
+		   onScreenKeyboardSettingsOwner(for: activeProfile)?.id == targetProfileId {
 		self.activeProfile = activeProfile
 	    }
         }
@@ -85,29 +95,29 @@ extension ProfileManager {
 
     // MARK: - On-Screen Keyboard Settings
 
-    func updateOnScreenKeyboardSettings(_ settings: OnScreenKeyboardSettings) {
-        mutateActiveOnScreenKeyboardSettings { current in
+    func updateOnScreenKeyboardSettings(_ settings: OnScreenKeyboardSettings, in profile: Profile? = nil) {
+		mutateOnScreenKeyboardSettings(in: profile) { current in
             current = settings
             return true
         }
     }
 
-    func addQuickText(_ quickText: QuickText) {
-        mutateActiveOnScreenKeyboardSettings { settings in
+    func addQuickText(_ quickText: QuickText, in profile: Profile? = nil) {
+		mutateOnScreenKeyboardSettings(in: profile) { settings in
             settings.quickTexts.append(quickText)
             return true
         }
     }
 
-    func removeQuickText(_ quickText: QuickText) {
-        mutateActiveOnScreenKeyboardSettings { settings in
+    func removeQuickText(_ quickText: QuickText, in profile: Profile? = nil) {
+		mutateOnScreenKeyboardSettings(in: profile) { settings in
             settings.quickTexts.removeAll { $0.id == quickText.id }
             return true
         }
     }
 
-    func updateQuickText(_ quickText: QuickText) {
-        mutateActiveOnScreenKeyboardSettings { settings in
+    func updateQuickText(_ quickText: QuickText, in profile: Profile? = nil) {
+		mutateOnScreenKeyboardSettings(in: profile) { settings in
             if let index = settings.quickTexts.firstIndex(where: { $0.id == quickText.id }) {
                 settings.quickTexts[index] = quickText
             }
@@ -115,22 +125,22 @@ extension ProfileManager {
         }
     }
 
-    func moveQuickTexts(from source: IndexSet, to destination: Int) {
-        mutateActiveOnScreenKeyboardSettings { settings in
+    func moveQuickTexts(from source: IndexSet, to destination: Int, in profile: Profile? = nil) {
+		mutateOnScreenKeyboardSettings(in: profile) { settings in
             settings.quickTexts.move(fromOffsets: source, toOffset: destination)
             return true
         }
     }
 
-    func setDefaultTerminalApp(_ appName: String) {
-        mutateActiveOnScreenKeyboardSettings { settings in
+    func setDefaultTerminalApp(_ appName: String, in profile: Profile? = nil) {
+		mutateOnScreenKeyboardSettings(in: profile) { settings in
             settings.defaultTerminalApp = appName
             return true
         }
     }
 
-    func setTypingDelay(_ delay: Double) {
-        mutateActiveOnScreenKeyboardSettings { settings in
+    func setTypingDelay(_ delay: Double, in profile: Profile? = nil) {
+		mutateOnScreenKeyboardSettings(in: profile) { settings in
             settings.typingDelay = delay
             return true
         }
@@ -138,29 +148,29 @@ extension ProfileManager {
 
     // MARK: - App Bar Items
 
-    func addAppBarItem(_ item: AppBarItem) {
-        mutateActiveOnScreenKeyboardSettings { settings in
+    func addAppBarItem(_ item: AppBarItem, in profile: Profile? = nil) {
+		mutateOnScreenKeyboardSettings(in: profile) { settings in
             settings.appBarItems.append(item)
             return true
         }
     }
 
-    func removeAppBarItem(_ item: AppBarItem) {
-        mutateActiveOnScreenKeyboardSettings { settings in
+    func removeAppBarItem(_ item: AppBarItem, in profile: Profile? = nil) {
+		mutateOnScreenKeyboardSettings(in: profile) { settings in
             settings.appBarItems.removeAll { $0.id == item.id }
             return true
         }
     }
 
-    func moveAppBarItems(from source: IndexSet, to destination: Int) {
-        mutateActiveOnScreenKeyboardSettings { settings in
+    func moveAppBarItems(from source: IndexSet, to destination: Int, in profile: Profile? = nil) {
+		mutateOnScreenKeyboardSettings(in: profile) { settings in
             settings.appBarItems.move(fromOffsets: source, toOffset: destination)
             return true
         }
     }
 
-    func updateAppBarItem(_ item: AppBarItem) {
-        mutateActiveOnScreenKeyboardSettings { settings in
+    func updateAppBarItem(_ item: AppBarItem, in profile: Profile? = nil) {
+		mutateOnScreenKeyboardSettings(in: profile) { settings in
             guard let index = settings.appBarItems.firstIndex(where: { $0.id == item.id }) else {
                 return false
             }
@@ -171,22 +181,22 @@ extension ProfileManager {
 
     // MARK: - Website Links
 
-    func addWebsiteLink(_ link: WebsiteLink) {
-        mutateActiveOnScreenKeyboardSettings { settings in
+    func addWebsiteLink(_ link: WebsiteLink, in profile: Profile? = nil) {
+		mutateOnScreenKeyboardSettings(in: profile) { settings in
             settings.websiteLinks.append(link)
             return true
         }
     }
 
-    func removeWebsiteLink(_ link: WebsiteLink) {
-        mutateActiveOnScreenKeyboardSettings { settings in
+    func removeWebsiteLink(_ link: WebsiteLink, in profile: Profile? = nil) {
+		mutateOnScreenKeyboardSettings(in: profile) { settings in
             settings.websiteLinks.removeAll { $0.id == link.id }
             return true
         }
     }
 
-    func updateWebsiteLink(_ link: WebsiteLink) {
-        mutateActiveOnScreenKeyboardSettings { settings in
+    func updateWebsiteLink(_ link: WebsiteLink, in profile: Profile? = nil) {
+		mutateOnScreenKeyboardSettings(in: profile) { settings in
             guard let index = settings.websiteLinks.firstIndex(where: { $0.id == link.id }) else {
                 return false
             }
@@ -195,8 +205,8 @@ extension ProfileManager {
         }
     }
 
-    func moveWebsiteLinks(from source: IndexSet, to destination: Int) {
-        mutateActiveOnScreenKeyboardSettings { settings in
+    func moveWebsiteLinks(from source: IndexSet, to destination: Int, in profile: Profile? = nil) {
+		mutateOnScreenKeyboardSettings(in: profile) { settings in
             settings.websiteLinks.move(fromOffsets: source, toOffset: destination)
             return true
         }

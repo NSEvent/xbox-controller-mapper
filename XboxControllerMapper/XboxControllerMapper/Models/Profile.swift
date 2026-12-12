@@ -293,6 +293,8 @@ struct Profile: Codable, Identifiable, Equatable {
 
 	/// Preferred controller preview for this profile's map editor.
 	var controllerPreviewLayout: ControllerPreviewLayout
+	var pinnedControllerPreviewLayout: ControllerPreviewLayout?
+	var customControllerLayoutID: UUID?
 
     /// Button mappings (system-wide defaults)
     var buttonMappings: [ControllerButton: KeyMapping]
@@ -636,7 +638,7 @@ struct Profile: Codable, Identifiable, Equatable {
 extension Profile {
 	enum CodingKeys: String, CodingKey {
 			case id, name, isDefault, icon, createdAt, modifiedAt
-			case controllerPreviewLayout
+			case controllerPreviewLayout, pinnedControllerPreviewLayout, customControllerLayoutID
 			case buttonMappings, dpadPreset, dpadPresetWasExplicitlySelected
 			case chordMappings, sequenceMappings, joystickSettings
 		case dualSenseLEDSettings, linkedApps, appLayerBindings, linkedControllers, inputLatencyMode, macros, scripts
@@ -658,6 +660,10 @@ extension Profile {
         createdAt = try container.decode(.createdAt, default: Date())
 			modifiedAt = try container.decode(.modifiedAt, default: Date())
 			controllerPreviewLayout = try container.decodeLenient(.controllerPreviewLayout, default: .active)
+			let pin: ControllerPreviewLayout = try container.decodeLenient(.pinnedControllerPreviewLayout, default: .active)
+			pinnedControllerPreviewLayout = pin == .active ? nil : pin
+			customControllerLayoutID = try? container.decode(UUID.self, forKey: .customControllerLayoutID)
+			if let pinnedControllerPreviewLayout { controllerPreviewLayout = pinnedControllerPreviewLayout }
 
 			// Decode button mappings from string-keyed dictionary. Schema v2 used
         // four single-case quadrant button keys (e.g. "touchpadRegionTopLeft");
@@ -814,6 +820,8 @@ extension Profile {
         try container.encode(isDefault, forKey: .isDefault)
 			try container.encodeIfPresent(icon, forKey: .icon)
 			try container.encode(controllerPreviewLayout, forKey: .controllerPreviewLayout)
+			try container.encodeIfPresent(pinnedControllerPreviewLayout, forKey: .pinnedControllerPreviewLayout)
+			try container.encodeIfPresent(customControllerLayoutID, forKey: .customControllerLayoutID)
 			try container.encode(createdAt, forKey: .createdAt)
         try container.encode(modifiedAt, forKey: .modifiedAt)
 
@@ -1040,6 +1048,8 @@ extension Profile {
 			lhs.isDefault == rhs.isDefault &&
 			lhs.icon == rhs.icon &&
 			lhs.controllerPreviewLayout == rhs.controllerPreviewLayout &&
+			lhs.pinnedControllerPreviewLayout == rhs.pinnedControllerPreviewLayout &&
+			lhs.customControllerLayoutID == rhs.customControllerLayoutID &&
 			lhs.buttonMappings == rhs.buttonMappings &&
 		lhs.dpadPreset == rhs.dpadPreset &&
 		lhs.dpadPresetWasExplicitlySelected == rhs.dpadPresetWasExplicitlySelected &&

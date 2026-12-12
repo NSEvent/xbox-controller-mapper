@@ -441,6 +441,35 @@ final class JoystickCustomDirectionMappingTests: XCTestCase {
 		XCTAssertEqual(stopHoldCount(for: KeyCodeMapping.shift), 1)
 	}
 
+	func testCustomScrollAndPageKeysUseDifferentDirectionalThresholds() async {
+		await MainActor.run {
+			var profile = Profile(name: "Scroll and page", buttonMappings: [
+				.leftStickUp: KeyMapping(keyCode: KeyCodeMapping.scrollUp),
+				.leftStickRight: KeyMapping(keyCode: 121, isHoldModifier: true)
+			])
+			profile.joystickSettings.leftStick.mode = .custom
+			profile.joystickSettings.leftStick.customDeadzone = 0.25
+			profile.joystickSettings.leftStick.cardinalDeadzones = ["up": 0.15, "right": 0.35]
+			profile.joystickSettings.leftStick.scrollSensitivity = 1
+			profile.joystickSettings.leftStick.scrollAcceleration = 0
+			installActiveProfile(profile)
+			controllerService.isConnected = true
+		}
+		await waitForTasks(0.12)
+
+		await MainActor.run { controllerService.setLeftStickForTesting(CGPoint(x: 0, y: 0.2)) }
+		await waitForTasks(0.2)
+		XCTAssertTrue(scrollEvents().contains { $0.dy > 0 })
+
+		await MainActor.run { controllerService.setLeftStickForTesting(CGPoint(x: 0.2, y: 0)) }
+		await waitForTasks(0.12)
+		XCTAssertEqual(startHoldCount(for: 121), 0)
+
+		await MainActor.run { controllerService.setLeftStickForTesting(CGPoint(x: 0.4, y: 0)) }
+		await waitForTasks(0.12)
+		XCTAssertEqual(startHoldCount(for: 121), 1)
+	}
+
 	func testCustomDirectionScrollRepeatsWhileStickHeldAndStopsAtCenter() async throws {
 		await MainActor.run {
 			var profile = Profile(name: "Custom Scroll Direction", buttonMappings: [

@@ -91,18 +91,18 @@ struct ButtonMappingSheet: View {
 
     /// Whether this button is already a layer activator
     private var existingLayer: Layer? {
-        profileManager.layerForActivator(button)
+		profileManager.layerForActivator(button, in: profileManager.editingProfile)
     }
 
     /// Whether max layers have been reached (and this button isn't already an activator)
     private var canCreateNewLayer: Bool {
-        guard let profile = profileManager.activeProfile else { return false }
+		guard let profile = profileManager.editingProfile else { return false }
         return profile.layers.count < ProfileManager.maxLayers || existingLayer != nil
     }
 
     /// Layers that don't have an activator button assigned
     private var unassignedLayers: [Layer] {
-        profileManager.unassignedLayers()
+		profileManager.unassignedLayers(in: profileManager.editingProfile)
     }
 
     /// Whether we're editing a layer mapping (vs base layer)
@@ -112,7 +112,7 @@ struct ButtonMappingSheet: View {
 
     /// Whether this button is a layer activator (in the base layer)
     private var isBaseLayerActivator: Bool {
-        profileManager.layerForActivator(button) != nil
+		profileManager.layerForActivator(button, in: profileManager.editingProfile) != nil
     }
 
     /// Whether this button is the activator for the layer we're currently editing.
@@ -129,7 +129,7 @@ struct ButtonMappingSheet: View {
     /// The layer we're editing, if any
     private var editingLayer: Layer? {
         guard let layerId = selectedLayerId,
-              let profile = profileManager.activeProfile else { return nil }
+			  let profile = profileManager.editingProfile else { return nil }
         return profile.layers.first(where: { $0.id == layerId })
     }
 
@@ -163,7 +163,7 @@ struct ButtonMappingSheet: View {
 
                     // Show warning if this button is the activator for the layer we're editing
                     if isActivatorForCurrentLayer {
-                        if let activatorLayer = profileManager.layerForActivator(button) {
+						if let activatorLayer = profileManager.layerForActivator(button, in: profileManager.editingProfile) {
                             VStack(alignment: .leading, spacing: 8) {
                                 HStack(spacing: 8) {
                                     Image(systemName: "square.stack.3d.up.fill")
@@ -214,7 +214,7 @@ struct ButtonMappingSheet: View {
         .animation(.easeInOut(duration: 0.2), value: doubleTapState.showingMouse)
         .animation(.easeInOut(duration: 0.2), value: releaseState.showingMouse)
         .animation(.easeInOut(duration: 0.2), value: primaryState.mappingType)
-		.mappingEditorScope($editorScope, profileId: profileManager.activeProfileId)
+		.mappingEditorScope($editorScope, profileId: profileManager.editingProfileID)
         .onAppear {
             loadCurrentMapping()
             // Initialize selectedExistingLayerId if there are unassigned layers
@@ -332,13 +332,13 @@ struct ButtonMappingSheet: View {
                         Text("Current:")
 
                         if let macroId = currentMapping.macroId,
-                           let profile = profileManager.activeProfile,
+						   let profile = profileManager.editingProfile,
                            let macroName = profile.macroDisplayName(for: macroId) {
                             Text("Macro: \(macroName)")
                                 .font(.caption)
                                 .foregroundColor(.secondary)
                         } else if let scriptId = currentMapping.scriptId,
-                                  let profile = profileManager.activeProfile,
+								  let profile = profileManager.editingProfile,
                                   let script = profile.scripts.first(where: { $0.id == scriptId }) {
                             Text("Script: \(script.name)")
                                 .font(.caption)
@@ -346,6 +346,7 @@ struct ButtonMappingSheet: View {
                         } else {
                             MappingLabelView(
                                 mapping: currentMapping,
+								profile: profileManager.editingProfile,
                                 horizontal: true,
                                 font: .caption,
                                 foregroundColor: .secondary
@@ -1106,7 +1107,7 @@ struct ButtonMappingSheet: View {
     // MARK: - Actions
 
     private func loadCurrentMapping() {
-        guard let profile = profileManager.activeProfile else { return }
+		guard let profile = profileManager.editingProfile else { return }
 
         // If editing a layer, don't show layer activator option
         // (that's only for base layer)
@@ -1229,32 +1230,32 @@ struct ButtonMappingSheet: View {
     }
 
     private func saveMapping() {
-		guard editorScope.canSave(to: profileManager.activeProfileId) else { return }
+		guard editorScope.canSave(to: profileManager.editingProfileID) else { return }
         // Handle layer activator
         if isLayerActivator {
             if let existingId = existingLayerId,
-               var layer = profileManager.activeProfile?.layers.first(where: { $0.id == existingId }) {
+			   var layer = profileManager.editingProfile?.layers.first(where: { $0.id == existingId }) {
                 // Update existing layer that this button already activates
                 layer.name = layerName
-                profileManager.updateLayer(layer)
+				profileManager.updateLayer(layer, in: profileManager.editingProfile)
             } else if !createNewLayer, let selectedId = selectedExistingLayerId,
-                      let layer = profileManager.activeProfile?.layers.first(where: { $0.id == selectedId }) {
+					  let layer = profileManager.editingProfile?.layers.first(where: { $0.id == selectedId }) {
                 // Assign this button to an existing unassigned layer
-                _ = profileManager.setLayerActivator(layer, button: button)
+				_ = profileManager.setLayerActivator(layer, button: button, in: profileManager.editingProfile)
             } else {
                 // Create new layer
-				guard editorScope.canSave(to: profileManager.activeProfileId), !layerName.isEmpty else { return }
-                _ = profileManager.createLayer(name: layerName, activatorButton: button)
+				guard editorScope.canSave(to: profileManager.editingProfileID), !layerName.isEmpty else { return }
+				_ = profileManager.createLayer(name: layerName, activatorButton: button, in: profileManager.editingProfile)
             }
             // Clear any existing button mapping for this button
-            profileManager.removeMapping(for: button)
+			profileManager.removeMapping(for: button, in: profileManager.editingProfile)
             mapping = nil
             dismiss()
             return
         } else if let existingId = existingLayerId {
             // Was a layer activator, now isn't - just remove the activator button (keep the layer)
-            if let layer = profileManager.activeProfile?.layers.first(where: { $0.id == existingId }) {
-                _ = profileManager.setLayerActivator(layer, button: nil)
+			if let layer = profileManager.editingProfile?.layers.first(where: { $0.id == existingId }) {
+				_ = profileManager.setLayerActivator(layer, button: nil, in: profileManager.editingProfile)
             }
         }
 
@@ -1381,9 +1382,9 @@ struct ButtonMappingSheet: View {
 
         // Save to the appropriate place (layer or base)
         if let layer = editingLayer {
-            profileManager.setLayerMapping(newMapping, for: button, in: layer)
+			profileManager.setLayerMapping(newMapping, for: button, in: layer, profile: profileManager.editingProfile)
         } else {
-            profileManager.setMapping(newMapping, for: button)
+			profileManager.setMapping(newMapping, for: button, in: profileManager.editingProfile)
         }
 
         mapping = newMapping
@@ -1391,18 +1392,18 @@ struct ButtonMappingSheet: View {
     }
 
     private func clearMapping() {
-		guard editorScope.canSave(to: profileManager.activeProfileId) else { return }
+		guard editorScope.canSave(to: profileManager.editingProfileID) else { return }
         // If this was a layer activator, delete the layer
         if let existingId = existingLayerId,
-           let layer = profileManager.activeProfile?.layers.first(where: { $0.id == existingId }) {
-            profileManager.deleteLayer(layer)
+		   let layer = profileManager.editingProfile?.layers.first(where: { $0.id == existingId }) {
+			profileManager.deleteLayer(layer, from: profileManager.editingProfile)
         }
 
         // Clear from the appropriate place (layer or base)
         if let layer = editingLayer {
-            profileManager.removeLayerMapping(for: button, from: layer)
+			profileManager.removeLayerMapping(for: button, from: layer, profile: profileManager.editingProfile)
         } else {
-            profileManager.removeMapping(for: button)
+			profileManager.removeMapping(for: button, in: profileManager.editingProfile)
         }
 
         mapping = nil

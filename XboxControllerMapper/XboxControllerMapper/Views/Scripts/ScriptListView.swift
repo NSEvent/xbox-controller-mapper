@@ -18,7 +18,7 @@ struct ScriptListView: View {
                 }
                 .padding(.vertical, 4)
 
-                if let profile = profileManager.activeProfile {
+				if let profile = profileManager.editingProfile {
                     if profile.scripts.isEmpty {
                         scriptsEmptyState
                     } else {
@@ -35,7 +35,7 @@ struct ScriptListView: View {
                                 .background(GlassCardBackground())
                             }
                             .onMove { source, dest in
-                                profileManager.moveScripts(from: source, to: dest)
+								profileManager.moveScripts(from: source, to: dest, in: profileManager.editingProfile)
                             }
                         }
                         .listStyle(.plain)
@@ -92,7 +92,7 @@ struct ScriptListView: View {
 				title: Text("Delete “\(script.name.isEmpty ? String(localized: "Untitled Script") : script.name)”?"),
 				message: Text(deletionMessage(for: script)),
 				primaryButton: .destructive(Text("Delete")) {
-					profileManager.removeScript(script)
+					profileManager.removeScript(script, in: profileManager.editingProfile)
 				},
 				secondaryButton: .cancel()
 			)
@@ -100,7 +100,7 @@ struct ScriptListView: View {
     }
 
 	private func deletionMessage(for script: Script) -> String {
-		guard let profile = profileManager.activeProfile else {
+		guard let profile = profileManager.editingProfile else {
 			return String(localized: "This cannot be undone.")
 		}
 		let report = ProfileAutomationReferencePolicy.report(for: script.id, kind: .script, in: profile)
@@ -194,7 +194,7 @@ struct ScriptListView: View {
             Text("Scripts let you write JavaScript logic for conditional actions, state tracking, and app-aware behavior. Powered by JavaScriptCore.")
                 .foregroundColor(.secondary.opacity(0.7))
 
-            if profileManager.activeProfile?.scripts.isEmpty == false {
+			if profileManager.editingProfile?.scripts.isEmpty == false {
                 HStack(spacing: 10) {
                     Button(action: { showingExamplesGallery = true }) {
                         Text("Browse Examples")

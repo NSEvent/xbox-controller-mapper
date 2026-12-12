@@ -4,12 +4,13 @@ import SwiftUI
 @MainActor
 extension ProfileManager {
     @discardableResult
-    private func mutateActiveCommandWheelActions(
+    private func mutateCommandWheelActions(
 		layerId: UUID?,
 		profileId: UUID? = nil,
+		in target: Profile? = nil,
         _ mutate: (inout [CommandWheelAction]) -> Bool
     ) -> Bool {
-        guard var profile = activeProfile else { return false }
+		guard var profile = target ?? activeProfile else { return false }
 		// An editor opened on one profile must not write into another one
 		// that became active (e.g. by app auto-switch) while it was open.
 		if let profileId, profile.id != profileId { return false }
@@ -36,8 +37,8 @@ extension ProfileManager {
 
     // MARK: - Command Wheel Actions
 
-    func commandWheelActions(layerId: UUID?) -> [CommandWheelAction] {
-		guard let profile = activeProfile else { return [] }
+    func commandWheelActions(layerId: UUID?, in target: Profile? = nil) -> [CommandWheelAction] {
+		guard let profile = target ?? activeProfile else { return [] }
 		guard let layerId,
 			  let layer = profile.layers.first(where: { $0.id == layerId }) else {
 			return profile.commandWheelActions
@@ -45,12 +46,12 @@ extension ProfileManager {
 		return layer.commandWheelActions ?? profile.commandWheelActions
     }
 
-    func layerCommandWheelInheritsBase(layerId: UUID) -> Bool {
-		activeProfile?.layers.first(where: { $0.id == layerId })?.commandWheelActions == nil
+    func layerCommandWheelInheritsBase(layerId: UUID, in profile: Profile? = nil) -> Bool {
+		(profile ?? activeProfile)?.layers.first(where: { $0.id == layerId })?.commandWheelActions == nil
     }
 
-    func setLayerCommandWheelInheritsBase(_ inheritsBase: Bool, layerId: UUID) {
-		guard var profile = activeProfile,
+    func setLayerCommandWheelInheritsBase(_ inheritsBase: Bool, layerId: UUID, in target: Profile? = nil) {
+		guard var profile = target ?? activeProfile,
 			  let layerIndex = profile.layers.firstIndex(where: { $0.id == layerId }) else {
 			return
 		}
@@ -67,22 +68,22 @@ extension ProfileManager {
 
     /// Pass `profileId` from an editor so the add is dropped if a different
     /// profile became active while it was open.
-    func addCommandWheelAction(_ action: CommandWheelAction, layerId: UUID? = nil, profileId: UUID? = nil) {
-		mutateActiveCommandWheelActions(layerId: layerId, profileId: profileId) { actions in
+    func addCommandWheelAction(_ action: CommandWheelAction, layerId: UUID? = nil, profileId: UUID? = nil, in profile: Profile? = nil) {
+		mutateCommandWheelActions(layerId: layerId, profileId: profileId, in: profile) { actions in
             actions.append(action)
             return true
         }
     }
 
-    func removeCommandWheelAction(_ action: CommandWheelAction, layerId: UUID? = nil) {
-		mutateActiveCommandWheelActions(layerId: layerId) { actions in
+    func removeCommandWheelAction(_ action: CommandWheelAction, layerId: UUID? = nil, in profile: Profile? = nil) {
+		mutateCommandWheelActions(layerId: layerId, in: profile) { actions in
             actions.removeAll { $0.id == action.id }
             return true
         }
     }
 
-    func updateCommandWheelAction(_ action: CommandWheelAction, layerId: UUID? = nil, profileId: UUID? = nil) {
-		mutateActiveCommandWheelActions(layerId: layerId, profileId: profileId) { actions in
+    func updateCommandWheelAction(_ action: CommandWheelAction, layerId: UUID? = nil, profileId: UUID? = nil, in profile: Profile? = nil) {
+		mutateCommandWheelActions(layerId: layerId, profileId: profileId, in: profile) { actions in
             guard let index = actions.firstIndex(where: { $0.id == action.id }) else {
                 return false
             }
@@ -91,8 +92,8 @@ extension ProfileManager {
         }
     }
 
-    func moveCommandWheelActions(from source: IndexSet, to destination: Int, layerId: UUID? = nil) {
-		mutateActiveCommandWheelActions(layerId: layerId) { actions in
+    func moveCommandWheelActions(from source: IndexSet, to destination: Int, layerId: UUID? = nil, in profile: Profile? = nil) {
+		mutateCommandWheelActions(layerId: layerId, in: profile) { actions in
             actions.move(fromOffsets: source, toOffset: destination)
             return true
         }

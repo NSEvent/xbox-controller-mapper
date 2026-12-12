@@ -9,7 +9,7 @@ struct ActiveSequencesView: View, MappingControllerTypeProviding {
     var body: some View {
 		let presentationState = controllerPresentationState
 
-        if let profile = profileManager.activeProfile, !profile.sequenceMappings.isEmpty {
+		if let profile = profileManager.editingProfile, !profile.sequenceMappings.isEmpty {
             Divider()
                 .background(Color.white.opacity(0.1))
 
@@ -68,14 +68,14 @@ struct ActiveSequencesView: View, MappingControllerTypeProviding {
                         }
                         if sequence.hasAction {
                             Button {
-                                profileManager.updateSequence(sequence.clearingAllActions())
+								profileManager.updateSequence(sequence.clearingAllActions(), in: profileManager.editingProfile)
                             } label: {
                                 Label("Clear Action", systemImage: "xmark.circle")
                             }
                         }
                         Divider()
                         Button(role: .destructive) {
-                            profileManager.removeSequence(sequence)
+							profileManager.removeSequence(sequence, in: profileManager.editingProfile)
                         } label: {
                             Label("Delete Sequence", systemImage: "trash")
                         }

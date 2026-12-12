@@ -132,14 +132,61 @@ extension View {
     }
 }
 
+enum MappingLabelMode: String, CaseIterable, Identifiable {
+    case hints, actions, both
+
+    var id: Self { self }
+
+    var title: LocalizedStringKey {
+		switch self {
+		case .hints: "Hints"
+		case .actions: "Actions"
+		case .both: "Both"
+		}
+    }
+
+    func label(for action: any ExecutableAction, in profile: Profile?) -> (text: String, tooltip: String?) {
+		let actionName: String
+		if let command = action.systemCommand {
+			actionName = command.displayName
+		} else if let id = action.macroId {
+			actionName = profile?.macroDisplayName(for: id) ?? action.displayString
+		} else if let id = action.scriptId {
+			actionName = profile?.scripts.first(where: { $0.id == id })?.name ?? action.displayString
+		} else {
+			actionName = action.displayString
+		}
+
+		guard let hint = action.hint?.trimmingCharacters(in: .whitespacesAndNewlines),
+			  !hint.isEmpty, hint != actionName else { return (actionName, nil) }
+		switch self {
+		case .hints: return (hint, actionName)
+		case .actions: return (actionName, hint)
+		case .both: return ("\(hint) · \(actionName)", nil)
+		}
+    }
+}
+
+private struct MappingLabelModeKey: EnvironmentKey {
+    static let defaultValue = MappingLabelMode.hints
+}
+
+extension EnvironmentValues {
+    var mappingLabelMode: MappingLabelMode {
+		get { self[MappingLabelModeKey.self] }
+		set { self[MappingLabelModeKey.self] = newValue }
+    }
+}
+
 /// A view that displays a key mapping with colored icons for long hold and double tap
 struct MappingLabelView: View {
     let mapping: KeyMapping
+	var profile: Profile? = nil
     var horizontal: Bool = false
     var font: Font = .system(size: 16, weight: .bold, design: .rounded)
     var foregroundColor: Color = .primary
     
-    @EnvironmentObject var profileManager: ProfileManager
+    @Environment(\.mappingLabelMode) private var mode
 
     var body: some View {
         if horizontal {
@@ -155,27 +202,12 @@ struct MappingLabelView: View {
 
     @ViewBuilder
     private var content: some View {
-        if let systemCommand = mapping.systemCommand {
-            let displayText = (mapping.hint?.isEmpty == false) ? mapping.hint! : systemCommand.displayName
-            labelRow(text: displayText, icon: "SYS", color: .green, tooltip: (mapping.hint?.isEmpty == false) ? systemCommand.displayName : nil)
-
-        } else if let macroId = mapping.macroId,
-           let profile = profileManager.activeProfile,
-           let macroName = profile.macroDisplayName(for: macroId) {
-
-            // Check hint first, then fall back to macro name
-            let displayText = (mapping.hint?.isEmpty == false) ? mapping.hint! : macroName
-            labelRow(text: displayText, icon: "▶", color: .purple, tooltip: (mapping.hint?.isEmpty == false) ? macroName : nil)
-
+		if mapping.systemCommand != nil {
+			actionRow(mapping, icon: "SYS", color: .green)
+		} else if mapping.macroId != nil {
+			actionRow(mapping, icon: "▶", color: .purple)
         } else if !mapping.isEmpty {
-            // Show purple ▼ badge for hold-type mappings
-            let holdIcon: String? = mapping.isHoldModifier ? "▼" : nil
-            let holdColor: Color = mapping.isHoldModifier ? .purple : .primary
-            if let hint = mapping.hint, !hint.isEmpty {
-                labelRow(text: hint, icon: holdIcon, color: holdColor, tooltip: mapping.displayString)
-            } else {
-                labelRow(text: mapping.displayString, icon: holdIcon, color: holdColor, tooltip: nil)
-            }
+			actionRow(mapping, icon: mapping.isHoldModifier ? "▼" : nil, color: .purple)
         } else if (mapping.longHoldMapping?.isEmpty ?? true) && (mapping.doubleTapMapping?.isEmpty ?? true)
                     && (mapping.releaseMapping?.isEmpty ?? true) {
             Text("Unmapped")
@@ -187,40 +219,19 @@ struct MappingLabelView: View {
         }
 
         if let longHold = mapping.longHoldMapping, !longHold.isEmpty {
-            if let hint = longHold.hint, !hint.isEmpty {
-                labelRow(text: hint, icon: "⏱", color: .orange, tooltip: longHold.displayString)
-            } else if let macroId = longHold.macroId,
-                      let profile = profileManager.activeProfile,
-                      let macroName = profile.macroDisplayName(for: macroId) {
-                labelRow(text: macroName, icon: "⏱", color: .orange, tooltip: nil)
-            } else {
-                labelRow(text: longHold.displayString, icon: "⏱", color: .orange, tooltip: nil)
-            }
+			actionRow(longHold, icon: "⏱", color: .orange)
         }
-
         if let doubleTap = mapping.doubleTapMapping, !doubleTap.isEmpty {
-            if let hint = doubleTap.hint, !hint.isEmpty {
-                labelRow(text: hint, icon: "2×", color: .cyan, tooltip: doubleTap.displayString)
-            } else if let macroId = doubleTap.macroId,
-                      let profile = profileManager.activeProfile,
-                      let macroName = profile.macroDisplayName(for: macroId) {
-                labelRow(text: macroName, icon: "2×", color: .cyan, tooltip: nil)
-            } else {
-                labelRow(text: doubleTap.displayString, icon: "2×", color: .cyan, tooltip: nil)
-            }
+			actionRow(doubleTap, icon: "2×", color: .cyan)
         }
-
         if let release = mapping.effectiveReleaseMapping {
-            if let hint = release.hint, !hint.isEmpty {
-                labelRow(text: hint, icon: "↑", color: .indigo, tooltip: release.displayString)
-            } else if let macroId = release.macroId,
-                      let profile = profileManager.activeProfile,
-                      let macroName = profile.macroDisplayName(for: macroId) {
-                labelRow(text: macroName, icon: "↑", color: .indigo, tooltip: nil)
-            } else {
-                labelRow(text: release.displayString, icon: "↑", color: .indigo, tooltip: nil)
-            }
+			actionRow(release, icon: "↑", color: .indigo)
         }
+    }
+
+    private func actionRow(_ action: any ExecutableAction, icon: String?, color: Color) -> some View {
+		let label = mode.label(for: action, in: profile)
+		return labelRow(text: label.text, icon: icon, color: color, tooltip: label.tooltip)
     }
 
     @ViewBuilder
@@ -239,7 +250,7 @@ struct MappingLabelView: View {
             Text(text)
                 .font(font)
                 .foregroundColor(foregroundColor)
-                .lineLimit(1)
+				.lineLimit(mode == .both ? 2 : 1)
                 .minimumScaleFactor(0.5)
         }
         .padding(.horizontal, 8)

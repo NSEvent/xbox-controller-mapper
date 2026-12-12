@@ -202,7 +202,7 @@ struct ActionMappingEditor: View {
 
     @ViewBuilder
     private var macroContent: some View {
-        if let profile = profileManager.activeProfile,
+		if let profile = profileManager.editingProfile,
            !profile.macros.isEmpty || !profileManager.sharedLibraryMacros.isEmpty {
             Picker("Select Macro", selection: $state.selectedMacroId) {
                 Text(variant == .primary ? "Select a Macro..." : "None").tag(nil as UUID?)
@@ -256,7 +256,7 @@ struct ActionMappingEditor: View {
 
     @ViewBuilder
     private var scriptContent: some View {
-        if let profile = profileManager.activeProfile, !profile.scripts.isEmpty {
+		if let profile = profileManager.editingProfile, !profile.scripts.isEmpty {
             Picker("Select Script", selection: $state.selectedScriptId) {
                 Text("Select a Script...").tag(nil as UUID?)
                 ForEach(profile.scripts) { script in

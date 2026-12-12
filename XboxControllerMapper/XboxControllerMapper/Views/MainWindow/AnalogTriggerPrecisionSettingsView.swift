@@ -4,7 +4,7 @@ struct AnalogTriggerPrecisionSettingsView: View {
 	@EnvironmentObject private var profileManager: ProfileManager
 
 	private var settings: JoystickSettings {
-		profileManager.activeProfile?.joystickSettings ?? .default
+		profileManager.editingProfile?.joystickSettings ?? .default
 	}
 
 	var body: some View {
@@ -78,7 +78,7 @@ struct AnalogTriggerPrecisionSettingsView: View {
 			set: { value in
 				var updated = settings
 				updated[keyPath: keyPath] = value
-				profileManager.updateJoystickSettings(updated)
+				profileManager.updateJoystickSettings(updated, in: profileManager.editingProfile)
 			}
 		)
 	}
@@ -95,7 +95,7 @@ struct AnalogTriggerPrecisionSettingsView: View {
 	private var warnings: [String] {
 		var messages: [String] = []
 		for trigger in selectedTriggers {
-			guard let mapping = profileManager.activeProfile?.buttonMappings[trigger], !mapping.isEmpty else { continue }
+			guard let mapping = profileManager.editingProfile?.buttonMappings[trigger], !mapping.isEmpty else { continue }
 			let name = trigger == .leftTrigger ? "L2 / LT" : "R2 / RT"
 			if mapping.keyCode == KeyCodeMapping.showOnScreenKeyboard {
 				messages.append(String(format: String(localized: "%@ also opens the on-screen keyboard. Pulling it slows the cursor across the desktop, too. Choose Off or another trigger to keep normal speed while using the keyboard."), name))
@@ -103,7 +103,7 @@ struct AnalogTriggerPrecisionSettingsView: View {
 				messages.append(String(format: String(localized: "%@ also has a button action. Pulling it will slow the cursor and run that action."), name))
 			}
 		}
-		if selectedTriggers.contains(.leftTrigger), profileManager.onScreenKeyboardSettings.swipeTypingEnabled {
+		if selectedTriggers.contains(.leftTrigger), profileManager.editingOnScreenKeyboardSettings.swipeTypingEnabled {
 			messages.append(String(localized: "L2 / LT also activates swipe typing. Holding it slows normal cursor movement before you start a swipe."))
 		}
 		return messages

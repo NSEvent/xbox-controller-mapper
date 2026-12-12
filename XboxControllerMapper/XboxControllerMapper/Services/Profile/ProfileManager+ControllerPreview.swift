@@ -4,10 +4,19 @@ extension ProfileManager {
 	/// The profile's Buttons selection is canonical for all mapping editors.
 	/// Own this subscription at app lifetime, not window lifetime.
 	func bindControllerPreview(to controller: ControllerService) {
-		controllerPreviewSelection = controller.latestPreviewLayout ?? activeProfile?.controllerPreviewLayout
-		controllerPreviewSubscription = controller.previewActivity.sink { [weak self] layout in
-			self?.setControllerPreviewLayout(layout)
+		let savedPreview = activeProfile.flatMap { profile in
+			profile.pinnedControllerPreviewLayout == nil ? profile.controllerPreviewLayout : nil
 		}
-		if let layout = controllerPreviewSelection { setControllerPreviewLayout(layout) }
+		controllerPreviewSelection = controller.latestPreviewLayout ?? savedPreview
+		controllerPreviewSubscription = controller.previewActivity.sink { [weak self] layout in
+			self?.followControllerPreview(layout)
+		}
+		if let layout = controllerPreviewSelection { followControllerPreview(layout) }
+	}
+
+	private func followControllerPreview(_ layout: ControllerPreviewLayout) {
+		if controllerPreviewSelection != layout { controllerPreviewSelection = layout }
+		guard activeProfile?.pinnedControllerPreviewLayout == nil else { return }
+		setControllerPreviewLayout(layout)
 	}
 }

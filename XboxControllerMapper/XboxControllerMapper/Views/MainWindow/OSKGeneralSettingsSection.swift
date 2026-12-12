@@ -27,19 +27,19 @@ struct OSKInfoSection: View {
                 Spacer()
                 KeyCaptureField(
                     keyCode: Binding<CGKeyCode?>(
-                        get: { profileManager.onScreenKeyboardSettings.toggleShortcutKeyCode.map { CGKeyCode($0) } },
+						get: { profileManager.editingOnScreenKeyboardSettings.toggleShortcutKeyCode.map { CGKeyCode($0) } },
                         set: { newValue in
-                            var settings = profileManager.onScreenKeyboardSettings
+							var settings = profileManager.editingOnScreenKeyboardSettings
                             settings.toggleShortcutKeyCode = newValue.map { UInt16($0) }
-                            profileManager.updateOnScreenKeyboardSettings(settings)
+							profileManager.updateOnScreenKeyboardSettings(settings, in: profileManager.editingProfile)
                         }
                     ),
                     modifiers: Binding<ModifierFlags>(
-                        get: { profileManager.onScreenKeyboardSettings.toggleShortcutModifiers },
+						get: { profileManager.editingOnScreenKeyboardSettings.toggleShortcutModifiers },
                         set: { newValue in
-                            var settings = profileManager.onScreenKeyboardSettings
+							var settings = profileManager.editingOnScreenKeyboardSettings
                             settings.toggleShortcutModifiers = newValue
-                            profileManager.updateOnScreenKeyboardSettings(settings)
+							profileManager.updateOnScreenKeyboardSettings(settings, in: profileManager.editingProfile)
                         }
                     )
                 )
@@ -70,11 +70,11 @@ struct OSKGeneralSettingsSection: View {
     private var appSwitchingSection: some View {
         Section("App Switching") {
             Toggle(isOn: Binding(
-                get: { profileManager.onScreenKeyboardSettings.activateAllWindows },
+				get: { profileManager.editingOnScreenKeyboardSettings.activateAllWindows },
                 set: { newValue in
-                    var settings = profileManager.onScreenKeyboardSettings
+					var settings = profileManager.editingOnScreenKeyboardSettings
                     settings.activateAllWindows = newValue
-                    profileManager.updateOnScreenKeyboardSettings(settings)
+					profileManager.updateOnScreenKeyboardSettings(settings, in: profileManager.editingProfile)
                 }
             )) {
                 VStack(alignment: .leading, spacing: 4) {
@@ -92,11 +92,11 @@ struct OSKGeneralSettingsSection: View {
     private var commandWheelSection: some View {
         Section("Command Wheel") {
             Toggle(isOn: Binding(
-                get: { profileManager.onScreenKeyboardSettings.wheelShowsWebsites },
+				get: { profileManager.editingOnScreenKeyboardSettings.wheelShowsWebsites },
                 set: { newValue in
-                    var settings = profileManager.onScreenKeyboardSettings
+					var settings = profileManager.editingOnScreenKeyboardSettings
                     settings.wheelShowsWebsites = newValue
-                    profileManager.updateOnScreenKeyboardSettings(settings)
+					profileManager.updateOnScreenKeyboardSettings(settings, in: profileManager.editingProfile)
                 }
             )) {
                 VStack(alignment: .leading, spacing: 4) {
@@ -110,9 +110,9 @@ struct OSKGeneralSettingsSection: View {
             Picker(selection: Binding(
                 get: { wheelAlternateModifierSelection },
                 set: { newValue in
-                    var settings = profileManager.onScreenKeyboardSettings
+					var settings = profileManager.editingOnScreenKeyboardSettings
                     settings.wheelAlternateModifiers = modifierFlagsForSelection(newValue)
-                    profileManager.updateOnScreenKeyboardSettings(settings)
+					profileManager.updateOnScreenKeyboardSettings(settings, in: profileManager.editingProfile)
                 }
             )) {
                 Text("None").tag("none")
@@ -123,7 +123,7 @@ struct OSKGeneralSettingsSection: View {
             } label: {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Alternate Modifier")
-                    Text(profileManager.onScreenKeyboardSettings.wheelShowsWebsites ? "Hold this key to show apps instead on the command wheel." : "Hold this key to show websites instead on the command wheel.")
+					Text(profileManager.editingOnScreenKeyboardSettings.wheelShowsWebsites ? "Hold this key to show apps instead on the command wheel." : "Hold this key to show websites instead on the command wheel.")
                         .font(.caption)
                         .foregroundColor(.secondary)
                 }
@@ -132,7 +132,7 @@ struct OSKGeneralSettingsSection: View {
     }
 
     private var wheelAlternateModifierSelection: String {
-        let mods = profileManager.onScreenKeyboardSettings.wheelAlternateModifiers
+		let mods = profileManager.editingOnScreenKeyboardSettings.wheelAlternateModifiers
         if mods.command { return "command" }
         if mods.option { return "option" }
         if mods.shift { return "shift" }
@@ -155,11 +155,11 @@ struct OSKGeneralSettingsSection: View {
     private var keyboardLayoutSection: some View {
         Section("Keyboard Layout") {
             Toggle(isOn: Binding(
-                get: { profileManager.onScreenKeyboardSettings.showExtendedFunctionKeys },
+				get: { profileManager.editingOnScreenKeyboardSettings.showExtendedFunctionKeys },
                 set: { newValue in
-                    var settings = profileManager.onScreenKeyboardSettings
+					var settings = profileManager.editingOnScreenKeyboardSettings
                     settings.showExtendedFunctionKeys = newValue
-                    profileManager.updateOnScreenKeyboardSettings(settings)
+					profileManager.updateOnScreenKeyboardSettings(settings, in: profileManager.editingProfile)
                 }
             )) {
                 VStack(alignment: .leading, spacing: 4) {

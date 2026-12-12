@@ -24,14 +24,14 @@ struct JoystickSettingsView: View {
 	}
 
     var settings: JoystickSettings {
-        profileManager.activeProfile?.joystickSettings ?? .default
+		profileManager.editingProfile?.joystickSettings ?? .default
     }
 
     var body: some View {
 		ScrollViewReader { proxy in
 			Form {
             Section("Left Joystick") {
-				Button("Live Calibration…") { calibrationSide = .left }.disabled(!controller.isConnected || !ControllerVisualDescriptor.inputWorkflow(profile: profileManager.activeProfile, using: controller).hasSticks)
+				Button("Live Calibration…") { calibrationSide = .left }.disabled(!controller.isConnected || !ControllerVisualDescriptor.inputWorkflow(profile: profileManager.editingProfile, using: controller).hasSticks)
                 Picker("Mode", selection: Binding(
                     get: { settings.leftStick.mode },
                     set: { updateSettings(\.leftStick.mode, $0) }
@@ -108,6 +108,10 @@ struct JoystickSettingsView: View {
                             get: { settings.leftStick.customDeadzone },
                             set: { updateSettings(\.leftStick.customDeadzone, $0) }
                         ),
+						cardinalDeadzones: Binding(
+							get: { settings.leftStick.cardinalDeadzones },
+							set: { updateSettings(\.leftStick.cardinalDeadzones, $0) }
+						),
                         invertY: Binding(
                             get: { settings.leftStick.invertMouseY },
                             set: { updateSettings(\.leftStick.invertMouseY, $0) }
@@ -235,7 +239,7 @@ struct JoystickSettingsView: View {
             }
 
 			Section("Right Joystick") {
-				Button("Live Calibration…") { calibrationSide = .right }.disabled(!controller.isConnected || !ControllerVisualDescriptor.inputWorkflow(profile: profileManager.activeProfile, using: controller).hasSticks)
+				Button("Live Calibration…") { calibrationSide = .right }.disabled(!controller.isConnected || !ControllerVisualDescriptor.inputWorkflow(profile: profileManager.editingProfile, using: controller).hasSticks)
                 Picker("Mode", selection: Binding(
                     get: { settings.rightStick.mode },
                     set: { updateSettings(\.rightStick.mode, $0) }
@@ -322,6 +326,10 @@ struct JoystickSettingsView: View {
                             get: { settings.rightStick.customDeadzone },
                             set: { updateSettings(\.rightStick.customDeadzone, $0) }
                         ),
+						cardinalDeadzones: Binding(
+							get: { settings.rightStick.cardinalDeadzones },
+							set: { updateSettings(\.rightStick.cardinalDeadzones, $0) }
+						),
                         invertY: Binding(
                             get: { settings.rightStick.invertScrollY },
                             set: { updateSettings(\.rightStick.invertScrollY, $0) }
@@ -369,7 +377,7 @@ struct JoystickSettingsView: View {
 			}
 			.id("base-right-stick")
 
-			if let layers = profileManager.activeProfile?.layers, !layers.isEmpty {
+			if let layers = profileManager.editingProfile?.layers, !layers.isEmpty {
                 Section("Per-Layer Overrides") {
                     Text("Override stick behavior while a layer is held. Any control left on “Inherit” uses the base settings above.")
                         .font(.caption)
@@ -415,7 +423,7 @@ struct JoystickSettingsView: View {
     private func updateSettings<T>(_ keyPath: WritableKeyPath<JoystickSettings, T>, _ value: T) {
         var newSettings = settings
         newSettings[keyPath: keyPath] = value
-        profileManager.updateJoystickSettings(newSettings)
+		profileManager.updateJoystickSettings(newSettings, in: profileManager.editingProfile)
     }
 
     /// The layer whose overrides are being edited: the picked one, or the first layer
@@ -440,7 +448,7 @@ struct JoystickSettingsView: View {
                 Spacer()
                 if override != nil {
                     Button("Reset to Base") {
-                        profileManager.clearLayerStickOverride(side: side, layerId: layer.id)
+						profileManager.clearLayerStickOverride(side: side, layerId: layer.id, in: profileManager.editingProfile)
                     }
                     .buttonStyle(.borderless)
                     .font(.caption)
@@ -449,7 +457,7 @@ struct JoystickSettingsView: View {
 
             Picker("Mode", selection: Binding(
                 get: { override?.mode },
-                set: { profileManager.setLayerStickOverride(\.mode, $0, side: side, layerId: layer.id) }
+				set: { profileManager.setLayerStickOverride(\.mode, $0, side: side, layerId: layer.id, in: profileManager.editingProfile) }
             )) {
                 Text("Inherit (\(base.mode.displayName))").tag(StickMode?.none)
                 ForEach(StickMode.visibleModes, id: \.self) { mode in
@@ -506,7 +514,8 @@ struct JoystickSettingsView: View {
 					\.customDirectionLayout,
 					$0,
 					side: side,
-					layerId: layer.id
+					layerId: layer.id,
+					in: profileManager.editingProfile
 				)
 			}
 		)) {
@@ -548,7 +557,7 @@ struct JoystickSettingsView: View {
                     .frame(width: 40)
                 if isOverridden {
                     Button {
-                        profileManager.setLayerStickOverride(keyPath, nil, side: side, layerId: layer.id)
+						profileManager.setLayerStickOverride(keyPath, nil, side: side, layerId: layer.id, in: profileManager.editingProfile)
                     } label: {
                         Image(systemName: "arrow.uturn.backward")
                     }
@@ -561,7 +570,7 @@ struct JoystickSettingsView: View {
             Slider(
                 value: Binding(
                     get: { overrideValue ?? base },
-                    set: { profileManager.setLayerStickOverride(keyPath, $0, side: side, layerId: layer.id) }
+					set: { profileManager.setLayerStickOverride(keyPath, $0, side: side, layerId: layer.id, in: profileManager.editingProfile) }
                 ),
                 in: range
             )
@@ -615,7 +624,7 @@ struct JoystickSettingsView: View {
 
 		Picker(LocalizedStringKey(label), selection: Binding(
 			get: { override?[keyPath: keyPath] },
-			set: { profileManager.setLayerStickOverride(keyPath, $0, side: side, layerId: layer.id) }
+			set: { profileManager.setLayerStickOverride(keyPath, $0, side: side, layerId: layer.id, in: profileManager.editingProfile) }
 		)) {
 			Text(LocalizedStringKey(base ? "Inherit (Reversed)" : "Inherit (Normal)")).tag(Bool?.none)
 			Text("Normal").tag(false as Bool?)
@@ -634,7 +643,7 @@ struct TouchpadSettingsView: View {
     @State private var zoomAdvancedExpanded = false
 
     var settings: JoystickSettings {
-        profileManager.activeProfile?.joystickSettings ?? .default
+		profileManager.editingProfile?.joystickSettings ?? .default
     }
 
     private var controllerPresentationState: ControllerPresentationState {
@@ -820,7 +829,7 @@ struct TouchpadSettingsView: View {
     private func updateSettings<T>(_ keyPath: WritableKeyPath<JoystickSettings, T>, _ value: T) {
         var newSettings = settings
         newSettings[keyPath: keyPath] = value
-        profileManager.updateJoystickSettings(newSettings)
+		profileManager.updateJoystickSettings(newSettings, in: profileManager.editingProfile)
     }
 }
 
@@ -865,7 +874,7 @@ struct TouchpadRegionGrid: View {
     @State private var editingRegion: TouchpadRegion?
 
     private var regionMappings: [TouchpadRegionMapping] {
-        profileManager.activeProfile?.touchpadRegionMappings ?? []
+		profileManager.editingProfile?.touchpadRegionMappings ?? []
     }
 
     var body: some View {
@@ -924,6 +933,7 @@ struct TouchpadRegionGrid: View {
                                 .foregroundStyle(.secondary)
                             MappingLabelView(
                                 mapping: keyMapping(from: touch),
+								profile: profileManager.editingProfile,
                                 horizontal: true,
                                 font: .caption2
                             )
@@ -936,6 +946,7 @@ struct TouchpadRegionGrid: View {
                                 .foregroundStyle(.secondary)
                             MappingLabelView(
                                 mapping: keyMapping(from: click),
+								profile: profileManager.editingProfile,
                                 horizontal: true,
                                 font: .caption2
                             )
@@ -969,13 +980,13 @@ struct TouchpadRegionGrid: View {
     }
 
     private func performSwap(from source: TouchpadRegion, to target: TouchpadRegion) {
-        profileManager.swapTouchpadRegions(region1: source, region2: target)
+		profileManager.swapTouchpadRegions(region1: source, region2: target, in: profileManager.editingProfile)
     }
 
     private func removeMapping(for region: TouchpadRegion) {
-        guard var profile = profileManager.activeProfile else { return }
+		guard var profile = profileManager.editingProfile else { return }
         profile.touchpadRegionMappings.removeAll { $0.region == region }
-        profileManager.updateTouchpadRegionMappings(profile.touchpadRegionMappings)
+		profileManager.updateTouchpadRegionMappings(profile.touchpadRegionMappings, in: profileManager.editingProfile)
     }
 }
 

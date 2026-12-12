@@ -55,6 +55,22 @@ class ProfileManager: ObservableObject {
     @Published var profiles: [Profile] = []
     @Published var activeProfile: Profile?
     @Published var activeProfileId: UUID?
+	@Published private(set) var selectedEditingProfileID: UUID?
+
+	var editingProfileID: UUID? { editingProfile?.id }
+
+	var editingProfile: Profile? {
+		guard let selectedEditingProfileID, selectedEditingProfileID != activeProfileId,
+			  var profile = profiles.first(where: { $0.id == selectedEditingProfileID }) else { return activeProfile }
+		if profile.pinnedControllerPreviewLayout == nil, let controllerPreviewSelection {
+			profile.controllerPreviewLayout = controllerPreviewSelection
+		}
+		return profile
+	}
+
+	func selectProfileForEditing(_ profile: Profile?) {
+		selectedEditingProfileID = profile?.id
+	}
     @Published var uiScale: CGFloat = 1.0
     /// Non-nil when the initial config load failed. UI can observe this to show a warning.
     @Published var configLoadError: String?
@@ -97,7 +113,7 @@ class ProfileManager: ObservableObject {
     
     private var cancellables = Set<AnyCancellable>()
 	var controllerPreviewSubscription: AnyCancellable?
-	var controllerPreviewSelection: ControllerPreviewLayout?
+	@Published var controllerPreviewSelection: ControllerPreviewLayout?
 
     init(
         appMonitor: AppMonitor? = nil,
@@ -305,11 +321,30 @@ class ProfileManager: ObservableObject {
 
 	func setControllerPreviewLayout(_ layout: ControllerPreviewLayout, in profile: Profile? = nil) {
 		guard var targetProfile = profile ?? activeProfile else { return }
-		if targetProfile.id == activeProfileId, controllerPreviewSubscription != nil {
+		if targetProfile.pinnedControllerPreviewLayout != nil {
+			setControllerPreviewPin(layout, in: targetProfile)
+			return
+		}
+		if (targetProfile.id == activeProfileId || targetProfile.id == editingProfileID),
+		   controllerPreviewSubscription != nil, controllerPreviewSelection != layout {
 			controllerPreviewSelection = layout
 		}
 		guard targetProfile.controllerPreviewLayout != layout else { return }
 		targetProfile.controllerPreviewLayout = layout
+		storeControllerPreview(targetProfile)
+	}
+
+	func setControllerPreviewPin(_ layout: ControllerPreviewLayout?, in profile: Profile? = nil) {
+		guard let id = (profile ?? activeProfile)?.id,
+			  var targetProfile = profiles.first(where: { $0.id == id }) else { return }
+		let pin = layout == .active ? nil : layout
+		guard targetProfile.pinnedControllerPreviewLayout != pin else { return }
+		targetProfile.pinnedControllerPreviewLayout = pin
+		targetProfile.controllerPreviewLayout = pin ?? controllerPreviewSelection ?? .active
+		storeControllerPreview(targetProfile)
+	}
+
+	private func storeControllerPreview(_ targetProfile: Profile) {
 		// Navigation/auto-follow is not a user mapping edit that authorizes
 		// replacing an unreadable configuration with the bootstrap profile.
 		if configLoadError != nil {
@@ -350,6 +385,7 @@ class ProfileManager: ObservableObject {
         snapshotCurrentState(reason: "Before deleting '\(profile.name)'")
         let deletedProfileId = profile.id
         profiles.removeAll { $0.id == deletedProfileId }
+		if selectedEditingProfileID == deletedProfileId { selectedEditingProfileID = nil }
 		if lastActiveProfileId == deletedProfileId {
 			lastActiveProfileId = nil
 		}
@@ -395,7 +431,9 @@ class ProfileManager: ObservableObject {
 
     func updateProfile(_ profile: Profile) {
         var updatedProfile = profile
-		if activeProfileId == profile.id, let controllerPreviewSelection {
+		if let pin = updatedProfile.pinnedControllerPreviewLayout {
+			updatedProfile.controllerPreviewLayout = pin
+		} else if activeProfileId == profile.id, let controllerPreviewSelection {
 			updatedProfile.controllerPreviewLayout = controllerPreviewSelection
 		}
 		updatedProfile.reconcileDPadPreset()
@@ -416,6 +454,11 @@ class ProfileManager: ObservableObject {
         }
     }
 
+	func activateAndEditProfile(_ profile: Profile) {
+		setActiveProfile(profile)
+		selectProfileForEditing(profile)
+	}
+
 	func setActiveProfile(_ profile: Profile, isAutomatic: Bool = false) {
 		applyActiveProfile(profile, isAutomatic: isAutomatic)
 		if !isAutomatic || configLoadError == nil { saveConfiguration() }
@@ -423,8 +466,11 @@ class ProfileManager: ObservableObject {
 
 	private func applyActiveProfile(_ profile: Profile, isAutomatic: Bool) {
 		var profile = profile
-		if let controllerPreviewSelection {
-			profile.controllerPreviewLayout = controllerPreviewSelection
+		if let stored = profiles.first(where: { $0.id == profile.id }), stored.modifiedAt > profile.modifiedAt {
+			profile = stored
+		}
+		if let layout = profile.pinnedControllerPreviewLayout ?? controllerPreviewSelection {
+			profile.controllerPreviewLayout = layout
 			if let index = profiles.firstIndex(where: { $0.id == profile.id }) { profiles[index] = profile }
 		}
         if !profiles.contains(where: { $0.id == profile.id }) {
@@ -649,11 +695,15 @@ class ProfileManager: ObservableObject {
 
     private func applyLoadedState(_ state: ProfileConfigurationApplyState) {
         self.profiles = state.profiles
+		if let selectedEditingProfileID, !profiles.contains(where: { $0.id == selectedEditingProfileID }) {
+			self.selectedEditingProfileID = nil
+		}
         // Set activeProfileId before activeProfile to avoid transient desync
         self.activeProfileId = state.activeProfileId
 		var restoredActive = state.activeProfile
-		if let controllerPreviewSelection, var profile = restoredActive {
-			profile.controllerPreviewLayout = controllerPreviewSelection
+		if var profile = restoredActive,
+		   let layout = profile.pinnedControllerPreviewLayout ?? controllerPreviewSelection {
+			profile.controllerPreviewLayout = layout
 			restoredActive = profile
 			if let index = profiles.firstIndex(where: { $0.id == profile.id }) { profiles[index] = profile }
 		}

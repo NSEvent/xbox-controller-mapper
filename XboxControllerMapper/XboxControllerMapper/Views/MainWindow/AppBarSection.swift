@@ -21,7 +21,7 @@ struct AppBarSection: View {
     @State private var cachedInstalledApps: [AppInfo] = []
 
     private var appBarItems: [AppBarItem] {
-	profileManager.onScreenKeyboardSettings.appBarItems
+	profileManager.editingOnScreenKeyboardSettings.appBarItems
     }
 
     private var filteredInstalledApps: [AppInfo] {
@@ -44,7 +44,7 @@ struct AppBarSection: View {
             }
             .sheet(item: $editingAppBarItem) { item in
                 EditAppBarItemSheet(item: item) { updatedItem in
-                    profileManager.updateAppBarItem(updatedItem)
+					profileManager.updateAppBarItem(updatedItem, in: profileManager.editingProfile)
                 }
             }
 
@@ -66,7 +66,7 @@ struct AppBarSection: View {
                                 items: appBarItems,
                                 draggedItem: $draggedAppBarItem,
                                 moveItems: { from, to in
-                                    profileManager.moveAppBarItems(from: from, to: to)
+									profileManager.moveAppBarItems(from: from, to: to, in: profileManager.editingProfile)
                                 }
                             ))
                     }
@@ -89,7 +89,7 @@ struct AppBarSection: View {
                 editingAppBarItem = item
             },
             onDelete: {
-                profileManager.removeAppBarItem(item)
+				profileManager.removeAppBarItem(item, in: profileManager.editingProfile)
             }
         )
     }
@@ -104,14 +104,14 @@ struct AppBarSection: View {
 
         if alreadyAdded {
             if let item = appBarItems.first(where: { $0.bundleIdentifier == app.bundleIdentifier }) {
-                profileManager.removeAppBarItem(item)
+				profileManager.removeAppBarItem(item, in: profileManager.editingProfile)
             }
         } else {
             let item = AppBarItem(
                 bundleIdentifier: app.bundleIdentifier,
                 displayName: app.name
             )
-            profileManager.addAppBarItem(item)
+			profileManager.addAppBarItem(item, in: profileManager.editingProfile)
         }
     }
 

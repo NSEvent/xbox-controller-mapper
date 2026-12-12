@@ -13,7 +13,7 @@ struct ChordMappingSheet: View, MappingControllerTypeProviding {
     var editingChord: ChordMapping?
 
     private var joystickSettings: JoystickSettings {
-        profileManager.activeProfile?.joystickSettings ?? .default
+		profileManager.editingProfile?.joystickSettings ?? .default
     }
 
     private var leftJoystickDirectionButtons: [ControllerButton] {
@@ -81,7 +81,7 @@ struct ChordMappingSheet: View, MappingControllerTypeProviding {
     /// Whether the current button combination already exists as a chord (excluding the one being edited)
     private var chordAlreadyExists: Bool {
         guard selectedButtons.count >= 2,
-              let profile = profileManager.activeProfile else { return false }
+			  let profile = profileManager.editingProfile else { return false }
         return profile.chordMappings.contains { chord in
             chord.buttons == selectedButtons && chord.id != editingChord?.id
         }
@@ -89,7 +89,7 @@ struct ChordMappingSheet: View, MappingControllerTypeProviding {
 
     /// Mapping of buttons that would create a duplicate chord to the chord they conflict with
     private var buttonConflicts: [ControllerButton: ChordMapping] {
-        guard let profile = profileManager.activeProfile else { return [:] }
+		guard let profile = profileManager.editingProfile else { return [:] }
         return ChordMapping.conflictedButtonsWithChords(
             selectedButtons: selectedButtons,
             existingChords: profile.chordMappings,
@@ -106,7 +106,7 @@ struct ChordMappingSheet: View, MappingControllerTypeProviding {
     }
 
     private func saveChord() {
-		guard editorScope.canSave(to: profileManager.activeProfileId) else { return }
+		guard editorScope.canSave(to: profileManager.editingProfileID) else { return }
         guard canSave else { return }
 
         let hintValue = hint.isEmpty ? nil : hint
@@ -128,7 +128,7 @@ struct ChordMappingSheet: View, MappingControllerTypeProviding {
 			updatedChord.midiControlChange = finalMIDIControlChange
             updatedChord.hint = hintValue
             updatedChord.hapticStyle = hapticStyle
-            profileManager.updateChord(updatedChord)
+			profileManager.updateChord(updatedChord, in: profileManager.editingProfile)
         } else {
             let chord = ChordMapping(
                 buttons: selectedButtons,
@@ -141,7 +141,7 @@ struct ChordMappingSheet: View, MappingControllerTypeProviding {
                 hint: hintValue,
                 hapticStyle: hapticStyle
             )
-            profileManager.addChord(chord)
+			profileManager.addChord(chord, in: profileManager.editingProfile)
         }
         dismiss()
     }
@@ -419,7 +419,7 @@ struct ChordMappingSheet: View, MappingControllerTypeProviding {
                     }
                 } else if mappingType == .macro {
                     // MACRO SELECTION
-                    if let profile = profileManager.activeProfile,
+					if let profile = profileManager.editingProfile,
                        !profile.macros.isEmpty || !profileManager.sharedLibraryMacros.isEmpty {
                         Picker("Select Macro", selection: $selectedMacroId) {
                             Text("Select a Macro...").tag(nil as UUID?)
@@ -453,7 +453,7 @@ struct ChordMappingSheet: View, MappingControllerTypeProviding {
                     }
                 } else if mappingType == .script {
                     // SCRIPT SELECTION
-                    if let profile = profileManager.activeProfile, !profile.scripts.isEmpty {
+					if let profile = profileManager.editingProfile, !profile.scripts.isEmpty {
                         Picker("Select Script", selection: $selectedScriptId) {
                             Text("Select a Script...").tag(nil as UUID?)
                             ForEach(profile.scripts) { script in
@@ -528,7 +528,7 @@ struct ChordMappingSheet: View, MappingControllerTypeProviding {
 	}
 	.onDisappear { physicalCapture.cancel() }
     .frame(width: 850)
-		.mappingEditorScope($editorScope, profileId: profileManager.activeProfileId)
+		.mappingEditorScope($editorScope, profileId: profileManager.editingProfileID)
         .onAppear {
             if let chord = editingChord {
                 selectedButtons = chord.buttons

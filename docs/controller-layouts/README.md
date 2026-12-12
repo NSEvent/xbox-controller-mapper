@@ -1,0 +1,13 @@
+# Custom controller layouts
+
+A controller layout adds a picture and clickable input regions to **Map → Buttons**. It uses the inputs ControllerKeys already receives from your device. Open the controller layout menu and choose **Import Controller Layout…** to try [the example](example.json). Select an imported layout from the same menu to use it with another profile. When sharing the profile, share the layout file alongside it so the recipient can import both.
+
+## Create a layout
+
+1. Take a straight-on photo or draw the controller. Export a PNG at 2048 × 2048 pixels or smaller.
+2. Use **Press to Edit** or the input timeline in ControllerKeys to identify the input each control reports. Match each control with a raw identifier in [ControllerButton.swift](../../XboxControllerMapper/XboxControllerMapper/Models/ControllerButton.swift), such as `a`, `leftBumper`, or `dpadUp`.
+3. Save a JSON file using the shape in the example. Set `version` to `1`, assign a UUID to `id`, and give the layout a name. Use a new UUID when sharing a revised copy as a separate layout. In `image`, put the Base64-encoded PNG with no data-URL prefix.
+4. Give each entry in `controls` an `input`, `x`, `y`, `width`, and `height`. Coordinates are fractions of the image measured from the top left. All rectangles must fit within the image, and each input may appear once.
+5. Import the file and press each physical control to check where the highlight appears. Click each rectangle to open its mapping.
+
+To have a coding agent create the layout, give it your image, the list of inputs you verified in ControllerKeys, and the example file. Ask it to return 1 JSON file with the picture and regions. For this version, a package may contain up to 64 input regions and be up to 6 MB.

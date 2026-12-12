@@ -9,7 +9,7 @@ struct OnScreenKeyboardSettingsView: View {
 
     var body: some View {
         Form {
-	    if let source = profileManager.activeOnScreenKeyboardSourceProfile {
+	    if let source = profileManager.editingOnScreenKeyboardSourceProfile {
 		Section {
 		    Label("Using shared keyboard settings from \(source.name)", systemImage: "keyboard")
 			.foregroundStyle(.secondary)

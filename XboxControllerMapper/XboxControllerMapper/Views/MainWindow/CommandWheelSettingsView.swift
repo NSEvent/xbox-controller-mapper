@@ -15,16 +15,16 @@ struct CommandWheelSettingsView: View {
 	}
 
     private var actions: [CommandWheelAction] {
-		profileManager.commandWheelActions(layerId: selectedLayerId)
+		profileManager.commandWheelActions(layerId: selectedLayerId, in: profileManager.editingProfile)
     }
 
     private var layers: [Layer] {
-		profileManager.activeProfile?.layers ?? []
+		profileManager.editingProfile?.layers ?? []
     }
 
     private var inheritsBaseWheel: Bool {
 		guard let selectedLayerId else { return false }
-		return profileManager.layerCommandWheelInheritsBase(layerId: selectedLayerId)
+		return profileManager.layerCommandWheelInheritsBase(layerId: selectedLayerId, in: profileManager.editingProfile)
     }
 
     private var canEdit: Bool {
@@ -69,7 +69,8 @@ struct CommandWheelSettingsView: View {
 							set: {
 								profileManager.setLayerCommandWheelInheritsBase(
 									$0,
-									layerId: selectedLayerId
+									layerId: selectedLayerId,
+									in: profileManager.editingProfile
 								)
 							}
 						)
@@ -103,7 +104,8 @@ struct CommandWheelSettingsView: View {
 							profileManager.moveCommandWheelActions(
 								from: source,
 								to: destination,
-								layerId: selectedLayerId
+								layerId: selectedLayerId,
+									in: profileManager.editingProfile
 							)
                         }
                     )
@@ -141,7 +143,7 @@ struct CommandWheelSettingsView: View {
                             isSelected: selectedItemId == action.id,
                             onEdit: { editingAction = action },
 							onDelete: {
-								profileManager.removeCommandWheelAction(action, layerId: selectedLayerId)
+								profileManager.removeCommandWheelAction(action, layerId: selectedLayerId, in: profileManager.editingProfile)
 							}
                         )
 						.allowsHitTesting(canEdit)
@@ -153,7 +155,7 @@ struct CommandWheelSettingsView: View {
                 }
 
                 Button {
-                    editorProfileId = profileManager.activeProfile?.id
+					editorProfileId = profileManager.editingProfile?.id
                     showingAddSheet = true
                 } label: {
                     Label("Add Action", systemImage: "plus.circle")
@@ -176,22 +178,23 @@ struct CommandWheelSettingsView: View {
             CommandWheelActionSheet(
                 action: nil,
                 onSave: { newAction in
-					profileManager.addCommandWheelAction(newAction, layerId: selectedLayerId, profileId: editorProfileId)
+					profileManager.addCommandWheelAction(newAction, layerId: selectedLayerId, profileId: editorProfileId, in: profileManager.editingProfile)
                     selectedItemId = newAction.id
                 }
             )
             .environmentObject(profileManager)
         }
         .sheet(item: $editingAction) { action in
+			let profileId = profileManager.editingProfileID
             CommandWheelActionSheet(
                 action: action,
                 onSave: { updatedAction in
-					profileManager.updateCommandWheelAction(updatedAction, layerId: selectedLayerId)
+					profileManager.updateCommandWheelAction(updatedAction, layerId: selectedLayerId, profileId: profileId, in: profileManager.editingProfile)
                 }
             )
             .environmentObject(profileManager)
         }
-		.onChange(of: profileManager.activeProfile?.id) {
+		.onChange(of: profileManager.editingProfile?.id) {
 			selectedLayerId = nil
 			selectedItemId = nil
 			editingAction = nil

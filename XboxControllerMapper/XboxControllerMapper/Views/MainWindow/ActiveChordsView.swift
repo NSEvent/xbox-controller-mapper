@@ -9,7 +9,7 @@ struct ActiveChordsView: View, MappingControllerTypeProviding {
     var body: some View {
 		let presentationState = controllerPresentationState
 
-        if let profile = profileManager.activeProfile, !profile.chordMappings.isEmpty {
+		if let profile = profileManager.editingProfile, !profile.chordMappings.isEmpty {
             Divider()
                 .background(Color.white.opacity(0.1))
 
@@ -86,14 +86,14 @@ struct ActiveChordsView: View, MappingControllerTypeProviding {
                         }
                         if chord.hasAction {
                             Button {
-                                profileManager.updateChord(chord.clearingAllActions())
+								profileManager.updateChord(chord.clearingAllActions(), in: profileManager.editingProfile)
                             } label: {
                                 Label("Clear Action", systemImage: "xmark.circle")
                             }
                         }
                         Divider()
                         Button(role: .destructive) {
-                            profileManager.removeChord(chord)
+							profileManager.removeChord(chord, in: profileManager.editingProfile)
                         } label: {
                             Label("Delete Chord", systemImage: "trash")
                         }

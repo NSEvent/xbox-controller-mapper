@@ -133,7 +133,7 @@ struct GuidedPresetSheet: View {
 			if !permissions.accessibilityGranted { Button("Open Accessibility Settings", action: permissions.openAccessibilitySettings) }
 			if !engine.isEnabled { Button("Enable Mapping for Test") { engine.enable() } }
 			if engine.isLocked { Button("Unlock for Test") { _ = engine.performLockToggle() } }
-			if profiles.activeProfileId != createdId, let savedProfile { Button("Select Saved Preset") { profiles.setActiveProfile(savedProfile) } }
+			if profiles.activeProfileId != createdId, let savedProfile { Button("Select Saved Preset") { profiles.activateAndEditProfile(savedProfile) } }
 			if !routingSaved, let savedProfile {
 				HStack {
 					Button("Use as Default") { profiles.setDefaultProfile(savedProfile) }
@@ -175,14 +175,14 @@ struct GuidedPresetSheet: View {
 	private func load() {
 		if let id = resumeProfileId, let saved = progress.entries[id.uuidString], let profile = profiles.profiles.first(where: { $0.id == id }) {
 			preset = saved.preset; hand = saved.hand; name = profile.name; targetBundleId = saved.targetBundleId
-			createdId = id; step = 2; verified = saved.verifiedAt != nil; profiles.setActiveProfile(profile)
+			createdId = id; step = 2; verified = saved.verifiedAt != nil; profiles.activateAndEditProfile(profile)
 		} else { choose(preset) }
 		previewId = engine.beginInputPreview()
 	}
 	private func create() {
 		let profile = profiles.createProfile(name: name.trimmingCharacters(in: .whitespacesAndNewlines), basedOn: candidate)
 		if useDefault { profiles.setDefaultProfile(profile) }
-		profiles.setActiveProfile(profiles.profiles.first { $0.id == profile.id } ?? profile)
+		profiles.activateAndEditProfile(profiles.profiles.first { $0.id == profile.id } ?? profile)
 		createdId = profile.id; step = 2
 		progress.save(.init(preset: preset, hand: hand, targetBundleId: targetBundleId), for: profile.id)
 	}

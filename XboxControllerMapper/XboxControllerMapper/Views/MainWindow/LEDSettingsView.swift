@@ -17,7 +17,7 @@ struct LEDSettingsView: View {
 
 	private var profile: Profile? {
 		profileId.flatMap { id in profileManager.profiles.first { $0.id == id } }
-			?? profileManager.activeProfile
+			?? profileManager.editingProfile
 	}
 
 	private var isLayerScoped: Bool { layerId != nil }
@@ -292,7 +292,7 @@ struct LEDSettingsView: View {
 
 	private func persist(_ settings: DualSenseLEDSettings) {
 		guard let layerId else {
-			profileManager.updateDualSenseLEDSettings(settings)
+			profileManager.updateDualSenseLEDSettings(settings, in: profileManager.editingProfile)
 			return
 		}
 		guard let profile,
@@ -312,7 +312,7 @@ struct LEDSettingsView: View {
 	private var isEditingEffectiveScope: Bool {
 		LayerLEDSettingsPolicy.shouldPreviewOnController(
 			editingProfileId: profile?.id,
-			activeProfileId: profileManager.activeProfileId,
+			activeProfileId: profileManager.editingProfileID,
 			editingLayerId: layerId,
 			activeRuntimeLayerId: mappingEngine.activeRuntimeLayerId,
 			isControllerLocked: mappingEngine.isLocked

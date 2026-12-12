@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct ScriptEditorSheet: View {
+	@State private var editorScope = MappingEditorScope()
     let script: Script?
     var prefilledExample: ScriptExample?
     var onSave: ((Script) -> Void)?
@@ -123,6 +124,7 @@ struct ScriptEditorSheet: View {
             .padding()
         }
         .frame(width: 600, height: 550)
+		.mappingEditorScope($editorScope, profileId: profileManager.editingProfileID)
         .onAppear {
             if let script {
                 name = script.name
@@ -151,14 +153,14 @@ struct ScriptEditorSheet: View {
 
     private func saveScript() {
         let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedName.isEmpty else { return }
+		guard !trimmedName.isEmpty, editorScope.canSave(to: profileManager.editingProfileID) else { return }
 
         if var existing = script {
             existing.name = trimmedName
             existing.source = source
             existing.description = scriptDescription.isEmpty ? nil : scriptDescription
             existing.modifiedAt = Date()
-            profileManager.updateScript(existing)
+			profileManager.updateScript(existing, in: profileManager.editingProfile)
             onSave?(existing)
         } else {
             let newScript = Script(
@@ -166,7 +168,7 @@ struct ScriptEditorSheet: View {
                 source: source,
                 description: scriptDescription.isEmpty ? nil : scriptDescription
             )
-            profileManager.addScript(newScript)
+			profileManager.addScript(newScript, in: profileManager.editingProfile)
             onSave?(newScript)
         }
 

@@ -87,14 +87,14 @@ struct ChordRow: View {
                         .foregroundColor(.green.opacity(0.9))
                         .tooltipIfPresent(chord.hint != nil ? systemCommand.displayName : nil)
 				} else if let macroId = chord.macroId,
-						  let profile = profileManager.activeProfile,
+						  let profile = profileManager.editingProfile,
 						  let macroName = profile.macroDisplayName(for: macroId) {
 					Text(chord.hint ?? macroName)
 						.font(.system(size: 13, weight: .medium))
 						.foregroundColor(.purple.opacity(0.9))
 						.tooltipIfPresent(chord.hint != nil ? macroName : nil)
 				} else if let scriptId = chord.scriptId,
-						  let profile = profileManager.activeProfile,
+						  let profile = profileManager.editingProfile,
 						  let script = profile.scripts.first(where: { $0.id == scriptId }) {
 					Text(chord.hint ?? script.name)
 						.font(.system(size: 13, weight: .medium))
@@ -233,7 +233,7 @@ struct SequenceRow: View {
                         .foregroundColor(.green.opacity(0.9))
                         .tooltipIfPresent(sequence.hint != nil ? systemCommand.displayName : nil)
                 } else if let macroId = sequence.macroId,
-                   let profile = profileManager.activeProfile,
+				   let profile = profileManager.editingProfile,
                    let macroName = profile.macroDisplayName(for: macroId) {
                     Text(sequence.hint ?? macroName)
                         .font(.system(size: 13, weight: .medium))

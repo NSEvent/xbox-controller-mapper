@@ -80,8 +80,8 @@ struct CommunityProfilesSheet: View {
                     .font(.headline)
                 Spacer()
 				Button("Share Your Profile…") {
-					if let profile = profileManager.activeProfile { profileToShare = profileManager.communitySharingSource(for: profile) }
-				}.disabled(profileManager.activeProfile == nil)
+					if let profile = profileManager.editingProfile { profileToShare = profileManager.communitySharingSource(for: profile) }
+				}.disabled(profileManager.editingProfile == nil)
                 Button("Done") {
                     dismiss()
                 }
@@ -404,7 +404,7 @@ struct CommunityProfilesSheet: View {
 			isDownloading = false
 			guard !Task.isCancelled else { return }
 			importFailures = result.failures
-			if let profile = result.imported.last { profileManager.setActiveProfile(profile) }
+			if let profile = result.imported.last { profileManager.activateAndEditProfile(profile) }
 			if result.shouldDismiss { dismiss() }
         }
     }

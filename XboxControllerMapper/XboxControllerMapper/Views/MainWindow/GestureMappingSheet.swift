@@ -2,6 +2,7 @@ import SwiftUI
 
 /// Sheet for configuring the action for a motion gesture
 struct GestureMappingSheet: View {
+	@State private var editorScope = MappingEditorScope()
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject var profileManager: ProfileManager
     @EnvironmentObject var controllerService: ControllerService
@@ -170,6 +171,7 @@ struct GestureMappingSheet: View {
                 }
             }
         }
+		.mappingEditorScope($editorScope, profileId: profileManager.editingProfileID)
         .sheet(isPresented: $editorState.showingMacroCreation) {
             MacroEditorSheet(macro: nil, onSave: { newMacro in
                 editorState.selectedMacroId = newMacro.id
@@ -186,7 +188,7 @@ struct GestureMappingSheet: View {
 
     @ViewBuilder
     private var macroContent: some View {
-        if let profile = profileManager.activeProfile,
+		if let profile = profileManager.editingProfile,
            !profile.macros.isEmpty || !profileManager.sharedLibraryMacros.isEmpty {
             Picker("Select Macro", selection: $editorState.selectedMacroId) {
                 Text("Select a Macro...").tag(nil as UUID?)
@@ -224,7 +226,7 @@ struct GestureMappingSheet: View {
 
     @ViewBuilder
     private var scriptContent: some View {
-        if let profile = profileManager.activeProfile, !profile.scripts.isEmpty {
+		if let profile = profileManager.editingProfile, !profile.scripts.isEmpty {
             Picker("Select Script", selection: $editorState.selectedScriptId) {
                 Text("Select a Script...").tag(nil as UUID?)
                 ForEach(profile.scripts) { script in
@@ -377,6 +379,7 @@ struct GestureMappingSheet: View {
     // MARK: - Save
 
     private func saveGesture() {
+		guard editorScope.canSave(to: profileManager.editingProfileID) else { return }
         var gesture = existingMapping ?? GestureMapping(gestureType: gestureType)
         gesture.gestureType = gestureType
 
@@ -402,9 +405,9 @@ struct GestureMappingSheet: View {
         gesture.hint = editorState.hint.isEmpty ? nil : editorState.hint
 
         if isEditing {
-            profileManager.updateGesture(gesture)
+			profileManager.updateGesture(gesture, in: profileManager.editingProfile)
         } else {
-            profileManager.addGesture(gesture)
+			profileManager.addGesture(gesture, in: profileManager.editingProfile)
         }
 
         dismiss()

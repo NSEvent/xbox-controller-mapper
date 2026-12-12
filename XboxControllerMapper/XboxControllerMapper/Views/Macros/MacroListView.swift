@@ -10,7 +10,7 @@ struct MacroListView: View {
     @State private var showingSharedLibrarySheet = false
 
 	private var orphanedSnapshots: [(id: UUID, program: AutomationProgram)] {
-		guard let profile = profileManager.activeProfile else { return [] }
+		guard let profile = profileManager.editingProfile else { return [] }
 		let liveIDs = Set(profileManager.sharedLibraryMacros.map(\.id))
 		return profile.sharedMacroSnapshots
 			.filter { !liveIDs.contains($0.key) }
@@ -27,7 +27,7 @@ struct MacroListView: View {
                 }
                 .padding(.vertical, 4)
 
-                if let profile = profileManager.activeProfile {
+				if let profile = profileManager.editingProfile {
                     if profile.macros.isEmpty {
                         Text("No macros defined")
                             .foregroundColor(.secondary)
@@ -47,7 +47,7 @@ struct MacroListView: View {
                                 .background(GlassCardBackground())
                             }
                             .onMove { source, dest in
-                                profileManager.moveMacros(from: source, to: dest)
+								profileManager.moveMacros(from: source, to: dest, in: profileManager.editingProfile)
                             }
                         }
                         .listStyle(.plain)
@@ -147,7 +147,7 @@ struct MacroListView: View {
 				title: Text("Delete “\(macro.name.isEmpty ? String(localized: "Unnamed Macro") : macro.name)”?"),
 				message: Text(deletionMessage(for: macro)),
 				primaryButton: .destructive(Text("Delete")) {
-					profileManager.removeMacro(macro)
+					profileManager.removeMacro(macro, in: profileManager.editingProfile)
 				},
 				secondaryButton: .cancel()
 			)
@@ -155,7 +155,7 @@ struct MacroListView: View {
     }
 
 	private func deletionMessage(for macro: Macro) -> String {
-		guard let profile = profileManager.activeProfile else {
+		guard let profile = profileManager.editingProfile else {
 			return String(localized: "This cannot be undone.")
 		}
 		let report = ProfileAutomationReferencePolicy.report(for: macro.id, kind: .macro, in: profile)

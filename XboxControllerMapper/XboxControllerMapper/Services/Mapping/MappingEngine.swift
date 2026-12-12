@@ -362,8 +362,12 @@ class MappingEngine: ObservableObject {
 				// It must not release held actions or erase sequence/chord progress.
 				let previewOnlyChange = self.state.lock.withLock {
 					guard var previous = self.state.activeProfile, let profile,
-						previous.controllerPreviewLayout != profile.controllerPreviewLayout else { return false }
+						(previous.controllerPreviewLayout != profile.controllerPreviewLayout ||
+						 previous.pinnedControllerPreviewLayout != profile.pinnedControllerPreviewLayout ||
+						 previous.customControllerLayoutID != profile.customControllerLayoutID) else { return false }
 					previous.controllerPreviewLayout = profile.controllerPreviewLayout
+					previous.pinnedControllerPreviewLayout = profile.pinnedControllerPreviewLayout
+					previous.customControllerLayoutID = profile.customControllerLayoutID
 					guard previous == profile else { return false }
 					self.state.activeProfile = profile
 					return true
@@ -2274,7 +2278,11 @@ class MappingEngine: ObservableObject {
 		let buttons = controllerService.storage.lock.withLock { controllerService.storage.activeButtons }
 		let settings = profileManager.activeProfile?.joystickSettings ?? .default
 		func neutralRadius(_ tuning: StickTuning) -> Double {
-			max(0.2, max(tuning.mouseDeadzone, max(tuning.scrollDeadzone, tuning.customDeadzone)) * tuning.outerRange)
+			if tuning.mode == .custom, tuning.customDirectionLayout == .fourWay,
+			   let lowestOverride = tuning.cardinalDeadzones?.values.min() {
+				return max(0.001, min(tuning.customDeadzone, lowestOverride) * tuning.outerRange)
+			}
+			return max(0.2, max(tuning.mouseDeadzone, max(tuning.scrollDeadzone, tuning.customDeadzone)) * tuning.outerRange)
 		}
 		guard buttons.isEmpty, snapshot.leftTrigger < 0.1, snapshot.rightTrigger < 0.1,
 			  hypot(snapshot.leftStick.x, snapshot.leftStick.y) < neutralRadius(settings.leftStick),
