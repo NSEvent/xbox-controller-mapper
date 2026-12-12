@@ -106,12 +106,22 @@ extension ControllerButton {
         }
     }
 
+    /// Buttons that exist only on the 3-key mini keypad.
+    var isMiniKeypadOnly: Bool {
+        switch self {
+        case .miniKeypadLeft, .miniKeypadMiddle, .miniKeypadRight:
+            return true
+        default:
+            return false
+        }
+    }
+
     /// Buttons that belong to a device other than the gamepad: pedal, mouse,
     /// dial, remote, rings and hands. Haptics play on the gamepad, so input
     /// from these must not buzz it. Shared controls (an S29 d-pad press, a
     /// Wiimote A) carry no identity here and count as gamepad input.
     var isAuxiliaryDeviceButton: Bool {
-        isFootPedalOnly || isMXMasterOnly || isSurfaceDialOnly || isXiaomiRemoteOnly
+        isFootPedalOnly || isMiniKeypadOnly || isMXMasterOnly || isSurfaceDialOnly || isXiaomiRemoteOnly
             || isS29RingOnly || isOuraRingOnly || isBeamdeskHandOnly
     }
 
@@ -462,7 +472,7 @@ extension ControllerButton {
         allCases.filter {
             !$0.isPlayStationOnly && !$0.isXboxEliteOnly && !$0.isSteamControllerOnly
                 && !$0.isAppleTVRemoteOnly && !$0.isOuraRingOnly && !$0.isBeamdeskHandOnly
-				&& !$0.isS29RingOnly && !$0.isXiaomiRemoteOnly && !$0.isFootPedalOnly && !$0.isMXMasterOnly && !$0.isSurfaceDialOnly && !$0.isJoyConOnly && !$0.isNumberedHIDButton
+				&& !$0.isS29RingOnly && !$0.isXiaomiRemoteOnly && !$0.isFootPedalOnly && !$0.isMiniKeypadOnly && !$0.isMXMasterOnly && !$0.isSurfaceDialOnly && !$0.isJoyConOnly && !$0.isNumberedHIDButton
         }
     }
 
@@ -477,7 +487,7 @@ extension ControllerButton {
         allCases.filter {
             !$0.isDualSenseOnly && !$0.isXboxEliteOnly && !$0.isSteamControllerOnly
                 && !$0.isAppleTVRemoteOnly && !$0.isOuraRingOnly && !$0.isBeamdeskHandOnly
-				&& !$0.isS29RingOnly && !$0.isXiaomiRemoteOnly && !$0.isFootPedalOnly && !$0.isMXMasterOnly && !$0.isSurfaceDialOnly && !$0.isJoyConOnly && !$0.isNumberedHIDButton && $0 != .share
+				&& !$0.isS29RingOnly && !$0.isXiaomiRemoteOnly && !$0.isFootPedalOnly && !$0.isMiniKeypadOnly && !$0.isMXMasterOnly && !$0.isSurfaceDialOnly && !$0.isJoyConOnly && !$0.isNumberedHIDButton && $0 != .share
         }
     }
 
@@ -487,7 +497,7 @@ extension ControllerButton {
             $0 != .share && !$0.isDualSenseEdgeOnly && !$0.isGestureButton
                 && !$0.isXboxEliteOnly && !$0.isSteamControllerOnly
                 && !$0.isAppleTVRemoteOnly && !$0.isOuraRingOnly && !$0.isBeamdeskHandOnly
-				&& !$0.isS29RingOnly && !$0.isXiaomiRemoteOnly && !$0.isFootPedalOnly && !$0.isMXMasterOnly && !$0.isSurfaceDialOnly && !$0.isJoyConOnly && !$0.isNumberedHIDButton
+				&& !$0.isS29RingOnly && !$0.isXiaomiRemoteOnly && !$0.isFootPedalOnly && !$0.isMiniKeypadOnly && !$0.isMXMasterOnly && !$0.isSurfaceDialOnly && !$0.isJoyConOnly && !$0.isNumberedHIDButton
         }
     }
 
@@ -497,7 +507,7 @@ extension ControllerButton {
         allCases.filter {
             !$0.isPlayStationOnly && !$0.isXboxEliteOnly && !$0.isSteamControllerOnly
                 && !$0.isAppleTVRemoteOnly && !$0.isOuraRingOnly && !$0.isBeamdeskHandOnly
-				&& !$0.isS29RingOnly && !$0.isXiaomiRemoteOnly && !$0.isFootPedalOnly && !$0.isMXMasterOnly && !$0.isSurfaceDialOnly && !$0.isJoyConOnly && !$0.isNumberedHIDButton
+				&& !$0.isS29RingOnly && !$0.isXiaomiRemoteOnly && !$0.isFootPedalOnly && !$0.isMiniKeypadOnly && !$0.isMXMasterOnly && !$0.isSurfaceDialOnly && !$0.isJoyConOnly && !$0.isNumberedHIDButton
         }
     }
 
@@ -562,6 +572,11 @@ extension ControllerButton {
     /// The foot pedal's three pedals, left to right.
     static var footPedalButtons: [ControllerButton] {
         [.footPedalLeft, .footPedalMiddle, .footPedalRight]
+    }
+
+    /// The 3-key mini keypad's keys, left to right.
+    static var miniKeypadButtons: [ControllerButton] {
+        [.miniKeypadLeft, .miniKeypadMiddle, .miniKeypadRight]
     }
 
     /// The MX Master's mappable controls, in the order the settings and

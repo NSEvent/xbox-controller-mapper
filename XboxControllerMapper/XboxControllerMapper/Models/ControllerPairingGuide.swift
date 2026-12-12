@@ -364,6 +364,20 @@ extension ControllerPreviewLayout {
 				pairingButtons: [.footPedalMiddle]
 			)
 
+		case .miniKeypad:
+			return ControllerPairingGuide(
+				title: loc("Connect Your 3-Key Keypad"),
+				tagline: loc("PCsensor 3-Key Mini Keypad (MK321U), USB"),
+				systemImage: systemImage,
+				bluetoothSteps: [
+					loc("Plug the keypad into a **USB** port on your Mac."),
+					loc("Allow **Input Monitoring** for ControllerKeys, then enable mapping."),
+					loc("Press a key; the Buttons tab then shows the 3-Key Keypad layout.")
+				],
+				tip: loc("While mapping is on, the keypad's own keys stop typing and each key does only what you map here; turning mapping off restores them. Keep the keys on their factory programming, since ControllerKeys tells them apart by what they send. If you use Karabiner, turn off **Modify events** for **MK321U** in Karabiner → Devices."),
+				pairingButtons: [.miniKeypadMiddle]
+			)
+
 		case .mxMaster:
 			return ControllerPairingGuide(
 				title: loc("Connect Your MX Master"),

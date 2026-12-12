@@ -156,6 +156,11 @@ enum ControllerButton: String, Codable, CaseIterable, Identifiable, Sendable {
     case footPedalMiddle
     case footPedalRight
 
+    // PCsensor 3-key mini keypad (MK321U), left to right
+    case miniKeypadLeft
+    case miniKeypadMiddle
+    case miniKeypadRight
+
     // Logitech MX Master 3 / 3S. Left/right click come from an event tap (they
     // can't be diverted over HID++); each wheel direction is a tap per notch
     // (or thumb-wheel step).

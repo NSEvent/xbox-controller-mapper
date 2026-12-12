@@ -100,6 +100,7 @@ final class ServiceContainer {
     let steamDeckInput: SteamDeckInput
     let s29RingInputService: S29RingInputService
     let footPedalInputService: FootPedalInputService
+    let miniKeypadInputService: MiniKeypadInputService
     let mxMasterInputService: MXMasterInputService
     let surfaceDialInputService: SurfaceDialInputService
 	let xiaomiRemoteInputService: XiaomiRemoteInputService
@@ -155,6 +156,15 @@ final class ServiceContainer {
         self.footPedalInputService = footPedalInputService
         footPedalInputService.bindMappingEnabled(self.mappingEngine.$isEnabled)
         footPedalInputService.startIfPermitted()
+        // 3-key keypad: shared open (keyboards can't be seized without root)
+        // with its native typing turned off while mapping is on.
+        let miniKeypadInputService = MiniKeypadInputService(
+            controllerService: controllerService,
+            hardwareMonitoringEnabled: AppRuntime.screenshotVariant == nil
+        )
+        self.miniKeypadInputService = miniKeypadInputService
+        miniKeypadInputService.bindMappingEnabled(self.mappingEngine.$isEnabled)
+        miniKeypadInputService.startIfPermitted()
         // MX Master: shared (never seized) HID++ session that diverts only the
         // mouse controls the active profile maps.
         let mxMasterInputService = MXMasterInputService(
@@ -672,6 +682,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 		services.steamDeckInput.stop()
 		services.s29RingInputService.stop()
 		services.footPedalInputService.stop()
+		services.miniKeypadInputService.stop()
 		services.mxMasterInputService.stop()
 		services.surfaceDialInputService.stop()
 		services.xiaomiRemoteInputService.stop()
@@ -722,6 +733,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             ServiceContainer.shared.controllerService.startInputMonitoringHID()
             ServiceContainer.shared.s29RingInputService.startIfPermitted()
             ServiceContainer.shared.footPedalInputService.startIfPermitted()
+            ServiceContainer.shared.miniKeypadInputService.startIfPermitted()
             ServiceContainer.shared.mxMasterInputService.startIfPermitted()
             ServiceContainer.shared.surfaceDialInputService.startIfPermitted()
 			ServiceContainer.shared.xiaomiRemoteInputService.startIfPermitted()

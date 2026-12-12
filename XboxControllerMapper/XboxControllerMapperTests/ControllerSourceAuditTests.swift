@@ -49,6 +49,39 @@ final class ControllerSourceAuditTests: MappingEngineTestCase {
 		XCTAssertFalse(controllerService.isConnected)
 	}
 
+	func testMiniKeypadRanksBelowFootPedalAndAboveSurfaceDial() {
+		controllerService.setSurfaceDialConnected(true)
+		controllerService.setMiniKeypadConnected(true)
+		XCTAssertTrue(controllerService.isMiniKeypadActiveInputSource, "The keypad outranks the Dial")
+		XCTAssertEqual(ControllerVisualDescriptor.active(using: controllerService).family, .miniKeypad)
+
+		controllerService.setFootPedalConnected(true)
+		XCTAssertTrue(controllerService.isFootPedalActiveInputSource)
+		XCTAssertFalse(controllerService.isMiniKeypadActiveInputSource)
+
+		controllerService.setFootPedalConnected(false)
+		XCTAssertTrue(controllerService.isMiniKeypadActiveInputSource, "The keypad takes the display back")
+
+		controllerService.setMiniKeypadConnected(false)
+		XCTAssertTrue(controllerService.isSurfaceDialActiveInputSource, "The Dial takes the display back")
+		controllerService.setSurfaceDialConnected(false)
+		XCTAssertFalse(controllerService.isConnected)
+	}
+
+	func testMiniKeypadPressFollowsPreviewWhileXiaomiIsPrimary() async {
+		profileManager.bindControllerPreview(to: controllerService)
+		controllerService.setXiaomiRemoteConnected(true)
+		controllerService.setMiniKeypadConnected(true)
+		var keypad = MiniKeypadReportDecoder(keySignatures: [.miniKeypadRight: [.key(0x06)]])
+		for event in keypad.process(report: [0x01, 0, 0, 0x06, 0, 0, 0, 0, 0], reportID: 1) {
+			controllerService.handleMiniKeypadInput(event)
+		}
+		let followed = await waitForCondition { self.profileManager.activeProfile?.controllerPreviewLayout == .miniKeypad }
+		XCTAssertTrue(followed, "A keypad press shows the keypad layout even while the remote is primary")
+		XCTAssertTrue(controllerService.isXiaomiRemoteActiveInputSource)
+		for event in keypad.reset() { controllerService.handleMiniKeypadInput(event) }
+	}
+
 	func testSteamDeckSharedButtonsFollowSourceWithPedalConnected() async throws {
 		profileManager.bindControllerPreview(to: controllerService)
 		controllerService.setFootPedalConnected(true)

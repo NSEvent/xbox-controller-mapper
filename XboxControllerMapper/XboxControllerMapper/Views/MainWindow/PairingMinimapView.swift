@@ -50,6 +50,8 @@ struct PairingMinimapView: View {
 				hidJoystickMinimap
 			} else if visualDescriptor.isFootPedal {
 				footPedalMinimap
+			} else if visualDescriptor.isMiniKeypad {
+				miniKeypadMinimap
 			} else if visualDescriptor.isMXMaster {
 				mxMasterMinimap
 			} else if visualDescriptor.isSurfaceDial {
@@ -176,6 +178,16 @@ struct PairingMinimapView: View {
         let scale = targetWidth / size.width
 
         return SurfaceDialMinimapView(pressedButtons: pressedButtons)
+            .frame(width: size.width, height: size.height)
+            .scaleEffect(scale)
+            .frame(width: targetWidth, height: (size.height * scale).rounded())
+    }
+
+    private var miniKeypadMinimap: some View {
+        let size = MiniKeypadMinimapView.previewSize
+        let scale = targetWidth / size.width
+
+        return MiniKeypadMinimapView(pressedButtons: pressedButtons)
             .frame(width: size.width, height: size.height)
             .scaleEffect(scale)
             .frame(width: targetWidth, height: (size.height * scale).rounded())

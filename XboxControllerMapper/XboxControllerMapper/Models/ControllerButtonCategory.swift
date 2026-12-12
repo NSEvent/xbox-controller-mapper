@@ -56,7 +56,8 @@ extension ControllerButton {
 			return .special
 		case .s29Camera, .s29Home:
 			return .special
-		case .footPedalLeft, .footPedalMiddle, .footPedalRight:
+		case .footPedalLeft, .footPedalMiddle, .footPedalRight,
+			 .miniKeypadLeft, .miniKeypadMiddle, .miniKeypadRight:
 			return .special
 		case .mxMasterLeftClick, .mxMasterRightClick, .mxMasterMiddle, .mxMasterBack, .mxMasterForward, .mxMasterGesture, .mxMasterModeShift,
 			.mxMasterWheelUp, .mxMasterWheelDown, .mxMasterThumbWheelLeft, .mxMasterThumbWheelRight:

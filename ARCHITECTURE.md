@@ -16,6 +16,7 @@ The app supports controller families through different input backends, all norma
 | Third-party (8BitDo, Logitech, etc.) | IOKit HID + SDL gamecontrollerdb | 1-second fallback if GameController doesn't claim |
 | Logitech MX Master 3 / 3S | HID++ 2.0 over the mouse's vendor collection, opened shared (never seized) | BT PIDs `0xB023/B028/B034/B043`, or a Unifying/Bolt receiver slot whose name contains "MX Master 3" |
 | Xiaomi Remote 2 Pro (RC003) | Exact-device IOKit keyboard snapshots; exclusive open with a per-device native key translation block for shared mode | BLE VID/PID `0x2717:0x32B8`; 13 verified buttons |
+| PCsensor 3-Key Keypad (MK321U) | Exact-device IOKit on a dedicated HID run loop; both keyboard interfaces opened (seize, else shared) with a per-device native key block; boot/NKRO/consumer/mouse snapshot decoder | USB VID/PID `0x3553:0xC011`; factory keys A/B/C verified |
 | Microsoft Surface Dial | Exact-device IOKit, exclusive open on a dedicated HID run loop; report-1 decoder (press bit, signed detent delta) | BLE VID/PID `0x045E:0x091B` |
 
 All controller types feed into the same `MappingEngine` which handles button→action mapping, chords, long hold, double tap, macros, and system commands.
@@ -336,6 +337,9 @@ Invariants the store integration maintains:
 | `XiaomiRemoteInputService` | Services/XiaomiRemote/XiaomiRemoteInputService.swift | RC003 lifecycle, mapping/TCC gating and disconnect release; feeds the normal mapping engine |
 | `XiaomiRemoteNativeKeyMap` | Services/XiaomiRemote/XiaomiRemoteNativeKeyMap.swift | RC003-only native translation suppression; prior-map restoration, third-party-change preservation and crash recovery |
 | `XiaomiRemoteReportDecoder` | Services/XiaomiRemote/XiaomiRemoteReportDecoder.swift | Pure report-1 snapshot decoder; fixture-verified 13 buttons, no invented Play/Pause |
+| `MiniKeypadInputService` | Services/MiniKeypad/MiniKeypadInputService.swift | MK321U lifecycle, mapping/TCC gating, session-generation guard and disconnect release; feeds the normal mapping engine |
+| `MiniKeypadNativeKeyMap` | Services/MiniKeypad/MiniKeypadNativeKeyMap.swift | Keypad-only blocking of every keyboard usage via `UserKeyMapping`; prior-map restoration, third-party-change preservation and crash recovery |
+| `MiniKeypadReportDecoder` | Services/MiniKeypad/MiniKeypadIdentity.swift | Pure multi-channel snapshot decoder; factory A/B/C signatures replayed from a hardware capture |
 | `OnScreenKeyboardManager` | Services/OnScreenKeyboardManager.swift | Floating keyboard overlay window |
 | `CommandWheelManager` | Services/CommandWheelManager.swift | Radial menu for app/website switching |
 | `InputLogService` | Services/InputLogService.swift | Debug input logging |

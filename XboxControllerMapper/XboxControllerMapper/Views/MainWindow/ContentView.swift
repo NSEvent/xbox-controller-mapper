@@ -69,7 +69,20 @@ struct ContentView: View {
 	@AppStorage("profileSidebarVisible") private var profileSidebarVisible = true
 
 	private var controllerPreviewLayout: ControllerPreviewLayout {
-		profileManager.activeProfile?.controllerPreviewLayout ?? .active
+		Self.effectivePreviewLayout(
+			pinned: profileManager.activeProfile?.controllerPreviewLayout,
+			screenshotVariant: AppRuntime.screenshotVariant
+		)
+	}
+
+	/// `--screenshot-variant` stages a specific device, so captures follow it
+	/// instead of whatever preview the live profile has pinned (the pin is
+	/// left untouched on disk).
+	static func effectivePreviewLayout(
+		pinned: ControllerPreviewLayout?,
+		screenshotVariant: String?
+	) -> ControllerPreviewLayout {
+		screenshotVariant == nil ? (pinned ?? .active) : .active
 	}
 
 	private var controllerPresentationState: ControllerPresentationState {
@@ -82,7 +95,7 @@ struct ContentView: View {
 
 	private var controllerPreviewLayoutBinding: Binding<ControllerPreviewLayout> {
 		Binding(
-			get: { profileManager.activeProfile?.controllerPreviewLayout ?? .active },
+			get: { controllerPreviewLayout },
 			set: { profileManager.setControllerPreviewLayout($0) }
 		)
 	}

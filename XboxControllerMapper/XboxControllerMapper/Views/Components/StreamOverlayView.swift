@@ -59,6 +59,8 @@ struct StreamOverlayView: View, MappingControllerTypeProviding {
 					hidJoystickGraphic
 				} else if visualDescriptor.isFootPedal {
 					footPedalGraphic
+				} else if visualDescriptor.isMiniKeypad {
+					miniKeypadGraphic
 				} else if visualDescriptor.isMXMaster {
 					mxMasterGraphic
 				} else if visualDescriptor.isSurfaceDial {
@@ -231,6 +233,16 @@ struct StreamOverlayView: View, MappingControllerTypeProviding {
 		let scale = graphicWidth / size.width
 
 		return SurfaceDialMinimapView(pressedButtons: controllerService.activeButtons)
+			.frame(width: size.width, height: size.height)
+			.scaleEffect(scale)
+			.frame(width: graphicWidth, height: (size.height * scale).rounded())
+	}
+
+	private var miniKeypadGraphic: some View {
+		let size = MiniKeypadMinimapView.previewSize
+		let scale = graphicWidth / size.width
+
+		return MiniKeypadMinimapView(pressedButtons: controllerService.activeButtons)
 			.frame(width: size.width, height: size.height)
 			.scaleEffect(scale)
 			.frame(width: graphicWidth, height: (size.height * scale).rounded())

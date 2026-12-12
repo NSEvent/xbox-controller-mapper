@@ -121,6 +121,7 @@ struct OnboardingControllerTestView: View {
         case .ouraRing: return .ouraRing
         case .s29Ring: return .s29Ring
         case .footPedal: return .footPedal
+        case .miniKeypad: return .miniKeypad
         case .mxMaster: return .mxMaster
         case .surfaceDial: return .surfaceDial
         case .beamdeskHands: return .beamdeskHands

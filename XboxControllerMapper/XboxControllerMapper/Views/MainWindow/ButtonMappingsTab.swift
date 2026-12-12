@@ -605,6 +605,9 @@ struct ButtonMappingsTab: View {
 		if controllerService.isFootPedalConnected {
 			layouts.insert(.footPedal)
 		}
+		if controllerService.isMiniKeypadConnected {
+			layouts.insert(.miniKeypad)
+		}
 		if controllerService.isMXMasterConnected {
 			layouts.insert(.mxMaster)
 		}

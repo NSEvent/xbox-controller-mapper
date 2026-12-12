@@ -23,6 +23,7 @@ enum ControllerPreviewLayout: String, Codable, CaseIterable, Identifiable {
 	case ouraRing
 	case s29Ring
 	case footPedal
+	case miniKeypad
 	case mxMaster
 	case surfaceDial
 	case beamdeskHands
@@ -59,6 +60,7 @@ enum ControllerPreviewLayout: String, Codable, CaseIterable, Identifiable {
 		case .ouraRing: return "Oura Ring"
 		case .s29Ring: return "S29 Ring"
 		case .footPedal: return FootPedalIdentity.displayName
+		case .miniKeypad: return MiniKeypadIdentity.displayName
 		case .mxMaster: return MXMasterIdentity.displayName
 		case .surfaceDial: return SurfaceDialIdentity.displayName
 		case .beamdeskHands: return "Beamdesk Hands"
@@ -90,6 +92,7 @@ enum ControllerPreviewLayout: String, Codable, CaseIterable, Identifiable {
 		case .ouraRing: return "Oura Ring 3 / 4"
 		case .s29Ring: return "Bluetooth button ring"
 		case .footPedal: return "Three-pedal USB foot pedal"
+		case .miniKeypad: return "Three-key USB macro keypad"
 		case .mxMaster: return "Logitech MX Master 3 / 3S mouse"
 		case .surfaceDial: return "Microsoft Surface Dial"
 		case .beamdeskHands: return "Meta Quest hand tracking"
@@ -117,6 +120,7 @@ enum ControllerPreviewLayout: String, Codable, CaseIterable, Identifiable {
 		case .ouraRing: return "circle.dashed"
 		case .s29Ring: return "circle.circle"
 		case .footPedal: return "shoeprints.fill"
+		case .miniKeypad: return "keyboard.fill"
 		case .mxMaster: return "computermouse.fill"
 		case .surfaceDial: return "dial.medium.fill"
 		case .beamdeskHands: return "hand.raised.fingers.spread"

@@ -135,6 +135,7 @@ struct ControllerVisualView: View, ControllerTypeProviding {
 	var isBeamdeskHands: Bool { visualDescriptor.isBeamdeskHands }
 	var isS29Ring: Bool { visualDescriptor.isS29Ring }
 	var isFootPedal: Bool { visualDescriptor.isFootPedal }
+	var isMiniKeypad: Bool { visualDescriptor.isMiniKeypad }
 	var isMXMaster: Bool { visualDescriptor.isMXMaster }
 	var isSurfaceDial: Bool { visualDescriptor.isSurfaceDial }
 	var isXiaomiRemote: Bool { visualDescriptor.isXiaomiRemote }
@@ -221,6 +222,8 @@ struct ControllerVisualView: View, ControllerTypeProviding {
 					s29RingLayout
 				} else if isFootPedal {
 					footPedalLayout
+				} else if isMiniKeypad {
+					miniKeypadLayout
 				} else if isMXMaster {
 					mxMasterLayout
 				} else if isSurfaceDial {

@@ -24,6 +24,7 @@ enum ControllerVisualFamily: Equatable {
 	case ouraRing
 	case s29Ring
 	case footPedal
+	case miniKeypad
 	case mxMaster
 	case surfaceDial
 	case beamdeskHands
@@ -64,6 +65,8 @@ struct ControllerVisualDescriptor: Equatable {
 
 	var isFootPedal: Bool { family == .footPedal }
 
+	var isMiniKeypad: Bool { family == .miniKeypad }
+
 	var isMXMaster: Bool { family == .mxMaster }
 
 	var isSurfaceDial: Bool { family == .surfaceDial }
@@ -92,7 +95,7 @@ struct ControllerVisualDescriptor: Equatable {
 	/// Non-gamepad devices with their own canvas: no sticks, triggers,
 	/// shoulders, or system-button rows.
 	private var isAuxiliaryInputDevice: Bool {
-		isOuraRing || isBeamdeskHands || isS29Ring || isXiaomiRemote || isFootPedal || isMXMaster || isSurfaceDial
+		isOuraRing || isBeamdeskHands || isS29Ring || isXiaomiRemote || isFootPedal || isMiniKeypad || isMXMaster || isSurfaceDial
 	}
 
 	var isPlayStation: Bool {
@@ -197,6 +200,8 @@ struct ControllerVisualDescriptor: Equatable {
 			return Set(ControllerButton.s29RingButtons)
 		case .footPedal:
 			return Set(ControllerButton.footPedalButtons)
+		case .miniKeypad:
+			return Set(ControllerButton.miniKeypadButtons)
 		case .mxMaster:
 			return Set(ControllerButton.mxMasterButtons)
 		case .surfaceDial:
@@ -291,6 +296,7 @@ struct ControllerVisualDescriptor: Equatable {
 		case .ouraRing: return "Oura Ring"
 		case .s29Ring: return S29RingIdentity.displayName
 		case .footPedal: return FootPedalIdentity.displayName
+		case .miniKeypad: return MiniKeypadIdentity.displayName
 		case .mxMaster: return MXMasterIdentity.displayName
 		case .surfaceDial: return SurfaceDialIdentity.displayName
 		case .beamdeskHands: return "Beamdesk Hands"
@@ -342,7 +348,7 @@ struct ControllerVisualDescriptor: Equatable {
 			return .eightBitDoUltimate2
 		case .appleTVRemote:
 			return nil
-		case .ouraRing, .s29Ring, .xiaomiRemote, .footPedal, .mxMaster, .surfaceDial:
+		case .ouraRing, .s29Ring, .xiaomiRemote, .footPedal, .miniKeypad, .mxMaster, .surfaceDial:
 			return nil
 		case .beamdeskHands:
 			return nil
@@ -448,6 +454,8 @@ extension ControllerVisualDescriptor {
 			return ControllerVisualDescriptor(family: .s29Ring)
 		case .footPedal:
 			return ControllerVisualDescriptor(family: .footPedal)
+		case .miniKeypad:
+			return ControllerVisualDescriptor(family: .miniKeypad)
 		case .mxMaster:
 			return ControllerVisualDescriptor(family: .mxMaster)
 		case .surfaceDial:
@@ -520,6 +528,7 @@ extension ControllerVisualDescriptor {
 			s29RingIsActive: service.isS29RingActiveInputSource,
 			xiaomiRemoteIsActive: service.isXiaomiRemoteActiveInputSource,
 			footPedalIsActive: service.isFootPedalActiveInputSource,
+			miniKeypadIsActive: service.isMiniKeypadActiveInputSource,
 			mxMasterIsActive: service.isMXMasterActiveInputSource,
 			surfaceDialIsActive: service.isSurfaceDialActiveInputSource
 		)
@@ -532,6 +541,7 @@ extension ControllerVisualDescriptor {
 		s29RingIsActive: Bool = false,
 		xiaomiRemoteIsActive: Bool = false,
 		footPedalIsActive: Bool = false,
+		miniKeypadIsActive: Bool = false,
 		mxMasterIsActive: Bool = false,
 		surfaceDialIsActive: Bool = false
 	) -> ControllerVisualDescriptor {
@@ -544,6 +554,9 @@ extension ControllerVisualDescriptor {
 		}
 		if footPedalIsActive {
 			return ControllerVisualDescriptor(family: .footPedal)
+		}
+		if miniKeypadIsActive {
+			return ControllerVisualDescriptor(family: .miniKeypad)
 		}
 		if surfaceDialIsActive {
 			return ControllerVisualDescriptor(family: .surfaceDial)

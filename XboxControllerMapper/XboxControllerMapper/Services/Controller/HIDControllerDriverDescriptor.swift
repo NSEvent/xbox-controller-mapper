@@ -144,6 +144,16 @@ struct FootPedalHIDDriverDescriptor: HIDControllerDriverDescriptor {
 	}
 }
 
+/// The PCsensor 3-key keypad (USB keyboard). Matches the whole device; the
+/// session keeps only its keyboard interfaces.
+struct MiniKeypadHIDDriverDescriptor: HIDControllerDriverDescriptor {
+	let displayName = MiniKeypadIdentity.displayName
+
+	var matchingCriteria: [HIDMatchingCriterion] {
+		[.vendorProduct(vendorID: MiniKeypadIdentity.vendorID, productID: MiniKeypadIdentity.productID)]
+	}
+}
+
 struct WiimoteHIDDriverDescriptor: HIDControllerDriverDescriptor {
 	static let vendorID = 0x057E
 	/// RVL-CNT-01 — the original Wii Remote (verified working 2026-09-08).

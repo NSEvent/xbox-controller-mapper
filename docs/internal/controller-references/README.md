@@ -29,3 +29,25 @@ existing connector projection.
 
 The photo is retained as a geometry/reference source; the product imagery
 and Xiaomi marks belong to their respective owners.
+
+# PCsensor MK321U (3-key keypad) minimap reference
+
+Product photos from the Amazon listing for the wired keypad (ASIN B0CB6GPKFP,
+"PCsensor 3-Key Mini Keypad USB Type C Wired"), retrieved 2026-12-11. They are
+cited, not committed, because this repository is public:
+
+- Front three-quarter, black, blue backlight (primary reference):
+  https://m.media-amazon.com/images/I/61RM5NkAxML._AC_SL1500_.jpg
+- Published dimensions (75 × 37 mm footprint, 28 mm tall with keycaps):
+  https://m.media-amazon.com/images/I/51YRoD65YSL._AC_SL1500_.jpg
+
+`MiniKeypadMinimapView` draws a projected vector rather than a traced
+silhouette: the body is a rounded slab, so its outline is fully described by
+the published dimensions. `MiniKeypadGeometry` converts millimetres to points
+at 256 pt per 75 mm and projects for a camera 22° above the front edge (depths
+× sin 22°, heights × cos 22°), which matched the photo's front-band to top-face
+ratio better than 28°. Keys sit on a 19.5 mm pitch in 18.5 mm wells, with
+standard MX caps: 18 mm base, 13.5 mm top, 9 mm skirt. The recessed front panel
+(OFF/ON switch, USB-C, CONNECT) spans 23–57 % of the body width in the photo.
+The second USB-C port on the right end face is not visible from the front and
+is omitted.

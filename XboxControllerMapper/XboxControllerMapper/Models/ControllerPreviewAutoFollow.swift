@@ -13,6 +13,7 @@ enum ControllerPreviewAutoFollow {
 		// Dedicated button identities also preserve provenance for services that
 		// predate explicit source tagging. Shared controls (e.g. D-pad) must tag.
 		if button.isFootPedalOnly { return .footPedal }
+		if button.isMiniKeypadOnly { return .miniKeypad }
 		if button.isMXMasterOnly { return .mxMaster }
 		if button.isSurfaceDialOnly { return .surfaceDial }
 		if button.isXiaomiRemoteOnly { return .xiaomiRemote }

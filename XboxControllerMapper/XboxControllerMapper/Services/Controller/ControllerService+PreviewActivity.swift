@@ -42,6 +42,12 @@ extension ControllerService {
 		}
 	}
 
+	nonisolated func handleMiniKeypadInput(_ event: MiniKeypadReportDecoder.Event) {
+		controllerQueue.async { [weak self] in
+			self?.handleButton(event.button, pressed: event.pressed, source: .miniKeypad)
+		}
+	}
+
 	nonisolated func handleMXMasterInput(button: ControllerButton, pressed: Bool) {
 		controllerQueue.async { [weak self] in
 			self?.handleButton(button, pressed: pressed, source: .mxMaster)
