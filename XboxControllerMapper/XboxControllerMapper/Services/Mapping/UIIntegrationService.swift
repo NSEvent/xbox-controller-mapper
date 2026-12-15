@@ -24,7 +24,8 @@ extension MappingEngine {
             }
         }
 
-        DispatchQueue.main.async { [weak self] in
+		DispatchQueue.main.async { [weak self] in
+			guard self?.appMonitor.nativeControllerFocused == false else { return }
             if holdMode {
                 OnScreenKeyboardManager.shared.show()
                 self?.controllerService.playHaptic(
@@ -136,7 +137,7 @@ extension MappingEngine {
 
         if wasKeyboardButton && wasHoldMode {
             DispatchQueue.main.async { [weak self] in
-                guard let self = self else { return }
+				guard let self, !self.appMonitor.nativeControllerFocused else { return }
                 CommandWheelManager.shared.activateSelection()
                 CommandWheelManager.shared.hide()
                 OnScreenKeyboardManager.shared.hide()
@@ -289,7 +290,7 @@ extension MappingEngine {
 		DispatchQueue.main.async { [weak self] in
 			guard let self = self else { return }
 			let isStillActive = self.state.lock.withLock {
-				self.state.commandWheelActive && self.state.commandWheelButton == button
+				self.state.isEnabled && self.state.commandWheelActive && self.state.commandWheelButton == button
 			}
 			guard isStillActive else { return }
 
@@ -360,7 +361,7 @@ extension MappingEngine {
                 guard let self = self else { return }
 				guard CommandWheelManager.shared.isVisible else { return }
 				// A lock between release and this hop must not fire the selection.
-				guard !self.state.lock.withLock({ self.state.isLocked }) else {
+				guard !self.state.lock.withLock({ self.state.isLocked || !self.state.isEnabled }) else {
 					CommandWheelManager.shared.hide()
 					return
 				}

@@ -39,6 +39,7 @@ class MappingEngine: ObservableObject {
     @Published var isEnabled = true
 	@Published private(set) var inputPreviewCount = 0
 	@Published private(set) var waitingForNeutralInput = false
+	private var nativeControllerMute: UUID?
 	private var inputPreviewTokens: Set<UUID> = []
 	private var pendingPreviewReleases: Set<UUID> = []
 	private var sequencePhysicalObserver: UUID?
@@ -426,6 +427,26 @@ class MappingEngine: ObservableObject {
 				self.refreshLayerPresentation()
             }
             .store(in: &cancellables)
+
+		// Share the scoped output mute so switching out with a held control
+		// waits for neutral without changing the user's mapping toggle or profile.
+		appMonitor.$nativeControllerFocused
+			.removeDuplicates()
+			.sink { [weak self] focused in
+				guard let self else { return }
+				if focused {
+					self.nativeControllerMute = self.beginInputPreview()
+					// A held trigger may already have prepared the stick-driven wheel.
+					CommandWheelManager.shared.hide()
+					if OnScreenKeyboardManager.shared.isVisible {
+						OnScreenKeyboardManager.shared.hide()
+					}
+				} else if let token = self.nativeControllerMute {
+					self.nativeControllerMute = nil
+					self.endInputPreview(token)
+				}
+			}
+			.store(in: &cancellables)
 
         // Sync App Bundle ID
         appMonitor.$frontmostBundleId

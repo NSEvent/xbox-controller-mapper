@@ -188,14 +188,23 @@ class ProfileManager: ObservableObject {
     }
 
     private func setupAutoSwitching(with appMonitor: AppMonitor) {
-        appMonitor.$frontmostBundleId
-            .removeDuplicates()
-            .dropFirst() // Skip initial value to avoid overriding manual selection on launch
-            .sink { [weak self] bundleId in
-                guard let self = self, let bundleId = bundleId else { return }
-                self.handleAppChange(bundleId)
-            }
-            .store(in: &cancellables)
+		appMonitor.$frontmostBundleId
+			.removeDuplicates()
+			.dropFirst() // Skip initial value to avoid overriding manual selection on launch
+			.sink { [weak self, weak appMonitor] bundleId in
+				// A second standalone process may have no ID. Leave the game's
+				// linked profile before the focus mute is released.
+				guard let bundleId else {
+					if appMonitor?.nativeControllerFocused == true { self?.handleAppChange("") }
+					return
+				}
+				self?.handleAppChange(bundleId)
+			}
+			.store(in: &cancellables)
+
+		if appMonitor.nativeControllerFocused, let bundleId = appMonitor.frontmostBundleId {
+			handleAppChange(bundleId)
+		}
     }
 
     func setupControllerAutoSwitching(with controllerService: ControllerService) {

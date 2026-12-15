@@ -41,6 +41,79 @@ final class ControllerInputCaptureTests: XCTestCase {
 
 @MainActor
 final class PhysicalInputCaptureSessionTests: MappingEngineTestCase {
+	func testNativeControllerFocusActivatesBlankLinkedProfileAndRestoresDesktop() async throws {
+		let game = URL(fileURLWithPath: "/Games/Example Game/game")
+		let launcher = "org.example.launcher"
+		try (game.path + "\t" + launcher + "\n").write(
+			to: testConfigDirectory.appendingPathComponent("native-controller-paths.txt"),
+			atomically: true, encoding: .utf8)
+		let monitor = AppMonitor(observesWorkspace: false, configDirectory: testConfigDirectory)
+		let manager = ProfileManager(appMonitor: monitor, configDirectoryOverride: testConfigDirectory)
+		let desktop = try XCTUnwrap(manager.profiles.first(where: { $0.isDefault }))
+		var blank = Profile(name: "Gaming", buttonMappings: [:])
+		blank.linkedApps = [launcher]
+		blank.joystickSettings.leftStick.mode = .none
+		blank.joystickSettings.rightStick.mode = .none
+		blank.joystickSettings.disableTouchpadAsMouse = true
+		let gaming = manager.createProfile(name: blank.name, basedOn: blank)
+		let decoded = try JSONDecoder().decode(Profile.self, from: JSONEncoder().encode(gaming))
+		XCTAssertTrue(decoded.buttonMappings.isEmpty)
+		let engine = MappingEngine(controllerService: controllerService, profileManager: manager,
+			appMonitor: monitor, inputSimulator: mockInputSimulator, midiService: mockMIDIService)
+		// Queue the desktop trigger overlay just before the game takes focus.
+		engine.handleOnScreenKeyboardPressed(.leftTrigger, holdMode: true)
+		monitor.updateNativeControllerFocus(executableURL: nil, bundleID: launcher)
+		XCTAssertEqual(manager.activeProfileId, gaming.id)
+		monitor.updateNativeControllerFocus(executableURL: game)
+		XCTAssertEqual(manager.activeProfileId, gaming.id)
+		XCTAssertFalse(engine.state.lock.withLock { engine.state.isEnabled })
+		mockInputSimulator.clearEvents()
+		controllerService.buttonPressed(.leftTrigger)
+		await waitForTasks(0.1)
+		XCTAssertFalse(engine.state.lock.withLock { engine.state.commandWheelActive })
+		XCTAssertFalse(CommandWheelManager.shared.isVisible)
+		XCTAssertFalse(OnScreenKeyboardManager.shared.isVisible)
+		XCTAssertFalse(mockInputSimulator.events.contains { if case .startHoldMapping = $0 { return true }; return false })
+		monitor.updateNativeControllerFocus(executableURL: URL(fileURLWithPath: "/Other/game"))
+		XCTAssertEqual(manager.activeProfileId, desktop.id)
+		XCTAssertTrue(engine.waitingForNeutralInput)
+		controllerService.buttonReleased(.leftTrigger)
+		await waitForTasks(0.15)
+		XCTAssertTrue(engine.state.lock.withLock { engine.state.isEnabled })
+		monitor.updateNativeControllerFocus(executableURL: game)
+		XCTAssertEqual(manager.activeProfileId, gaming.id)
+		monitor.updateNativeControllerFocus(executableURL: nil, bundleID: "com.apple.finder")
+		XCTAssertEqual(manager.activeProfileId, desktop.id)
+	}
+
+	func testNativeControllerFocusMutesOnlyTheConfiguredPathAndWaitsForNeutral() async throws {
+		let game = URL(fileURLWithPath: "/Games/Example Game/game")
+		try (game.path + "\n").write(to: testConfigDirectory.appendingPathComponent("native-controller-paths.txt"),
+			atomically: true, encoding: .utf8)
+		let monitor = AppMonitor(observesWorkspace: false, configDirectory: testConfigDirectory)
+		monitor.updateNativeControllerFocus(executableURL: game)
+		let engine = MappingEngine(controllerService: controllerService, profileManager: profileManager,
+			appMonitor: monitor, inputSimulator: mockInputSimulator, midiService: mockMIDIService)
+		XCTAssertEqual(engine.inputPreviewCount, 1)
+		XCTAssertFalse(engine.state.lock.withLock { engine.state.isEnabled })
+		monitor.updateNativeControllerFocus(executableURL: game)
+		controllerService.buttonPressed(.a)
+		monitor.updateNativeControllerFocus(executableURL: URL(fileURLWithPath: "/Other/game"))
+		XCTAssertFalse(monitor.nativeControllerFocused)
+		XCTAssertTrue(engine.waitingForNeutralInput)
+		controllerService.buttonReleased(.a)
+		await waitForTasks(0.15)
+		XCTAssertEqual(engine.inputPreviewCount, 0)
+		XCTAssertTrue(engine.state.lock.withLock { engine.state.isEnabled })
+		engine.disable()
+		let edit = engine.beginInputPreview()
+		monitor.updateNativeControllerFocus(executableURL: game)
+		monitor.updateNativeControllerFocus(executableURL: nil)
+		XCTAssertEqual(engine.inputPreviewCount, 1)
+		engine.endInputPreview(edit)
+		XCTAssertFalse(engine.isEnabled)
+	}
+
 	func testPhysicalCaptureSuppressesMappedOutputAndWaitsForRelease() async {
 		profileManager.setActiveProfile(Profile(name: "Capture", buttonMappings: [.a: KeyMapping(keyCode: 0)]))
 		controllerService.isConnected = true

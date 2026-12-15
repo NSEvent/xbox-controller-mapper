@@ -8,6 +8,9 @@ class AppMonitor: ObservableObject {
     @Published var frontmostApp: NSRunningApplication?
     @Published var frontmostBundleId: String?
     @Published var frontmostAppName: String?
+	@Published private(set) var nativeControllerFocused = false
+	private var nativeControllerPaths = Set<String>()
+	private var launcherIDs = [String: String]()
 
     private var cancellables = Set<AnyCancellable>()
 	private var appInfoCache: [String: AppInfo] = [:]
@@ -15,7 +18,22 @@ class AppMonitor: ObservableObject {
 
     /// Tests that script `frontmostBundleId` pass `observesWorkspace: false` so a
     /// real app activation elsewhere can't overwrite the scripted value.
-    init(observesWorkspace: Bool = true) {
+	init(observesWorkspace: Bool = true, configDirectory: URL? = nil) {
+		// Standalone game executables may have no bundle ID. Match only paths the
+		// user opted into, never an unrelated process with the same filename.
+		let directory = ProfileConfigPathResolver.resolve(
+			fileManager: .default, configDirectoryOverride: configDirectory
+		).configDirectory
+		let file = directory.appendingPathComponent("native-controller-paths.txt")
+		let contents = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
+		for line in contents.split(whereSeparator: \.isNewline) {
+			let fields = line.split(separator: "\t", maxSplits: 1, omittingEmptySubsequences: false)
+			guard let path = fields.first, !path.isEmpty else { continue }
+			nativeControllerPaths.insert(String(path))
+			if fields.count == 2, !fields[1].isEmpty {
+				launcherIDs[String(path)] = String(fields[1])
+			}
+		}
         guard observesWorkspace else { return }
         setupNotifications()
         updateFrontmostApp()
@@ -40,10 +58,18 @@ class AppMonitor: ObservableObject {
     }
 
     private func setFrontmostApp(_ app: NSRunningApplication) {
+		updateNativeControllerFocus(executableURL: app.executableURL, bundleID: app.bundleIdentifier)
         frontmostApp = app
-        frontmostBundleId = app.bundleIdentifier
         frontmostAppName = app.localizedName
     }
+
+	func updateNativeControllerFocus(executableURL: URL?, bundleID: String? = nil) {
+		let focused = executableURL.map { nativeControllerPaths.contains($0.path) } ?? false
+		// Keep output muted throughout both profile transitions.
+		if focused && !nativeControllerFocused { nativeControllerFocused = true }
+		frontmostBundleId = executableURL.flatMap { launcherIDs[$0.path] } ?? bundleID
+		if !focused && nativeControllerFocused { nativeControllerFocused = false }
+	}
 
     /// Gets a list of all running applications (for UI picker)
     var runningApplications: [AppInfo] {

@@ -181,7 +181,10 @@ struct MenuBarView: View {
                     }
                 }
                 .toggleStyle(.switch)
-				if mappingEngine.inputPreviewCount > 0 {
+				if mappingEngine.appMonitor.nativeControllerFocused {
+					Text("Paused for native controller input")
+						.font(.caption).foregroundStyle(.secondary)
+				} else if mappingEngine.inputPreviewCount > 0 {
 					Text(mappingEngine.waitingForNeutralInput ? "Release controls to resume output" : "Paused for editing")
 						.font(.caption).foregroundStyle(.orange)
 				}

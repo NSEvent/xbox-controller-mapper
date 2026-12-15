@@ -683,7 +683,10 @@ extension Profile {
             }
             return (button, value)
 		})
-		Self.applyOuraGestureDefaults(to: &buttonMappings)
+		// Preserve an explicitly empty profile across save and reload.
+		if !container.contains(.buttonMappings) || !stringKeyedMappings.isEmpty {
+			Self.applyOuraGestureDefaults(to: &buttonMappings)
+		}
 		let storedDPadPreset = try container.decode(
 			.dpadPreset,
 			default: DPadPreset.resolved(from: buttonMappings)

@@ -351,7 +351,8 @@ extension MappingEngine {
             if UniversalControlMouseRelay.shared.sendCommandWheelUpdate(stick: rightStick, alternateHeld: alternateHeld) {
                 return
             }
-            DispatchQueue.main.async {
+			DispatchQueue.main.async { [weak self] in
+				guard let self, self.state.lock.withLock({ self.state.isEnabled && self.state.commandWheelActive }) else { return }
                 CommandWheelManager.shared.setShowingAlternate(alternateHeld)
                 CommandWheelManager.shared.updateSelection(stickX: rightStick.x, stickY: rightStick.y)
             }
