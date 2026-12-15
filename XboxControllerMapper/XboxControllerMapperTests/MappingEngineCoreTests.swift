@@ -68,45 +68,43 @@ final class MappingEngineCoreTests: MappingEngineTestCase {
         }
     }
 
-    func testDoubleTapWithHeldModifier() async throws {
-        await MainActor.run {
-            let lbMapping = KeyMapping.holdModifier(.command)
-            let doubleTap = DoubleTapMapping(keyCode: 2, threshold: 0.2)
-            var aMapping = KeyMapping(keyCode: 1)
-            aMapping.doubleTapMapping = doubleTap
-            profileManager.setActiveProfile(Profile(name: "DT", buttonMappings: [.leftBumper: lbMapping, .a: aMapping]))
-        }
-        // Allow Combine to deliver profile change to MappingEngine
-        try? await Task.sleep(nanoseconds: 10_000_000) // 10ms
-        await MainActor.run {
-            controllerService.emitInputEvent(.buttonPressed(.leftBumper))
-        }
-        await waitForTasks()
-        
-        await MainActor.run {
-            controllerService.emitInputEvent(.buttonPressed(.a))
-            controllerService.emitInputEvent(.buttonReleased(.a, holdDuration: 0.05))
-        }
-        await waitForTasks(0.1)
-        
-        await MainActor.run {
-            controllerService.emitInputEvent(.buttonPressed(.a))
-            controllerService.emitInputEvent(.buttonReleased(.a, holdDuration: 0.05))
-        }
-        await waitForTasks(0.3)
-        
-        await MainActor.run {
-            XCTAssertFalse(mockInputSimulator.events.contains { event in
-                if case .executeMapping(let mapping) = event { return mapping.keyCode == 1 }
-                return false
-            }, "Single tap should be cancelled")
-            XCTAssertTrue(mockInputSimulator.events.contains { event in
-                if case .pressKey(let code, _) = event { return code == 2 }
-                return false
-            }, "Double tap should execute")
-        }
-    }
-    
+	@MainActor
+	func testDoubleTapWithHeldModifier() async throws {
+		var action = KeyMapping(keyCode: 1)
+		action.doubleTapMapping = DoubleTapMapping(keyCode: 2, threshold: 0.2)
+		let profile = Profile(name: "DT", buttonMappings: [.leftBumper: .holdModifier(.command), .a: action])
+		profileManager.setActiveProfile(profile)
+		let ready = await waitForCondition {
+			self.mappingEngine.state.lock.withLock { self.mappingEngine.state.activeProfile?.id == profile.id }
+		}
+		XCTAssertTrue(ready, "Double-tap profile did not settle")
+		controllerService.emitInputEvent(.buttonPressed(.leftBumper))
+		defer { controllerService.emitInputEvent(.buttonReleased(.leftBumper, holdDuration: 0.5)) }
+		let held = await waitForCondition { self.mockInputSimulator.heldModifiers.contains(.maskCommand) }
+		XCTAssertTrue(held, "Command should be held before the taps")
+
+		// Enqueue both taps together. A suspended test task can overshoot the
+		// 200 ms double-tap window even when it only requests a 100 ms sleep.
+		for _ in 0..<2 {
+			controllerService.emitInputEvent(.buttonPressed(.a))
+			controllerService.emitInputEvent(.buttonReleased(.a, holdDuration: 0.05))
+		}
+		let fired = await waitForCondition {
+			self.mockInputSimulator.events.contains { event in
+				if case .pressKey(let code, _) = event { return code == 2 }
+				return false
+			}
+		}
+		XCTAssertTrue(fired, "Double tap should execute")
+		// Wait past the single-tap deadline and check actual key output.
+		await waitForTasks(0.3)
+		let keys = mockInputSimulator.events.compactMap { event -> CGKeyCode? in
+			if case .pressKey(let code, _) = event, code == 1 || code == 2 { return code }
+			return nil
+		}
+		XCTAssertEqual(keys, [2], "Only the double-tap action should execute, once")
+	}
+
     func testChordMappingPrecedence() async throws {
         await MainActor.run {
             let chordMapping = ChordMapping(buttons: [.a, .b], keyCode: 3)
