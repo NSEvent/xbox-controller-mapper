@@ -129,6 +129,7 @@ final class ControllerStorage: @unchecked Sendable {
 
 	    // Nintendo Pro Controller HID button state
 	    var lastNintendoHomeState: Bool = false
+	var nintendoCapture = NintendoCaptureState()
 	    // 8BitDo D-input (Android-mode) HID button state — Home + Star, which the
 	    // GameController profile omits, are read from raw HID instead.
 	    var lastEightBitDoHomeState: Bool = false
@@ -2053,7 +2054,13 @@ class ControllerService: ObservableObject {
 	/// Request both edges immediately while preserving the system gesture.
 	func bindNintendoCapture(_ element: GCControllerButtonInput, from controller: GCController) {
 		element.preferredSystemGestureState = .alwaysReceive
-		bindButton(element, to: .share, from: controller)
+		element.pressedChangedHandler = { [weak self, weak controller] _, _, pressed in
+			Task { @MainActor [weak self, weak controller] in
+				guard let self, let controller,
+					  self.prepareGameControllerInput(from: controller, meaningful: pressed) else { return }
+				self.routeNintendoCapture(pressed: pressed, raw: false)
+			}
+		}
 	}
 
 	/// A stickless pad's canvas uses the left-stick mode for Mouse, Scroll,

@@ -2,7 +2,7 @@ import Foundation
 import IOKit
 import IOKit.hid
 
-// MARK: - Nintendo Pro Controller HID Monitoring (Home button)
+// MARK: - Nintendo Pro Controller HID Monitoring (Home and Capture)
 
 
 /// The Home button on the Nintendo Switch Pro Controller is intercepted by macOS
@@ -27,10 +27,32 @@ import IOKit.hid
 ///   Bytes 5-10: Stick data
 ///   Bytes 11+: IMU data
 
+/// Neutral reports alone do not prove a clone sends Capture. Until the first
+/// raw press, keep GameController working. After that, ignore its delayed
+/// screenshot callbacks, even if they arrive after the raw release.
+nonisolated struct NintendoCaptureState {
+	let session = UUID()
+	private(set) var usesHID = false
+	private(set) var isPressed = false
+	private(set) var hasDeliveredInput = false
+
+	mutating func accept(pressed: Bool, raw: Bool) -> Bool {
+		if raw && pressed { usesHID = true }
+		guard raw == usesHID, pressed != isPressed else { return false }
+		isPressed = pressed
+		hasDeliveredInput = true
+		return true
+	}
+}
+
 /// Weak callback context to prevent use-after-free when ControllerService is deallocated.
 fileprivate final class NintendoHIDCallbackContext {
-    weak var service: ControllerService?
-    init(service: ControllerService) { self.service = service }
+	weak var service: ControllerService?
+	let readCapture: Bool
+	init(service: ControllerService, readCapture: Bool) {
+		self.service = service
+		self.readCapture = readCapture
+	}
 }
 
 /// Per-device registration state. Mirrors PlayStationHIDRegistration: each
@@ -39,13 +61,17 @@ fileprivate final class NintendoHIDCallbackContext {
 struct NintendoHIDRegistration {
     let device: IOHIDDevice
     let reportBuffer: UnsafeMutablePointer<UInt8>
+	let reportBufferSize: Int
     let callbackContext: UnsafeMutableRawPointer
 }
 
 @MainActor
 extension ControllerService {
 
-    private static let nintendoHIDReportBufferSize = 64
+	// Switch-mode clones can advertise 362 bytes even though 0x30 uses 49.
+	nonisolated static func nintendoReportBufferSize(maximum: Int?) -> Int {
+		min(4096, max(64, maximum ?? 0))
+	}
 
     func setupNintendoHIDMonitoring() {
         // Clean up any previous monitoring
@@ -63,12 +89,14 @@ extension ControllerService {
 
         if let devices = IOHIDManagerCopyDevices(manager) as? Set<IOHIDDevice> {
             for device in devices {
-                setupNintendoHIDDeviceCallback(device)
+				// Multiple Pro-compatible pads share a VID/PID. Only the
+				// framework can identify the active one in that case.
+				setupNintendoHIDDeviceCallback(device, readCapture: devices.count == 1)
             }
         }
     }
 
-    private func setupNintendoHIDDeviceCallback(_ device: IOHIDDevice) {
+    private func setupNintendoHIDDeviceCallback(_ device: IOHIDDevice, readCapture: Bool) {
         // Whether this is a genuine Pro Controller or an 8BitDo clone is decided
         // behaviorally by SticklessDpadCloneDetector (fed clean raw-HID stick
         // axes in handleNintendoHIDReport), not from the unreliable manufacturer
@@ -76,26 +104,31 @@ extension ControllerService {
         // too. Once the detector latches, handleNintendoHIDReport drives the
         // left stick from raw HID and the GameController phantom stick is ignored.
 
-        let buffer = UnsafeMutablePointer<UInt8>.allocate(capacity: Self.nintendoHIDReportBufferSize)
-        let ctx = NintendoHIDCallbackContext(service: self)
+		let maximum = IOHIDDeviceGetProperty(device, kIOHIDMaxInputReportSizeKey as CFString) as? Int
+		let size = Self.nintendoReportBufferSize(maximum: maximum)
+		let buffer = UnsafeMutablePointer<UInt8>.allocate(capacity: size)
+		let ctx = NintendoHIDCallbackContext(service: self, readCapture: readCapture)
         let retainedContext = Unmanaged.passRetained(ctx).toOpaque()
         nintendoHIDRegistrations.append(
             NintendoHIDRegistration(
                 device: device,
                 reportBuffer: buffer,
+				reportBufferSize: size,
                 callbackContext: retainedContext
             )
         )
 
-        IOHIDDeviceRegisterInputReportCallback(device, buffer, Self.nintendoHIDReportBufferSize, { context, result, sender, type, reportID, report, reportLength in
-            guard let context = context else { return }
+		IOHIDDeviceRegisterInputReportCallback(device, buffer, size, { context, result, sender, type, reportID, report, reportLength in
+			guard result == kIOReturnSuccess, let context else { return }
             let holder = Unmanaged<NintendoHIDCallbackContext>.fromOpaque(context).takeUnretainedValue()
             guard let service = holder.service else { return }
-            service.handleNintendoHIDReport(reportID: reportID, report: report, length: Int(reportLength))
+			service.handleNintendoHIDReport(
+				reportID: reportID, report: report, length: Int(reportLength), readCapture: holder.readCapture
+			)
         }, retainedContext)
 
         IOHIDDeviceScheduleWithRunLoop(device, CFRunLoopGetCurrent(), CFRunLoopMode.defaultMode.rawValue)
-        NSLog("[ControllerKeys] Nintendo HID monitoring started for Home button")
+		NSLog("[ControllerKeys] Nintendo HID monitoring started (direct Capture: %d)", readCapture)
     }
 
     func cleanupNintendoHIDMonitoring() {
@@ -107,7 +140,7 @@ extension ControllerService {
             IOHIDDeviceRegisterInputReportCallback(
                 registration.device,
                 registration.reportBuffer,
-                Self.nintendoHIDReportBufferSize,
+				registration.reportBufferSize,
                 nil,
                 nil
             )
@@ -132,11 +165,20 @@ extension ControllerService {
             registration.reportBuffer.deallocate()
         }
         nintendoHIDRegistrations.removeAll()
+		let releaseCapture = storage.lock.withLock {
+			// The release edge may still be queued for the outgoing session.
+			let held = storage.nintendoCapture.hasDeliveredInput && storage.activeButtons.contains(.share)
+			storage.nintendoCapture = NintendoCaptureState()
+			return held
+		}
+		if releaseCapture { handleButton(.share, pressed: false) }
     }
 
-    /// Parse Nintendo Pro Controller HID input reports for the Home button and,
+    /// Parse Nintendo Pro Controller HID input reports for Home, Capture and,
     /// on stickless clones, the d-pad-driven left stick.
-    nonisolated func handleNintendoHIDReport(reportID: UInt32, report: UnsafeMutablePointer<UInt8>, length: Int) {
+	nonisolated func handleNintendoHIDReport(
+		reportID: UInt32, report: UnsafeMutablePointer<UInt8>, length: Int, readCapture: Bool
+	) {
         // Diagnostic aid for bringing up new clone controllers: set CK_HID_DUMP=1
         // to log raw report bytes whenever they change (deduped). Off by default;
         // HID reports arrive regardless of app focus, so launch the app binary
@@ -166,6 +208,10 @@ extension ControllerService {
             }
         }
 
+		if readCapture, let pressed = parsed.nintendoCapture {
+			routeNintendoCapture(pressed: pressed, raw: true)
+		}
+
         guard let homePressed = parsed.nintendoHome else { return }
 
         storage.lock.lock()
@@ -182,6 +228,17 @@ extension ControllerService {
             }
         }
     }
+
+	nonisolated func routeNintendoCapture(pressed: Bool, raw: Bool) {
+		storage.lock.withLock {
+			guard storage.nintendoCapture.accept(pressed: pressed, raw: raw) else { return }
+			let session = storage.nintendoCapture.session
+			controllerQueue.async { [weak self] in
+				guard let self, self.storage.lock.withLock({ self.storage.nintendoCapture.session == session }) else { return }
+				self.handleButton(.share, pressed: pressed)
+			}
+		}
+	}
 
     // MARK: - Raw report diagnostic (CK_HID_DUMP=1)
 

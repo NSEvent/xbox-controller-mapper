@@ -38,6 +38,71 @@ final class SticklessPhysicalDpadTests: MappingEngineTestCase {
 		XCTAssertEqual(mockInputSimulator.events.filter { if case .startHoldMapping(let action) = $0 { return action.keyCode == 13 }; return false }.count, 1)
 	}
 
+	func testSwitchCaptureSourceSelectionAndReportSize() {
+		XCTAssertEqual(ControllerService.nintendoReportBufferSize(maximum: 362), 362)
+		XCTAssertEqual(ControllerService.nintendoReportBufferSize(maximum: nil), 64)
+		XCTAssertEqual(ControllerService.nintendoReportBufferSize(maximum: Int.max), 4096)
+		var state = NintendoCaptureState()
+		XCTAssertFalse(state.accept(pressed: false, raw: true))
+		XCTAssertTrue(state.accept(pressed: true, raw: false))
+		XCTAssertFalse(state.accept(pressed: false, raw: true), "Idle HID must not end a framework-only hold")
+		XCTAssertTrue(state.accept(pressed: false, raw: false))
+		XCTAssertTrue(state.accept(pressed: true, raw: false))
+		XCTAssertFalse(state.accept(pressed: true, raw: true), "Take over the current press without repeating it")
+		XCTAssertFalse(state.accept(pressed: false, raw: false))
+		XCTAssertTrue(state.accept(pressed: false, raw: true))
+		XCTAssertFalse(state.accept(pressed: true, raw: false), "Ignore the delayed framework echo")
+		XCTAssertTrue(state.accept(pressed: true, raw: true), "A real second press must still work")
+	}
+
+	@MainActor
+	func testSwitchCaptureRawReportsPressAndReleaseWithoutFrameworkEcho() async {
+		let profile = Profile(name: "Micro Capture", buttonMappings: [.share: KeyMapping(keyCode: 13, isHoldModifier: true)])
+		profileManager.installTestProfile(profile)
+		controllerService.isConnected = true
+		let ready = await waitForCondition {
+			self.mappingEngine.state.lock.withLock { self.mappingEngine.state.activeProfile?.id == profile.id }
+		}
+		XCTAssertTrue(ready)
+		func send(_ id: UInt8, _ mask: UInt8, single: Bool = true) {
+			var bytes = [UInt8](repeating: 0, count: id == 0x30 ? 49 : 12)
+			bytes[0] = id
+			bytes[id == 0x30 ? 4 : 2] = mask
+			if id == 0x30 {
+				bytes[6...8] = [0xff, 0xf7, 0x7f]
+			} else {
+				bytes[4...7] = [0xff, 0x7f, 0xff, 0x7f]
+			}
+			bytes.withUnsafeMutableBufferPointer { buffer in
+				controllerService.handleNintendoHIDReport(
+					reportID: UInt32(id), report: buffer.baseAddress!, length: buffer.count, readCapture: single
+				)
+			}
+		}
+		send(0x30, 0x20, single: false)
+		XCTAssertFalse(controllerService.storage.lock.withLock { controllerService.storage.nintendoCapture.usesHID })
+		for (index, id) in [UInt8(0x30), 0x3f].enumerated() {
+			send(id, 0x20)
+			send(id, 0x20)
+			let pressed = await waitForCondition {
+				self.mockInputSimulator.events.filter { if case .startHoldMapping(let m) = $0 { return m.keyCode == 13 }; return false }.count == index + 1
+			}
+			XCTAssertTrue(pressed)
+			XCTAssertFalse(controllerService.readStorage(\.activeButtons).contains(.xbox))
+			send(id, 0)
+			let released = await waitForCondition {
+				self.mockInputSimulator.events.filter { if case .stopHoldMapping(let m) = $0 { return m.keyCode == 13 }; return false }.count == index + 1
+			}
+			XCTAssertTrue(released)
+			controllerService.routeNintendoCapture(pressed: true, raw: false)
+			controllerService.routeNintendoCapture(pressed: false, raw: false)
+		}
+		controllerService.controllerQueue.sync {}
+		XCTAssertFalse(controllerService.readStorage(\.activeButtons).contains(.share))
+		controllerService.cleanupNintendoHIDMonitoring()
+		XCTAssertFalse(controllerService.storage.lock.withLock { controllerService.storage.nintendoCapture.usesHID })
+	}
+
 	@MainActor
 	private func install(mode: StickMode) -> GCController {
 		var profile = Profile(name: "Micro D-pad", buttonMappings: [

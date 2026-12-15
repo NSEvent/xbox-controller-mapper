@@ -14,6 +14,7 @@ struct HIDReportParseResult: Equatable {
     var edgeLeftPaddle: Bool? = nil
     var edgeRightPaddle: Bool? = nil
     var nintendoHome: Bool? = nil
+	var nintendoCapture: Bool? = nil
     /// True = charging, false = not. Nil when the report type doesn't expose it.
     var batteryCharging: Bool? = nil
 	/// Hardware finger count; unlike GameController axes, idle coordinates

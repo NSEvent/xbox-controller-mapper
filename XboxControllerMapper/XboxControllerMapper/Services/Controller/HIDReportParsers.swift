@@ -231,7 +231,8 @@ struct NintendoHIDParser: HIDReportParser {
         guard buttons2Offset < length else { return nil }
 
         var result = HIDReportParseResult(
-            nintendoHome: (report[buttons2Offset] & 0x10) != 0
+			nintendoHome: (report[buttons2Offset] & 0x10) != 0,
+			nintendoCapture: UInt32(report[0]) == reportID ? (report[buttons2Offset] & 0x20) != 0 : nil
         )
 
         if reportID == 0x3F, length >= 8 {

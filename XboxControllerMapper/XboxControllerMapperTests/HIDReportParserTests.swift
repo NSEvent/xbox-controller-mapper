@@ -218,6 +218,20 @@ final class HIDReportParserTests: XCTestCase {
 
     // MARK: - Nintendo
 
+	func testNintendoCaptureRequiresTheCorrectReportAndIsIndependentOfHome() {
+		let parser = NintendoHIDParser()
+		XCTAssertNil(parse(parser, reportID: 0x30, bytes: [0x30, 0, 0x20, 0]))
+		XCTAssertNil(parse(parser, reportID: 0x3F, bytes: [0x3F, 0x20]))
+		XCTAssertNil(parse(parser, reportID: 0x30, bytes: [0x3F, 0, 0, 0, 0x20])?.nintendoCapture)
+		XCTAssertNil(parse(parser, reportID: 0x21, bytes: [0x21, 0, 0, 0, 0x20]))
+		let home = parse(parser, reportID: 0x30, bytes: [0x30, 0, 0x20, 0, 0x10])
+		XCTAssertEqual(home?.nintendoHome, true)
+		XCTAssertEqual(home?.nintendoCapture, false)
+		let both = parse(parser, reportID: 0x3F, bytes: [0x3F, 0, 0x30])
+		XCTAssertEqual(both?.nintendoHome, true)
+		XCTAssertEqual(both?.nintendoCapture, true)
+	}
+
     func testNintendo_StandardReport_homeFromOffset4Bit4() {
         let bytes = makeReport(length: 6) { p in
             p[4] = 0x10  // Home bit
