@@ -33,7 +33,7 @@ struct PhysicalInputCaptureBar: View {
 			}
 			if let held = session.capture?.held, !held.isEmpty, mode == .chord {
 				Text(held.sorted { $0.rawValue < $1.rawValue }.map { button in
-						return ControllerVisualDescriptor.inputWorkflow(profile: engine.profileManager.activeProfile, using: controller).buttonLabel(button)
+						return ControllerVisualDescriptor.inputWorkflow(profile: engine.profileManager.editingProfile, using: controller).buttonLabel(button)
 					}.joined(separator: " + "))
 					.font(.caption.bold())
 			}

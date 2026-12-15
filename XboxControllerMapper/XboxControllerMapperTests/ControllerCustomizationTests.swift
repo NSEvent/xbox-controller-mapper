@@ -62,6 +62,33 @@ final class ControllerCustomizationTests: MappingEngineTestCase {
 		XCTAssertEqual(profileManager.profiles.first(where: { $0.id == stale.id })?.buttonMappings[.a]?.keyCode, 12)
 	}
 
+	func testNeutralCheckUsesTheDeflectedDirectionAfterPreview() async {
+		var profile = Profile(name: "Directional")
+		profile.joystickSettings.leftStick.mode = .custom
+		profile.joystickSettings.leftStick.customDeadzone = 0.2
+		profile.joystickSettings.leftStick.cardinalDeadzones = ["left": 0.01, "right": 0.3]
+		profileManager.setActiveProfile(profile)
+		let preview = mappingEngine.beginInputPreview()
+		defer { controllerService.setLeftStickForTesting(.zero) }
+		controllerService.setLeftStickForTesting(CGPoint(x: -0.05, y: 0))
+		mappingEngine.endInputPreview(preview)
+		XCTAssertTrue(mappingEngine.waitingForNeutralInput)
+		controllerService.setLeftStickForTesting(CGPoint(x: 0.05, y: 0))
+		let resumed = await waitForCondition { self.mappingEngine.inputPreviewCount == 0 }
+		XCTAssertTrue(resumed)
+	}
+
+	func testRecommendationsOnlyChangeTheProfileBeingEdited() throws {
+		let running = try XCTUnwrap(profileManager.activeProfile)
+		let editing = profileManager.createProfile(name: "Editing")
+		profileManager.selectProfileForEditing(editing)
+		profileManager.setMapping(KeyMapping(keyCode: 12), for: .a, in: profileManager.editingProfile)
+		let swap = BindingRecommendation(type: .swap(button1: .a, button2: .b), priority: 10, actionDescription1: "Q")
+		profileManager.applyRecommendations([swap], in: profileManager.editingProfile)
+		XCTAssertEqual(profileManager.editingProfile?.buttonMappings[.b]?.keyCode, 12)
+		XCTAssertEqual(profileManager.activeProfile, running)
+	}
+
 	func testMappingLabelModesUseTheHintAndActualAction() {
 		let mapping = KeyMapping(keyCode: 0, hint: "Review card")
 		XCTAssertEqual(MappingLabelMode.hints.label(for: mapping, in: nil).text, "Review card")

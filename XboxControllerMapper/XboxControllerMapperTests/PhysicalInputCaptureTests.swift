@@ -143,6 +143,21 @@ final class PhysicalInputCaptureSessionTests: MappingEngineTestCase {
 		XCTAssertFalse(mappingEngine.isEnabled)
 		XCTAssertTrue(mappingEngine.isLocked)
 	}
+	func testCaptureFollowsEditingSelectionAcrossAutomaticProfileChanges() {
+		controllerService.isConnected = true
+		let session = PhysicalInputCaptureSession()
+		defer { session.cancel() }
+		let editing = profileManager.createProfile(name: "Editing")
+		profileManager.selectProfileForEditing(editing)
+		session.start(mode: .button, controller: controllerService, engine: mappingEngine)
+		profileManager.setActiveProfile(Profile(name: "Linked"), isAutomatic: true)
+		XCTAssertTrue(session.isActive)
+		XCTAssertFalse(session.interrupted)
+		profileManager.selectProfileForEditing(nil)
+		XCTAssertTrue(session.interrupted)
+		XCTAssertFalse(session.isActive)
+	}
+
 	func testProfileChangeInvalidatesCapturedEditorContext() async {
 		controllerService.isConnected = true
 		let session = PhysicalInputCaptureSession()

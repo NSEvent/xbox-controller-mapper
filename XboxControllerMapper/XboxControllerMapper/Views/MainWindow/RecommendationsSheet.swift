@@ -6,6 +6,7 @@ struct RecommendationsSheet: View, MappingControllerTypeProviding {
     @Environment(\.dismiss) private var dismiss
 
     let analysisResult: BindingAnalysisResult
+	let profileID: UUID
 
     @State private var selectedIds: Set<UUID> = []
     @State private var applied = false
@@ -369,7 +370,8 @@ struct RecommendationsSheet: View, MappingControllerTypeProviding {
 
     private func applySelected() {
         let selected = analysisResult.recommendations.filter { selectedIds.contains($0.id) }
-        profileManager.applyRecommendations(selected)
+		guard let profile = profileManager.editingProfile, profile.id == profileID else { return }
+		profileManager.applyRecommendations(selected, in: profile)
         applied = true
 
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {

@@ -779,7 +779,8 @@ extension MappingEngine {
 		processCustomDirectionScrollActions(targetButtons, stick: stick, side: side, tuning: tuning)
     }
 
-	nonisolated private func customDirectionMappingsUseAxisMovement(side: JoystickSide) -> Bool {
+	/// Caller holds the engine state lock.
+	nonisolated func customDirectionMappingsUseAxisMovement(side: JoystickSide) -> Bool {
 		guard let profile = state.activeProfile else { return false }
 
 		return ControllerButton.joystickDirectionButtons(side: side).allSatisfy { button in

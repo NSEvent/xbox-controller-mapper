@@ -8,6 +8,7 @@ struct StatsView: View, MappingControllerTypeProviding {
     @State private var showingWrappedSheet = false
     @State private var showingRecommendationsSheet = false
     @State private var analysisResult: BindingAnalysisResult?
+	@State private var analyzedProfileID: UUID?
 
     private var stats: UsageStats { usageStatsService.stats }
 
@@ -52,9 +53,14 @@ struct StatsView: View, MappingControllerTypeProviding {
             WrappedCardSheet()
         }
         .sheet(isPresented: $showingRecommendationsSheet) {
-            if let result = analysisResult {
-                RecommendationsSheet(analysisResult: result)
-            }
+			if let result = analysisResult, let analyzedProfileID {
+				RecommendationsSheet(analysisResult: result, profileID: analyzedProfileID)
+			}
+		}
+		.onChange(of: profileManager.editingProfileID) { _, _ in
+			showingRecommendationsSheet = false
+			analysisResult = nil
+			analyzedProfileID = nil
         }
     }
 
@@ -154,7 +160,8 @@ struct StatsView: View, MappingControllerTypeProviding {
     }
 
     private func runAnalysis() {
-        guard let profile = profileManager.activeProfile else { return }
+		guard let profile = profileManager.editingProfile else { return }
+		analyzedProfileID = profile.id
         analysisResult = BindingAnalysisEngine.analyze(
             actionDetailCounts: stats.actionDetailCounts,
             profile: profile

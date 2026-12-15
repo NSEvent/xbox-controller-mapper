@@ -20,7 +20,7 @@ struct PhysicalInputCaptureRouting: ViewModifier {
 				if isSwapMode {
 					let binding = ButtonSwapSelection.bindingButton(
 						for: button, descriptor: swapDescriptor,
-						profile: profileManager.activeProfile, layerId: selectedLayerId)
+						profile: profileManager.editingProfile, layerId: selectedLayerId)
 					if let pair = ButtonSwapSelection.pick(binding, first: &swapFirstButton, isSwapMode: &isSwapMode) {
 						ButtonSwapSelection.apply(pair, layerId: selectedLayerId, profileManager: profileManager)
 					}

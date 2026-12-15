@@ -10,7 +10,7 @@ struct TriggerMIDITools: View {
 		VStack(alignment: .leading, spacing: 10) {
 			Button("Preview Trigger Values…") { showingPreview = true }.disabled(!controller.isConnected)
 			Text("Preview pauses mapped output. Use it to check pressure and CC values before connecting a music app.").font(.caption).foregroundStyle(.secondary)
-			if let profile = profiles.activeProfile {
+			if let profile = profiles.editingProfile {
 				ForEach(JoystickSide.allCases) { side in
 					if (side == .left ? profile.joystickSettings.leftTriggerMIDI : profile.joystickSettings.rightTriggerMIDI) != nil {
 						let conflicts = TriggerMIDIConflict.find(in: profile, side: side)
@@ -35,15 +35,15 @@ struct TriggerMIDITools: View {
 		}
 		.sheet(isPresented: $showingPreview) { TriggerMIDIPreviewSheet() }
 		.sheet(item: $conflict) { item in conflictEditor(item) }
-		.onChange(of: profiles.activeProfileId) { _, _ in conflict = nil; showingPreview = false }
+		.onChange(of: profiles.editingProfileID) { _, _ in conflict = nil; showingPreview = false }
 	}
 	@ViewBuilder private func conflictEditor(_ item: TriggerMIDIConflict) -> some View {
 		switch item.destination {
 		case .button(let button, let layerId):
 			let state = controller.threadSafeControllerPresentationState
 			ButtonMappingSheet(button: button, mapping: Binding(get: {
-				if let layerId { return profiles.activeProfile?.layers.first { $0.id == layerId }?.buttonMappings[button] }
-				return profiles.activeProfile?.buttonMappings[button]
+				if let layerId { return profiles.editingProfile?.layers.first { $0.id == layerId }?.buttonMappings[button] }
+				return profiles.editingProfile?.buttonMappings[button]
 			}, set: { _ in }), isDualSense: state.isPlayStation, isNintendo: state.isNintendo, isSteamController: state.isSteamController, isAppleTVRemote: state.isAppleTVRemote, selectedLayerId: layerId)
 		case .chord(let chord): ChordMappingSheet(editingChord: chord)
 		case .sequence(let sequence): SequenceMappingSheet(editingSequence: sequence)
@@ -55,7 +55,7 @@ struct TriggerMIDITools: View {
 				HStack {
 					Button("Cancel") { conflict = nil }
 					Button("Turn Off Trigger Slowdown") {
-						if let profile = profiles.activeProfile {
+						if let profile = profiles.editingProfile {
 							var settings = profile.joystickSettings; settings.analogPrecisionTriggerMode = .off
 							profiles.updateJoystickSettings(settings, in: profile)
 						}
@@ -77,8 +77,8 @@ struct TriggerMIDIPreviewSheet: View {
 		VStack(alignment: .leading, spacing: 16) {
 			Text("Preview Trigger MIDI").font(.title2.bold())
 			Text("Mapped actions are paused. Existing MIDI output returns to its rest value; trigger squeezes in this preview are not sent to your music app.").font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-			valueRow("Left", side: .left, config: profiles.activeProfile?.joystickSettings.leftTriggerMIDI)
-			valueRow("Right", side: .right, config: profiles.activeProfile?.joystickSettings.rightTriggerMIDI)
+			valueRow("Left", side: .left, config: profiles.editingProfile?.joystickSettings.leftTriggerMIDI)
+			valueRow("Right", side: .right, config: profiles.editingProfile?.joystickSettings.rightTriggerMIDI)
 			if !controller.isConnected { Text("Controller disconnected. Reconnect to continue previewing.").foregroundStyle(.orange) }
 			Text("Release both triggers before closing to resume output.").font(.caption)
 			HStack { Spacer(); Button("Close Preview") { dismiss() }.keyboardShortcut(.cancelAction) }

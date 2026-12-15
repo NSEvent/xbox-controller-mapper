@@ -312,7 +312,7 @@ struct LEDSettingsView: View {
 	private var isEditingEffectiveScope: Bool {
 		LayerLEDSettingsPolicy.shouldPreviewOnController(
 			editingProfileId: profile?.id,
-			activeProfileId: profileManager.editingProfileID,
+			activeProfileId: profileManager.activeProfileId,
 			editingLayerId: layerId,
 			activeRuntimeLayerId: mappingEngine.activeRuntimeLayerId,
 			isControllerLocked: mappingEngine.isLocked

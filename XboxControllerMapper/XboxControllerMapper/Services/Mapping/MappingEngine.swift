@@ -2298,16 +2298,23 @@ class MappingEngine: ObservableObject {
 		let snapshot = controllerService.snapshot()
 		let buttons = controllerService.storage.lock.withLock { controllerService.storage.activeButtons }
 		let settings = profileManager.activeProfile?.joystickSettings ?? .default
-		func neutralRadius(_ tuning: StickTuning) -> Double {
-			if tuning.mode == .custom, tuning.customDirectionLayout == .fourWay,
-			   let lowestOverride = tuning.cardinalDeadzones?.values.min() {
-				return max(0.001, min(tuning.customDeadzone, lowestOverride) * tuning.outerRange)
+		func isNeutral(_ stick: CGPoint, side: JoystickSide, tuning: StickTuning) -> Bool {
+			let radius = max(0.2, max(tuning.mouseDeadzone, max(tuning.scrollDeadzone, tuning.customDeadzone)) * tuning.outerRange)
+			guard hypot(stick.x, stick.y) < radius else { return false }
+			guard tuning.mode == .custom, tuning.customDirectionLayout == .fourWay,
+				  tuning.cardinalDeadzones?.isEmpty == false else { return true }
+			// A sensitive direction must not make harmless drift on the opposite
+			// side keep the entire controller paused after a preview or game.
+			let normalized = StickCalibrationMeasurement.normalized(stick, outerRange: tuning.outerRange)
+			let usesAxes = state.lock.withLock { customDirectionMappingsUseAxisMovement(side: side) }
+			if usesAxes {
+				return JoystickDirectionResolver.activeAxisButtons(stick: normalized, side: side, tuning: tuning).isEmpty
 			}
-			return max(0.2, max(tuning.mouseDeadzone, max(tuning.scrollDeadzone, tuning.customDeadzone)) * tuning.outerRange)
+			return JoystickDirectionResolver.activeButtons(stick: normalized, side: side, tuning: tuning).isEmpty
 		}
 		guard buttons.isEmpty, snapshot.leftTrigger < 0.1, snapshot.rightTrigger < 0.1,
-			  hypot(snapshot.leftStick.x, snapshot.leftStick.y) < neutralRadius(settings.leftStick),
-			  hypot(snapshot.rightStick.x, snapshot.rightStick.y) < neutralRadius(settings.rightStick) else { return }
+			  isNeutral(snapshot.leftStick, side: .left, tuning: settings.leftStick),
+			  isNeutral(snapshot.rightStick, side: .right, tuning: settings.rightStick) else { return }
 		inputPreviewTokens.subtract(pendingPreviewReleases)
 		pendingPreviewReleases.removeAll()
 		waitingForNeutralInput = false

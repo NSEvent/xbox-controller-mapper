@@ -10,13 +10,24 @@ struct TriggerMIDIEditor: View {
 	var body: some View {
 		VStack(alignment: .leading, spacing: 8) {
 			Toggle(title, isOn: Binding(get: { configuration != nil }, set: { configuration = $0 ? TriggerMIDIConfiguration.suggested(for: side, avoiding: otherConfiguration) : nil }))
-				.disabled(controller.isConnected && !ControllerVisualDescriptor.inputWorkflow(profile: engine.profileManager.activeProfile, using: controller).hasTriggers && configuration == nil)
+				.disabled(controller.isConnected && !ControllerVisualDescriptor.inputWorkflow(profile: engine.profileManager.editingProfile, using: controller).hasTriggers && configuration == nil)
 			if let config = configuration {
 				TriggerMIDIMeter(title: title) {
 					let input = controller.snapshot()
 					let raw = side == .left ? Double(input.leftTrigger) : Double(input.rightTrigger)
 					let stream = engine.triggerMIDIOutput.snapshot(for: side == .left ? 0 : 1)
-					let status = !controller.isConnected ? "Disconnected" : !engine.isEnabled || engine.isLocked || engine.inputPreviewCount > 0 ? "Output paused" : stream?.armed == true ? "Sent CC \(stream?.value ?? config.value(for: 0))" : "Release trigger to activate"
+					let status: String
+					if !controller.isConnected {
+						status = "Disconnected"
+					} else if engine.profileManager.editingProfileID != engine.profileManager.activeProfileId {
+						status = "Profile inactive"
+					} else if !engine.isEnabled || engine.isLocked || engine.inputPreviewCount > 0 {
+						status = "Output paused"
+					} else if let stream, stream.armed {
+						status = "Sent CC \(stream.value ?? config.value(for: 0))"
+					} else {
+						status = "Release trigger to activate"
+					}
 					return TriggerMIDIMeterSample(raw: raw, detail: "Calculated CC \(config.value(for: raw)) · \(status)")
 				}.frame(height: 54)
 				HStack {

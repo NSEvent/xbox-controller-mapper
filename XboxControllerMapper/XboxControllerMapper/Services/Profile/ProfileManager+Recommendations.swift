@@ -9,8 +9,8 @@ extension ProfileManager {
     }
 
     /// Apply multiple recommendations as a single batch (one save operation)
-    func applyRecommendations(_ recommendations: [BindingRecommendation]) {
-        guard var profile = activeProfile, !recommendations.isEmpty else { return }
+	func applyRecommendations(_ recommendations: [BindingRecommendation], in target: Profile? = nil) {
+		guard var profile = target ?? activeProfile, !recommendations.isEmpty else { return }
 
         for recommendation in recommendations {
             applyToProfile(&profile, recommendation: recommendation)

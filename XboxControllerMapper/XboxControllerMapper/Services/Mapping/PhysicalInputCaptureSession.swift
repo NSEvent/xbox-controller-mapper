@@ -38,7 +38,15 @@ final class PhysicalInputCaptureSession: ObservableObject {
 		if mode == .sequence { sequence = ControllerSequenceCapture(initiallyHeld: registration.held) }
 		updateMessage()
 		controller.$isConnected.dropFirst().sink { [weak self] _ in self?.interrupt("Controller changed or disconnected. Retry capture with the current controller.") }.store(in: &subscriptions)
-		engine.profileManager.$activeProfileId.removeDuplicates().dropFirst().sink { [weak self] _ in self?.interrupt("Profile changed. Retry capture in the profile you want to edit.") }.store(in: &subscriptions)
+		engine.profileManager.$selectedEditingProfileID
+			.combineLatest(engine.profileManager.$activeProfileId)
+			.map { selected, active in selected ?? active }
+			.removeDuplicates()
+			.dropFirst()
+			.sink { [weak self] _ in
+				self?.interrupt("Profile changed. Retry capture in the profile you want to edit.")
+			}
+			.store(in: &subscriptions)
 		timeout = Task { [weak self] in
 			try? await Task.sleep(for: .seconds(30))
 			guard !Task.isCancelled, let self, self.isListening else { return }

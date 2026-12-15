@@ -8,7 +8,7 @@ struct WorkflowSetupEntryView: View {
 	var body: some View {
 		Menu {
 			Button("Set Up a Workflow…") { resumeId = nil; showingSetup = true }
-			if let id = profiles.activeProfileId, progress.entries[id.uuidString] != nil {
+			if let id = profiles.editingProfileID, progress.entries[id.uuidString] != nil {
 				Button("Test This Preset…") { resumeId = id; showingSetup = true }
 			}
 		} label: {
