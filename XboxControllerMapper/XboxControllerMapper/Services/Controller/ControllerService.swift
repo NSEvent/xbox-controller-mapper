@@ -2048,6 +2048,14 @@ class ControllerService: ObservableObject {
         }
     }
 
+	/// The Micro in S mode reports as a Pro Controller. Its Star button is
+	/// Capture, which macOS may hold while recognizing a screenshot gesture.
+	/// Request both edges immediately while preserving the system gesture.
+	func bindNintendoCapture(_ element: GCControllerButtonInput, from controller: GCController) {
+		element.preferredSystemGestureState = .alwaysReceive
+		bindButton(element, to: .share, from: controller)
+	}
+
 	/// A stickless pad's canvas uses the left-stick mode for Mouse, Scroll,
 	/// Off and D-pad key presets. Give that path sole ownership of directions;
 	/// binding the digital buttons too would bypass Off and double-fire keys.
@@ -2516,14 +2524,14 @@ class ControllerService: ObservableObject {
 
             // Capture (screenshot) button
             if let captureButton = controller.physicalInputProfile.buttons["Button Share"] {
-				bindButton(captureButton, to: .share, from: controller)
+				bindNintendoCapture(captureButton, from: controller)
                 NSLog("[ControllerKeys] Nintendo capture button bound via physicalInputProfile (Button Share)")
             } else {
                 // Fallback: scan for any unmapped button that might be the capture button
                 let extendedKnown = knownNames.union([GCInputButtonHome])
                 for (name, button) in controller.physicalInputProfile.buttons where !extendedKnown.contains(name) {
                     NSLog("[ControllerKeys] Nintendo unknown button found: %@", name)
-					bindButton(button, to: .share, from: controller)
+					bindNintendoCapture(button, from: controller)
                     NSLog("[ControllerKeys] Nintendo capture button bound via unknown element: %@", name)
                     break
                 }

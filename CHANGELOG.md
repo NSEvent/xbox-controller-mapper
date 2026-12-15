@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **8BitDo Micro in S mode.** ControllerKeys now requests Star (Capture) presses immediately while macOS checks for screenshot gestures. This also applies to Nintendo Pro Controller Capture.
 - **Profile editing.** Gesture and touchpad drafts, input capture, MIDI conflicts and binding recommendations stay with the selected profile. Activating a profile preserves its latest saved mappings, and empty profiles stay empty after reopening.
 - **Joystick input.** Slight drift in one direction no longer keeps mappings paused after a game or preview when the opposite direction has a smaller deadzone.
 

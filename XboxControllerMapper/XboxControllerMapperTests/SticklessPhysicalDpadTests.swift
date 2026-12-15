@@ -6,6 +6,39 @@ import XCTest
 /// and mapping engine. OS output is mocked; no real keyboard/mouse events.
 final class SticklessPhysicalDpadTests: MappingEngineTestCase {
 	@MainActor
+	func testSwitchModeStarReceivesCapturePressBeforeRelease() async throws {
+		// The virtual extended gamepad has no Capture element. Use a real
+		// GCControllerButtonInput as a stand-in for the physical profile's Share.
+		let controller = GCController.withExtendedGamepad()
+		let capture = try XCTUnwrap(controller.extendedGamepad?.buttonA)
+		let ordinary = try XCTUnwrap(controller.extendedGamepad?.buttonB)
+		let original = ordinary.preferredSystemGestureState
+		controllerService.connectedController = controller
+		controllerService.isConnected = true
+		let profile = Profile(name: "Micro S", buttonMappings: [.share: KeyMapping(keyCode: 13, isHoldModifier: true)])
+		profileManager.installTestProfile(profile)
+		let ready = await waitForCondition {
+			self.mappingEngine.state.lock.withLock { self.mappingEngine.state.activeProfile?.id == profile.id }
+		}
+		XCTAssertTrue(ready)
+		controllerService.bindNintendoCapture(capture, from: controller)
+		XCTAssertEqual(capture.preferredSystemGestureState, .alwaysReceive)
+		XCTAssertEqual(ordinary.preferredSystemGestureState, original)
+		let handler = try XCTUnwrap(capture.pressedChangedHandler)
+		handler(capture, 1, true)
+		let pressed = await waitForCondition {
+			self.mockInputSimulator.events.contains { if case .startHoldMapping(let action) = $0 { return action.keyCode == 13 }; return false }
+		}
+		XCTAssertTrue(pressed, "Star must start the mapped key while still pressed")
+		handler(capture, 0, false)
+		let released = await waitForCondition {
+			self.mockInputSimulator.events.contains { if case .stopHoldMapping(let action) = $0 { return action.keyCode == 13 }; return false }
+		}
+		XCTAssertTrue(released)
+		XCTAssertEqual(mockInputSimulator.events.filter { if case .startHoldMapping(let action) = $0 { return action.keyCode == 13 }; return false }.count, 1)
+	}
+
+	@MainActor
 	private func install(mode: StickMode) -> GCController {
 		var profile = Profile(name: "Micro D-pad", buttonMappings: [
 			.dpadUp: .key(13), .dpadRight: .key(2),
