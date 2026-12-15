@@ -7,21 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.12.4] - 2026-12-14
+
 ### Added
 
-- **PCsensor 3-key keypad support**: the wired 3-key USB-C macro keypad (MK321U) now shows up as its own device, with a Buttons-tab preview drawn from the real keypad. Map the Left, Middle and Right keys to any ControllerKeys action, including holds, double taps, chords, sequences and layers. While mapping is on, the keys stop typing A, B and C; turn mapping off and they type again. If you use Karabiner-Elements, add the keypad to its ignored devices first.
-- **Pinned controller layouts.** Choose **Pin This Layout to Profile** in the Buttons layout menu to keep that diagram when you use another controller or disconnect. Choose **Follow Controller** to resume automatic selection.
-- **Mapping labels.** On the Buttons tab, choose **Hints**, **Actions**, or **Both** to see your labels, the mapped keys or actions, or both together.
-- **Per-direction joystick deadzones.** In **Hardware → Joysticks**, open **Direction Deadzones** in 4-direction Custom mode to set how far you need to move the stick up, down, left, or right. Each direction can also use the shared center deadzone.
-- **Custom controller layouts.** Choose **Import Controller Layout…** from the Buttons layout menu to add your own controller image with clickable regions for inputs ControllerKeys already recognizes. [Layout guide and example](docs/controller-layouts/README.md)
+- **PCsensor 3-key keypad support.** Map the Left, Middle and Right keys on the wired MK321U to actions, holds, double taps, chords, sequences and layers. With mapping on, the keypad stops typing A, B and C. Turn mapping off to type again. If you use Karabiner-Elements, add the keypad to its ignored devices first.
+- **Pinned controller layouts.** Choose **Pin This Layout to Profile** in the Buttons layout menu to keep that diagram when you switch controllers or disconnect. Choose **Follow Controller** to resume automatic selection.
+- **Mapping labels.** On the Buttons tab, choose **Hints**, **Actions**, or **Both** to show your labels, the mapped keys or actions, or both together.
+- **Per-direction joystick deadzones.** In **Hardware → Joysticks**, open **Direction Deadzones** in 4-direction Custom mode to set how far you need to move the stick up, down, left or right. Each direction can also use the shared center deadzone.
+- **Custom controller layouts.** Choose **Import Controller Layout…** from the Buttons layout menu to add your own controller image with clickable regions for recognized inputs. [Layout guide and example](https://github.com/NSEvent/xbox-controller-mapper/tree/v2.12.4/docs/controller-layouts)
+- **Native gamepad input for standalone games.** List game executable paths in `~/.config/controllerkeys/native-controller-paths.txt` and restart ControllerKeys to pause desktop mappings while those games have focus. You can also link a game to its launcher’s profile. [Setup instructions](https://github.com/NSEvent/xbox-controller-mapper/blob/v2.12.4/README.md)
 
 ### Changed
 
-- **Separate editing and active profiles.** Select a profile in the sidebar to edit it while the current profile keeps handling controller input. Use the toolbar’s **Active** menu to switch which profile is running. Linked apps and controllers can still activate their assigned profiles.
+- **Separate editing and active profiles.** Select a profile in the sidebar to edit it while the current profile keeps handling input. Use the toolbar’s **Active** menu to switch the running profile or choose **Edit Active Profile** to follow it.
 
 ### Fixed
 
-- **Profile editing.** Gesture and touchpad drafts stay with the profile they were opened for. Activating a profile preserves its latest saved mappings.
+- **Profile editing.** Gesture and touchpad drafts, input capture, MIDI conflicts and binding recommendations stay with the selected profile. Activating a profile preserves its latest saved mappings, and empty profiles stay empty after reopening.
+- **Joystick input.** Slight drift in one direction no longer keeps mappings paused after a game or preview when the opposite direction has a smaller deadzone.
 
 ## [2.12.3] - 2026-12-08
 
