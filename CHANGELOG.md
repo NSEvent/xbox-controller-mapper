@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Folder entries for native gamepad input.** In `~/.config/controllerkeys/native-controller-paths.txt`, a line that ends in `/` covers every program inside that folder. Use it for emulators that start each game as its own program, such as SharpEmu, so new games pause desktop mappings without a new line. An exact path line still takes precedence.
+
 ## [2.12.4] - 2026-12-14
 
 ### Added

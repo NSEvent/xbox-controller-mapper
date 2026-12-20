@@ -11,6 +11,8 @@ class AppMonitor: ObservableObject {
 	@Published private(set) var nativeControllerFocused = false
 	private var nativeControllerPaths = Set<String>()
 	private var launcherIDs = [String: String]()
+	/// Folder entries (lines ending in "/"), longest first so the most specific folder wins.
+	private var nativeControllerFolders: [(prefix: String, launcherID: String?)] = []
 
     private var cancellables = Set<AnyCancellable>()
 	private var appInfoCache: [String: AppInfo] = [:]
@@ -21,6 +23,8 @@ class AppMonitor: ObservableObject {
 	init(observesWorkspace: Bool = true, configDirectory: URL? = nil) {
 		// Standalone game executables may have no bundle ID. Match only paths the
 		// user opted into, never an unrelated process with the same filename.
+		// A line ending in "/" opts in every executable beneath that folder, for
+		// emulators that start each game as its own program.
 		let directory = ProfileConfigPathResolver.resolve(
 			fileManager: .default, configDirectoryOverride: configDirectory
 		).configDirectory
@@ -29,11 +33,16 @@ class AppMonitor: ObservableObject {
 		for line in contents.split(whereSeparator: \.isNewline) {
 			let fields = line.split(separator: "\t", maxSplits: 1, omittingEmptySubsequences: false)
 			guard let path = fields.first, !path.isEmpty else { continue }
-			nativeControllerPaths.insert(String(path))
-			if fields.count == 2, !fields[1].isEmpty {
-				launcherIDs[String(path)] = String(fields[1])
+			let launcherID = fields.count == 2 && !fields[1].isEmpty ? String(fields[1]) : nil
+			if path.hasSuffix("/") {
+				guard path.count > 1 else { continue }  // "/" alone would match every process.
+				nativeControllerFolders.append((String(path), launcherID))
+				continue
 			}
+			nativeControllerPaths.insert(String(path))
+			if let launcherID { launcherIDs[String(path)] = launcherID }
 		}
+		nativeControllerFolders.sort { $0.prefix.count > $1.prefix.count }
         guard observesWorkspace else { return }
         setupNotifications()
         updateFrontmostApp()
@@ -64,11 +73,22 @@ class AppMonitor: ObservableObject {
     }
 
 	func updateNativeControllerFocus(executableURL: URL?, bundleID: String? = nil) {
-		let focused = executableURL.map { nativeControllerPaths.contains($0.path) } ?? false
+		let match = nativeControllerMatch(for: executableURL)
+		let focused = match != nil
 		// Keep output muted throughout both profile transitions.
 		if focused && !nativeControllerFocused { nativeControllerFocused = true }
-		frontmostBundleId = executableURL.flatMap { launcherIDs[$0.path] } ?? bundleID
+		frontmostBundleId = match?.launcherID ?? bundleID
 		if !focused && nativeControllerFocused { nativeControllerFocused = false }
+	}
+
+	private struct NativeControllerMatch { let launcherID: String? }
+
+	/// An exact path line wins over folder lines; among folders the longest prefix wins.
+	private func nativeControllerMatch(for executableURL: URL?) -> NativeControllerMatch? {
+		guard let path = executableURL?.path else { return nil }
+		if nativeControllerPaths.contains(path) { return NativeControllerMatch(launcherID: launcherIDs[path]) }
+		guard let folder = nativeControllerFolders.first(where: { path.hasPrefix($0.prefix) }) else { return nil }
+		return NativeControllerMatch(launcherID: folder.launcherID)
 	}
 
     /// Gets a list of all running applications (for UI picker)

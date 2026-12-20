@@ -114,6 +114,47 @@ final class PhysicalInputCaptureSessionTests: MappingEngineTestCase {
 		XCTAssertFalse(engine.isEnabled)
 	}
 
+	func testNativeControllerFolderEntryMatchesEveryExecutableBeneathIt() throws {
+		// Emulators such as SharpEmu start each game as its own program under one folder.
+		let lines = [
+			"/Games/Emulator/\torg.example.emulator",
+			"/Games/Emulator/launchers/\torg.example.launchers",
+			"/Games/Emulator/launchers/Special/game\torg.example.special",
+			"/Games/Plain/",
+			"/",
+		]
+		try (lines.joined(separator: "\n") + "\n").write(
+			to: testConfigDirectory.appendingPathComponent("native-controller-paths.txt"),
+			atomically: true, encoding: .utf8)
+		let monitor = AppMonitor(observesWorkspace: false, configDirectory: testConfigDirectory)
+
+		// Longest folder wins, including for games created after ControllerKeys started.
+		monitor.updateNativeControllerFocus(executableURL: URL(fileURLWithPath: "/Games/Emulator/launchers/PPSA01/Some Game™"))
+		XCTAssertTrue(monitor.nativeControllerFocused)
+		XCTAssertEqual(monitor.frontmostBundleId, "org.example.launchers")
+		monitor.updateNativeControllerFocus(executableURL: URL(fileURLWithPath: "/Games/Emulator/Emulator.app/Contents/MacOS/emu"))
+		XCTAssertTrue(monitor.nativeControllerFocused)
+		XCTAssertEqual(monitor.frontmostBundleId, "org.example.emulator")
+
+		// An exact line keeps its own launcher ID.
+		monitor.updateNativeControllerFocus(executableURL: URL(fileURLWithPath: "/Games/Emulator/launchers/Special/game"))
+		XCTAssertEqual(monitor.frontmostBundleId, "org.example.special")
+
+		// A folder without a launcher ID mutes output and keeps the app's own bundle ID.
+		monitor.updateNativeControllerFocus(executableURL: URL(fileURLWithPath: "/Games/Plain/game"), bundleID: "org.example.plain")
+		XCTAssertTrue(monitor.nativeControllerFocused)
+		XCTAssertEqual(monitor.frontmostBundleId, "org.example.plain")
+
+		// Matching respects folder boundaries, and a bare "/" never matches everything.
+		monitor.updateNativeControllerFocus(executableURL: URL(fileURLWithPath: "/Games/Emulator2/game"), bundleID: "org.example.other")
+		XCTAssertFalse(monitor.nativeControllerFocused)
+		XCTAssertEqual(monitor.frontmostBundleId, "org.example.other")
+		monitor.updateNativeControllerFocus(executableURL: URL(fileURLWithPath: "/Games/Emulator"))
+		XCTAssertFalse(monitor.nativeControllerFocused)
+		monitor.updateNativeControllerFocus(executableURL: URL(fileURLWithPath: "/Applications/Finder.app/Contents/MacOS/Finder"))
+		XCTAssertFalse(monitor.nativeControllerFocused)
+	}
+
 	func testPhysicalCaptureSuppressesMappedOutputAndWaitsForRelease() async {
 		profileManager.setActiveProfile(Profile(name: "Capture", buttonMappings: [.a: KeyMapping(keyCode: 0)]))
 		controllerService.isConnected = true
