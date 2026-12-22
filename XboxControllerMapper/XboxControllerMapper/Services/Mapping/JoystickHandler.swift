@@ -594,10 +594,9 @@ extension MappingEngine {
         state.currentMultiplier += Config.focusMultiplierSmoothingAlpha * (targetMultiplier - state.currentMultiplier)
 
         let scale = acceleratedMagnitude * state.currentMultiplier / magnitude
-        let dx = stick.x * scale
-        var dy = stick.y * scale
-
-        dy = tuning.invertMouseY ? dy : -dy
+		let oriented = tuning.mouseOrientation.orient(stick)
+		let dx = oriented.x * scale
+		let dy = (tuning.invertMouseY ? oriented.y : -oriented.y) * scale
 
         inputSimulator.moveMouse(dx: dx, dy: dy)
         usageStatsService?.recordJoystickMouseDistance(dx: Double(dx), dy: Double(dy))

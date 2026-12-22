@@ -24,6 +24,31 @@ enum JoystickCurves {
     }
 }
 
+/// Mouse direction is independent of scrolling, gyro, and custom directions.
+enum MouseStickOrientation: String, Codable, CaseIterable, Sendable {
+	case standard, swapXY, topFacingLeft, topFacingRight
+
+	var displayName: String {
+		switch self {
+		case .standard: return String(localized: "Standard")
+		case .swapXY: return String(localized: "Swap X and Y")
+		case .topFacingLeft: return String(localized: "Top edge facing left")
+		case .topFacingRight: return String(localized: "Top edge facing right")
+		}
+	}
+
+	/// Stick coordinates have positive Y up. A quarter turn needs a sign
+	/// change as well as an axis swap, before conversion to screen coordinates.
+	nonisolated func orient(_ point: CGPoint) -> CGPoint {
+		switch self {
+		case .standard: return point
+		case .swapXY: return CGPoint(x: point.y, y: point.x)
+		case .topFacingLeft: return CGPoint(x: -point.y, y: point.x)
+		case .topFacingRight: return CGPoint(x: point.y, y: -point.x)
+		}
+	}
+}
+
 /// Tuning for a single analog stick. Each physical stick (left/right) owns an
 /// independent copy, so the two sticks can have different sensitivity,
 /// acceleration, and deadzone even when both drive the mouse.
@@ -46,6 +71,7 @@ struct StickTuning: Codable, Equatable {
     var mouseAcceleration: Double
     var mouseDeadzone: Double
     var invertMouseY: Bool
+	var mouseOrientation: MouseStickOrientation
 
     // MARK: Scroll-mode knobs
     var scrollSensitivity: Double
@@ -72,6 +98,7 @@ struct StickTuning: Codable, Equatable {
         mouseAcceleration: Double = 0.5,
         mouseDeadzone: Double = 0.15,
         invertMouseY: Bool = false,
+		mouseOrientation: MouseStickOrientation = .standard,
         scrollSensitivity: Double = 0.5,
         scrollAcceleration: Double = 0.5,
         scrollDeadzone: Double = 0.15,
@@ -87,6 +114,7 @@ struct StickTuning: Codable, Equatable {
         self.mouseAcceleration = mouseAcceleration
         self.mouseDeadzone = mouseDeadzone
         self.invertMouseY = invertMouseY
+		self.mouseOrientation = mouseOrientation
         self.scrollSensitivity = scrollSensitivity
         self.scrollAcceleration = scrollAcceleration
         self.scrollDeadzone = scrollDeadzone
@@ -130,7 +158,7 @@ struct StickTuning: Codable, Equatable {
     enum CodingKeys: String, CodingKey {
 		case outerRange
         case mode
-        case mouseSensitivity, mouseAcceleration, mouseDeadzone, invertMouseY
+		case mouseSensitivity, mouseAcceleration, mouseDeadzone, invertMouseY, mouseOrientation
 		case scrollSensitivity, scrollAcceleration, scrollDeadzone, invertScrollX, invertScrollY
 		case customDirectionLayout, customHorizontalSliceSize, customVerticalSliceSize, customDeadzone, cardinalDeadzones
     }
@@ -144,6 +172,7 @@ struct StickTuning: Codable, Equatable {
         mouseAcceleration = try container.decode(.mouseAcceleration, default: 0.5, clampedTo: unit)
         mouseDeadzone = try container.decode(.mouseDeadzone, default: 0.15, clampedTo: 0.0...0.99)
         invertMouseY = try container.decode(.invertMouseY, default: false)
+		mouseOrientation = try container.decodeLenient(.mouseOrientation, default: .standard)
         scrollSensitivity = try container.decode(.scrollSensitivity, default: 0.5, clampedTo: unit)
         scrollAcceleration = try container.decode(.scrollAcceleration, default: 0.5, clampedTo: unit)
         scrollDeadzone = try container.decode(.scrollDeadzone, default: 0.15, clampedTo: 0.0...0.99)
@@ -175,6 +204,7 @@ struct StickTuningOverride: Codable, Equatable {
     var mouseAcceleration: Double?
     var mouseDeadzone: Double?
     var invertMouseY: Bool?
+	var mouseOrientation: MouseStickOrientation?
     var scrollSensitivity: Double?
     var scrollAcceleration: Double?
     var scrollDeadzone: Double?
@@ -187,7 +217,7 @@ struct StickTuningOverride: Codable, Equatable {
 
     /// True when nothing is overridden — the layer fully inherits the base stick.
     var isEmpty: Bool {
-        mode == nil &&
+		mode == nil && mouseOrientation == nil &&
             mouseSensitivity == nil && mouseAcceleration == nil && mouseDeadzone == nil && invertMouseY == nil &&
 			scrollSensitivity == nil && scrollAcceleration == nil && scrollDeadzone == nil &&
 			invertScrollX == nil && invertScrollY == nil &&
@@ -203,6 +233,7 @@ struct StickTuningOverride: Codable, Equatable {
         if let mouseAcceleration { t.mouseAcceleration = mouseAcceleration }
         if let mouseDeadzone { t.mouseDeadzone = mouseDeadzone }
         if let invertMouseY { t.invertMouseY = invertMouseY }
+		if let mouseOrientation { t.mouseOrientation = mouseOrientation }
         if let scrollSensitivity { t.scrollSensitivity = scrollSensitivity }
         if let scrollAcceleration { t.scrollAcceleration = scrollAcceleration }
         if let scrollDeadzone { t.scrollDeadzone = scrollDeadzone }
@@ -219,7 +250,7 @@ struct StickTuningOverride: Codable, Equatable {
 
     enum CodingKeys: String, CodingKey {
         case mode
-        case mouseSensitivity, mouseAcceleration, mouseDeadzone, invertMouseY
+		case mouseSensitivity, mouseAcceleration, mouseDeadzone, invertMouseY, mouseOrientation
 		case scrollSensitivity, scrollAcceleration, scrollDeadzone, invertScrollX, invertScrollY
 		case customDirectionLayout, customHorizontalSliceSize, customVerticalSliceSize, customDeadzone
     }
@@ -230,6 +261,7 @@ struct StickTuningOverride: Codable, Equatable {
         mouseAcceleration: Double? = nil,
         mouseDeadzone: Double? = nil,
         invertMouseY: Bool? = nil,
+		mouseOrientation: MouseStickOrientation? = nil,
         scrollSensitivity: Double? = nil,
         scrollAcceleration: Double? = nil,
         scrollDeadzone: Double? = nil,
@@ -245,6 +277,7 @@ struct StickTuningOverride: Codable, Equatable {
         self.mouseAcceleration = mouseAcceleration
         self.mouseDeadzone = mouseDeadzone
         self.invertMouseY = invertMouseY
+		self.mouseOrientation = mouseOrientation
         self.scrollSensitivity = scrollSensitivity
         self.scrollAcceleration = scrollAcceleration
         self.scrollDeadzone = scrollDeadzone
@@ -265,6 +298,7 @@ struct StickTuningOverride: Codable, Equatable {
         mouseAcceleration = try container.decodeIfPresent(Double.self, forKey: .mouseAcceleration)
         mouseDeadzone = try container.decodeIfPresent(Double.self, forKey: .mouseDeadzone)
         invertMouseY = try container.decodeIfPresent(Bool.self, forKey: .invertMouseY)
+		mouseOrientation = try container.decodeLenient(.mouseOrientation)
         scrollSensitivity = try container.decodeIfPresent(Double.self, forKey: .scrollSensitivity)
         scrollAcceleration = try container.decodeIfPresent(Double.self, forKey: .scrollAcceleration)
         scrollDeadzone = try container.decodeIfPresent(Double.self, forKey: .scrollDeadzone)
@@ -283,6 +317,7 @@ struct StickTuningOverride: Codable, Equatable {
         try container.encodeIfPresent(mouseAcceleration, forKey: .mouseAcceleration)
         try container.encodeIfPresent(mouseDeadzone, forKey: .mouseDeadzone)
         try container.encodeIfPresent(invertMouseY, forKey: .invertMouseY)
+		try container.encodeIfPresent(mouseOrientation, forKey: .mouseOrientation)
         try container.encodeIfPresent(scrollSensitivity, forKey: .scrollSensitivity)
         try container.encodeIfPresent(scrollAcceleration, forKey: .scrollAcceleration)
         try container.encodeIfPresent(scrollDeadzone, forKey: .scrollDeadzone)

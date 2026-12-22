@@ -23,6 +23,35 @@ final class PerStickTuningTests: XCTestCase {
         )
     }
 
+	func testMouseOrientationRoundTripAndLayerInheritance() throws {
+		var settings = JoystickSettings()
+		settings.leftStick.mouseOrientation = .topFacingLeft
+		settings.rightStick.mode = .mouse
+		settings.rightStick.mouseOrientation = .topFacingRight
+
+		let data = try JSONEncoder().encode(settings)
+		let decoded = try JSONDecoder().decode(JoystickSettings.self, from: data)
+		XCTAssertEqual(decoded.leftStick.mouseOrientation, .topFacingLeft)
+		XCTAssertEqual(decoded.rightStick.mouseOrientation, .topFacingRight)
+
+		let layer = StickTuningOverride(mouseOrientation: .swapXY)
+		XCTAssertFalse(layer.isEmpty)
+		let savedLayer = try JSONEncoder().encode(layer)
+		let reloaded = try JSONDecoder().decode(StickTuningOverride.self, from: savedLayer)
+		XCTAssertEqual(reloaded.applied(to: decoded.leftStick).mouseOrientation, .swapXY)
+		XCTAssertEqual(StickTuningOverride().applied(to: decoded.leftStick).mouseOrientation, .topFacingLeft)
+	}
+
+	func testMissingAndUnknownMouseOrientationKeepExistingDirections() throws {
+		for json in [#"{"invertMouseY":true}"#, #"{"invertMouseY":true,"mouseOrientation":"future"}"#] {
+			let tuning = try JSONDecoder().decode(StickTuning.self, from: Data(json.utf8))
+			XCTAssertTrue(tuning.invertMouseY)
+			XCTAssertEqual(tuning.mouseOrientation, .standard)
+			let layer = try JSONDecoder().decode(StickTuningOverride.self, from: Data(json.utf8))
+			XCTAssertNil(layer.mouseOrientation)
+		}
+	}
+
     /// A legacy config (shared function-keyed fields) fans the same mouse/scroll values
     /// into BOTH sticks, preserving the old behavior while becoming independently editable.
     func testLegacyConfigMigratesIntoBothSticks() throws {

@@ -83,7 +83,8 @@ extension ConfigurationOverviewBuilder {
 	private static func stickDetail(_ tuning: StickTuning) -> String {
 		switch tuning.mode {
 		case .mouse:
-			return String(format: String(localized: "Sensitivity %.0f%% · acceleration %.0f%% · deadzone %.0f%%"), tuning.mouseSensitivity * 100, tuning.mouseAcceleration * 100, tuning.mouseDeadzone * 100)
+			let response = String(format: String(localized: "Sensitivity %.0f%% · acceleration %.0f%% · deadzone %.0f%%"), tuning.mouseSensitivity * 100, tuning.mouseAcceleration * 100, tuning.mouseDeadzone * 100)
+			return tuning.mouseOrientation == .standard ? response : "\(tuning.mouseOrientation.displayName) · \(response)"
 		case .scroll:
 			return String(format: String(localized: "Sensitivity %.0f%% · acceleration %.0f%% · deadzone %.0f%%"), tuning.scrollSensitivity * 100, tuning.scrollAcceleration * 100, tuning.scrollDeadzone * 100)
 		case .custom:
@@ -100,6 +101,7 @@ extension ConfigurationOverviewBuilder {
 			tuning.mouseAcceleration != nil,
 			tuning.mouseDeadzone != nil,
 			tuning.invertMouseY != nil,
+			tuning.mouseOrientation != nil,
 			tuning.scrollSensitivity != nil,
 			tuning.scrollAcceleration != nil,
 			tuning.scrollDeadzone != nil,

@@ -46,6 +46,8 @@ struct JoystickSettingsView: View {
                     .foregroundStyle(.secondary)
 
                 if settings.leftStick.mode == .mouse {
+					mouseOrientationPicker(side: .left)
+
                     SliderRow(
                         label: "Sensitivity",
                         value: Binding(
@@ -254,6 +256,8 @@ struct JoystickSettingsView: View {
                     .foregroundStyle(.secondary)
 
                 if settings.rightStick.mode == .mouse {
+					mouseOrientationPicker(side: .right)
+
                     SliderRow(
                         label: "Sensitivity",
                         value: Binding(
@@ -467,6 +471,15 @@ struct JoystickSettingsView: View {
 
             switch effectiveMode {
             case .mouse:
+				Picker("Mouse Orientation", selection: Binding(
+					get: { override?.mouseOrientation },
+					set: { profileManager.setLayerStickOverride(\.mouseOrientation, $0, side: side, layerId: layer.id, in: profileManager.editingProfile) }
+				)) {
+					Text("Inherit (\(base.mouseOrientation.displayName))").tag(MouseStickOrientation?.none)
+					ForEach(MouseStickOrientation.allCases, id: \.self) { orientation in
+						Text(orientation.displayName).tag(orientation as MouseStickOrientation?)
+					}
+				}
                 layerOverrideSlider("Sensitivity", side: side, layer: layer, keyPath: \.mouseSensitivity, base: base.mouseSensitivity, range: 0...1)
                 layerOverrideSlider("Acceleration", side: side, layer: layer, keyPath: \.mouseAcceleration, base: base.mouseAcceleration, range: 0...1)
                 layerOverrideSlider("Deadzone", side: side, layer: layer, keyPath: \.mouseDeadzone, base: base.mouseDeadzone, range: 0...0.5)
@@ -576,6 +589,23 @@ struct JoystickSettingsView: View {
             )
         }
     }
+
+	private func mouseOrientationPicker(side: JoystickSide) -> some View {
+		Picker("Mouse Orientation", selection: Binding(
+			get: { settings.stick(side).mouseOrientation },
+			set: {
+				switch side {
+				case .left: updateSettings(\.leftStick.mouseOrientation, $0)
+				case .right: updateSettings(\.rightStick.mouseOrientation, $0)
+				}
+			}
+		)) {
+			ForEach(MouseStickOrientation.allCases, id: \.self) { orientation in
+				Text(orientation.displayName).tag(orientation)
+			}
+		}
+		.help("For a sideways controller, choose where its top edge points. Swap X and Y exchanges the axes without reversing either one.")
+	}
 
     @ViewBuilder
     private func scrollDirectionControls(side: JoystickSide) -> some View {

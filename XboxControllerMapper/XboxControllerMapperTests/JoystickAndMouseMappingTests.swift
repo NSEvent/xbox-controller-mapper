@@ -28,6 +28,34 @@ final class JoystickAndMouseMappingTests: MappingEngineTestCase {
         }
     }
 
+	@MainActor
+	func testMouseOrientationTransformsOnlyCursorMovement() {
+		// Unit vector and minimum sensitivity yield exactly two points of travel.
+		let stick = CGPoint(x: 0.8, y: 0.6)
+		let cases: [(MouseStickOrientation, Bool, CGFloat, CGFloat)] = [
+			(.standard, false, 1.6, -1.2),
+			(.swapXY, false, 1.2, -1.6),
+			(.swapXY, true, 1.2, 1.6),
+			(.topFacingLeft, false, -1.2, -1.6),
+			(.topFacingRight, false, 1.2, 1.6)
+		]
+		for (orientation, invertY, expectedX, expectedY) in cases {
+			let tuning = StickTuning(mode: .mouse, mouseSensitivity: 0,
+				invertMouseY: invertY, mouseOrientation: orientation)
+			mockInputSimulator.clearEvents()
+			mappingEngine.state.lock.withLock {
+				mappingEngine.state.currentMultiplier = 0
+				mappingEngine.processMouseMovement(stick, tuning: tuning, settings: JoystickSettings(),
+					analogPrecisionMultiplier: 1, now: CFAbsoluteTimeGetCurrent())
+			}
+			guard case .moveMouse(let dx, let dy)? = mockInputSimulator.events.last else {
+				return XCTFail("Expected a cursor movement")
+			}
+			XCTAssertEqual(dx, expectedX, accuracy: 0.0001)
+			XCTAssertEqual(dy, expectedY, accuracy: 0.0001)
+		}
+	}
+
 	func testAnalogPrecisionTriggerScalesJoystickMouseMovement() async throws {
 		await MainActor.run {
 			var settings = JoystickSettings()
@@ -199,6 +227,8 @@ final class JoystickAndMouseMappingTests: MappingEngineTestCase {
 			tuning.scrollSensitivity = 0
 			tuning.scrollAcceleration = 0
 			tuning.scrollDeadzone = 0
+			// A saved mouse orientation must not rotate a stick switched to Scroll.
+			tuning.mouseOrientation = .topFacingLeft
 			tuning.invertScrollX = testCase.invertX
 			tuning.invertScrollY = testCase.invertY
 
