@@ -1907,8 +1907,8 @@ class ControllerService: ObservableObject {
 	}
 
     nonisolated func resetTouchpadStateLocked() {
-        storage.ds4TouchReportTime = nil
-        storage.ds4TouchClickHeld = false
+		storage.ds4TouchReportTime = nil
+		storage.ds4TouchClickHeld = false
 		storage.dualSenseTouchpadContactCount = nil
 		storage.dualSenseTouchpadContactTime = 0
         storage.isTouchpadTouching = false
@@ -2187,13 +2187,7 @@ class ControllerService: ObservableObject {
 			guard self.prepareGameControllerInput(from: controller, meaningful: meaningful) else { return }
 			// Check at delivery time, after any active controller switch. A
 			// queued framework echo must not replay a raw quadrant action.
-			guard !self.storage.lock.withLock({
-				guard self.storage.isDualShock, let time = self.storage.ds4TouchReportTime else { return false }
-				if CFAbsoluteTimeGetCurrent() - time < 0.1 { return true }
-				self.storage.ds4TouchReportTime = nil
-				self.storage.ds4TouchClickHeld = false
-				return false
-			}) else { return }
+			guard !self.usesRawDS4Touchpad(now: CFAbsoluteTimeGetCurrent()) else { return }
 			update(self)
 		}
 	}

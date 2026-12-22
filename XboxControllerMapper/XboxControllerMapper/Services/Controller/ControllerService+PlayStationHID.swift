@@ -64,7 +64,7 @@ extension ControllerService {
     /// Size of the HID input report buffer. Used for both allocation and callback registration.
     private static let hidReportBufferSize = 100
 
-    func setupPlayStationHIDMonitoring() {
+	func setupPlayStationHIDMonitoring(retryMissingDS4: Bool = true) {
         // Guard: if already monitoring, clean up first to avoid leaking the old manager/buffer/context.
         // This handles rapid controllerConnected() calls safely.
         if hidManager != nil || !psHIDRegistrations.isEmpty {
@@ -135,6 +135,17 @@ extension ControllerService {
         for device in callbackDevices {
             setupHIDDeviceCallback(device)
         }
+		// GameController can report a connection before the Bluetooth HID
+		// interface appears in the manager's initial snapshot. Retry once,
+		// only while the original manager and active controller still match.
+		if retryMissingDS4, devices.isEmpty, threadSafeIsDualShock, let controller = connectedController {
+			DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self, weak controller] in
+				guard let self, let controller, self.connectedController === controller,
+					  self.hidManager === manager, self.threadSafeIsDualShock else { return }
+				self.setupPlayStationHIDMonitoring(retryMissingDS4: false)
+				if self.hidDevice != nil { self.startKeepAliveTimer() }
+			}
+		}
 		scheduleDS4LEDRecovery(reason: "HID ready")
     }
 
@@ -279,6 +290,7 @@ extension ControllerService {
         // stateful pipeline (gyro-bias calibration) so it stays handler-side.
         if isDualShockController {
             if reportID == 0x11 && length >= 10 {
+				handleDS4BluetoothTouchpad(UnsafePointer(report), length: length)
                 parseDualShock4Motion(report: report, length: length, isBluetooth: true)
             } else if reportID == 0x01 && length >= 8 {
                 parseDualShock4Motion(report: report, length: length, isBluetooth: false)
