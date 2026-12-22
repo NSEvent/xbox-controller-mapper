@@ -313,9 +313,8 @@ struct ButtonIconView: View {
                 Text(button.shortLabel(forEightBitDo: true))
                     .font(.system(size: fontSize, weight: .bold, design: .rounded))
                     .foregroundColor(.white.opacity(0.95))
-            } else if isEightBitDo && (button == .view || button == .menu) {
-                // 8BitDo Select/Start are printed as minus/plus, matching the minimap.
-                Image(systemName: button == .view ? "minus" : "plus")
+			} else if isEightBitDo, let glyph = button.eightBitDoSystemGlyph {
+				Image(systemName: glyph)
                     .font(.system(size: fontSize, weight: .bold))
                     .foregroundColor(.white.opacity(0.95))
             } else if isSteamController && button == .xbox {

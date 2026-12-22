@@ -21,6 +21,16 @@ extension ControllerButton {
 		}
 	}
 
+	/// Printed controls shared by the small 8BitDo minimap and mapping rows.
+	var eightBitDoSystemGlyph: String? {
+		switch self {
+		case .view: return "minus"
+		case .menu: return "plus"
+		case .share: return "star.fill"
+		default: return nil
+		}
+	}
+
 	/// SF Symbol name for Apple TV/Siri Remote controls.
 	func systemImageName(forAppleTVRemote isAppleTVRemote: Bool) -> String? {
 		guard isAppleTVRemote else { return systemImageName }

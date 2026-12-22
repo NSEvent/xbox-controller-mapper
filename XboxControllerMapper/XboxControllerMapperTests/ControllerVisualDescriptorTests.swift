@@ -2,20 +2,44 @@ import XCTest
 @testable import ControllerKeys
 
 final class ControllerVisualDescriptorTests: XCTestCase {
-	func testMicroStarAvailabilityFollowsSwitchConnectionNotOnlyPreviewShape() {
+	@MainActor
+	func testDisconnectedMicroKeepsTheSwitchModeStarEditable() {
+		let service = ControllerService(enableHardwareMonitoring: false)
+		defer { service.cleanup() }
+		XCTAssertFalse(service.isConnected)
+		let pinned = ControllerVisualDescriptor.resolved(previewLayout: .eightBitDoMicro, using: service)
+		XCTAssertTrue(pinned.eightBitDoStarIsCapture)
+		XCTAssertTrue(pinned.supportedButtons.contains(.share))
+		XCTAssertEqual(pinned.leftSystemButtons, [.view, .share])
+		XCTAssertEqual(pinned.rightSystemButtons, [.menu, .xbox])
+		XCTAssertEqual(pinned.buttonLabel(.share), "Star")
+		XCTAssertEqual(ControllerButton.share.eightBitDoSystemGlyph, "star.fill")
+		XCTAssertEqual(ControllerButton.share.systemImageName, "square.and.arrow.up")
+
+		service.storage.lock.withLock {
+			service.storage.clearControllerTypeFlagsLocked()
+			service.storage.eightBitDoModel = .micro
+		}
+		let remembered = ControllerVisualDescriptor.resolved(previewLayout: .active, using: service)
+		XCTAssertEqual(remembered, pinned)
+	}
+
+	func testMicroStarFollowsPhysicalLayoutAndLiveConnectionMode() {
 		let switchMode = ControllerPresentationState(controllerType: .nintendo(.unknown), eightBitDoModel: nil)
 		let dinputMode = ControllerPresentationState(controllerType: .xbox, eightBitDoModel: .micro)
 		let switchPreview = ControllerVisualDescriptor.resolved(previewLayout: .eightBitDoMicro, presentationState: switchMode)
 		XCTAssertTrue(switchPreview.eightBitDoStarIsCapture)
 		XCTAssertTrue(switchPreview.supportedButtons.contains(.share))
-		XCTAssertTrue(switchPreview.rightSystemButtons.contains(.share))
+		XCTAssertEqual(switchPreview.leftSystemButtons, [.view, .share])
+		XCTAssertEqual(switchPreview.rightSystemButtons, [.menu, .xbox])
 		let dinputPreview = ControllerVisualDescriptor.resolved(previewLayout: .eightBitDoMicro, presentationState: dinputMode)
 		XCTAssertFalse(dinputPreview.eightBitDoStarIsCapture)
 		XCTAssertFalse(dinputPreview.supportedButtons.contains(.share))
-		XCTAssertFalse(dinputPreview.rightSystemButtons.contains(.share))
-		XCTAssertFalse(ControllerVisualDescriptor.concrete(for: .eightBitDoMicro)!.eightBitDoStarIsCapture)
+		XCTAssertEqual(dinputPreview.leftSystemButtons, [.view])
+		XCTAssertEqual(dinputPreview.rightSystemButtons, [.menu, .xbox])
 		XCTAssertFalse(ControllerVisualDescriptor.resolved(previewLayout: .eightBitDoZero2, presentationState: switchMode).supportedButtons.contains(.share))
 	}
+
 	func testConcretePreviewLayoutsResolveExpectedFamilies() {
 		let expected: [ControllerPreviewLayout: ControllerVisualFamily] = [
 			.xbox: .xbox,
@@ -145,7 +169,7 @@ final class ControllerVisualDescriptorTests: XCTestCase {
 		let micro = ControllerVisualDescriptor(family: .eightBitDo(.micro))
 		XCTAssertTrue(micro.isStickless)
 		XCTAssertTrue(micro.hasTriggers)
-		XCTAssertEqual(micro.leftSystemButtons, [.view, .xbox])
+		XCTAssertEqual(micro.leftSystemButtons, [.view])
 
 		let lite2 = ControllerVisualDescriptor(family: .eightBitDo(.lite2))
 		XCTAssertFalse(lite2.isStickless)

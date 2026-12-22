@@ -1591,17 +1591,13 @@ struct ControllerAnalogOverlay: View {
 
     /// Glyph shown inside a system button circle, adapted per controller.
     private func miniCircleGlyph(for button: ControllerButton) -> String? {
-        let usesNintendoGlyphs = isNintendo || eightBitDoModel != nil
-        switch button {
-        case .view:
-            return usesNintendoGlyphs ? "minus" : "rectangle.on.rectangle"
-        case .menu:
-            return usesNintendoGlyphs ? "plus" : "line.3.horizontal"
-        case .share:
-            return eightBitDoModel != nil ? "star.fill" : "square.and.arrow.up"
-        default:
-            return nil
-        }
+		if eightBitDoModel != nil { return button.eightBitDoSystemGlyph }
+		switch button {
+		case .view: return isNintendo ? "minus" : "rectangle.on.rectangle"
+		case .menu: return isNintendo ? "plus" : "line.3.horizontal"
+		case .share: return "square.and.arrow.up"
+		default: return nil
+		}
     }
 
     private func miniCircle(_ button: ControllerButton, size: CGFloat, interactive: Bool = true) -> some View {

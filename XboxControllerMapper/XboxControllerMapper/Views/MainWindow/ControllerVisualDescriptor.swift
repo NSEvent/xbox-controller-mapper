@@ -38,8 +38,8 @@ enum ControllerVisualFamily: Equatable {
 
 struct ControllerVisualDescriptor: Equatable {
 	let family: ControllerVisualFamily
-	/// A Micro preview may represent a Switch-mode controller. Its Star uses
-	/// the Nintendo Capture mapping; D-input's firmware Turbo key emits none.
+	/// Star uses the Nintendo Capture binding in Switch mode. Keep it
+	/// editable offline, but D-input firmware consumes the live Turbo key.
 	var eightBitDoStarIsCapture: Bool = false
 	/// The connected numbered-button device. Nil (previews, no device)
 	/// shows all 32 buttons, a stick and a d-pad on the numbered layouts.
@@ -375,6 +375,7 @@ struct ControllerVisualDescriptor: Equatable {
 	var leftSystemButtons: [ControllerButton] {
 		if isAuxiliaryInputDevice || usesNumberedButtons { return [] }
 		if let joyConLayout { return joyConLayout.includes(.left) ? [.view, .share] : [] }
+		if eightBitDoModel == .micro { return eightBitDoStarIsCapture ? [.view, .share] : [.view] }
 		var buttons: [ControllerButton] = [.view]
 		if eightBitDoModel != .zero2 {
 			buttons.append(.xbox)
@@ -389,8 +390,8 @@ struct ControllerVisualDescriptor: Equatable {
 		var buttons: [ControllerButton] = [.menu]
 		if isDualSense {
 			buttons.append(.micMute)
-		} else if eightBitDoStarIsCapture {
-			buttons.append(.share)
+		} else if eightBitDoModel == .micro {
+			buttons.append(.xbox)
 		} else if !isDualShock && (!isXboxElite || isSteamController) && eightBitDoModel == nil {
 			buttons.append(.share)
 		}
@@ -437,7 +438,7 @@ extension ControllerVisualDescriptor {
 		case .eightBitDoZero2:
 			return ControllerVisualDescriptor(family: .eightBitDo(.zero2))
 		case .eightBitDoMicro:
-			return ControllerVisualDescriptor(family: .eightBitDo(.micro))
+			return ControllerVisualDescriptor(family: .eightBitDo(.micro), eightBitDoStarIsCapture: true)
 		case .eightBitDoLite2:
 			return ControllerVisualDescriptor(family: .eightBitDo(.lite2))
 		case .eightBitDoLiteSE:
@@ -521,7 +522,7 @@ extension ControllerVisualDescriptor {
 	}
 
 	static func active(using service: ControllerService) -> ControllerVisualDescriptor {
-		active(
+		var descriptor = active(
 			from: service.threadSafeControllerPresentationState,
 			ouraRingIsActive: service.isOuraRingActiveInputSource,
 			beamdeskHandsAreActive: service.isBeamdeskHandsActiveInputSource,
@@ -532,6 +533,11 @@ extension ControllerVisualDescriptor {
 			mxMasterIsActive: service.isMXMasterActiveInputSource,
 			surfaceDialIsActive: service.isSurfaceDialActiveInputSource
 		)
+		// The active layout can retain the last Micro after disconnect.
+		if !service.isConnected && descriptor.eightBitDoModel == .micro {
+			descriptor.eightBitDoStarIsCapture = true
+		}
+		return descriptor
 	}
 
 	static func active(
