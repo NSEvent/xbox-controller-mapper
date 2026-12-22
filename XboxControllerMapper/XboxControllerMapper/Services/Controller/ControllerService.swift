@@ -171,6 +171,11 @@ final class ControllerStorage: @unchecked Sendable {
     var pendingReleases: [ControllerButton: TimeInterval] = [:]
 	var capturedPressTimes: [ControllerButton: CFAbsoluteTime] = [:]
 	var pendingReleaseTimes: [ControllerButton: CFAbsoluteTime] = [:]
+	// Serialize edge delivery across HID callbacks and the chord timer. The
+	// storage lock must be released before invoking any event subscribers.
+	let buttonDeliveryLock = NSRecursiveLock()
+	var chordDeadline: DispatchTime = .distantFuture
+	var chordGeneration: UInt64 = 0
     var chordWorkItem: DispatchWorkItem?
     var chordWindow: TimeInterval = 0.15
     var chordParticipantButtons: Set<ControllerButton> = []
@@ -3109,15 +3114,20 @@ class ControllerService: ObservableObject {
     }
 
     nonisolated internal func buttonPressed(_ button: ControllerButton, source: ControllerPreviewLayout? = nil) {
+		storage.buttonDeliveryLock.lock()
+		defer { storage.buttonDeliveryLock.unlock() }
+		let now = DispatchTime.now()
 		let pressedAt = CFAbsoluteTimeGetCurrent()
 		var announcedBeforeFlush = false
         storage.lock.lock()
 
-        // Fast Double Tap Check
-        if storage.capturedButtonsInWindow.contains(button) {
+		// A busy controller queue can leave an expired window in memory.
+		// Resolve its presses AND releases before admitting a later button.
+		let repeated = storage.capturedButtonsInWindow.contains(button)
+		if repeated || (!storage.capturedButtonsInWindow.isEmpty && now >= storage.chordDeadline) {
 			// A fast second press can flush the first tap before its chord timer.
 			// Announce it first so an overdue first-release callback can reserve it.
-			announcedBeforeFlush = !storage.activeButtons.contains(button)
+			announcedBeforeFlush = repeated && !storage.activeButtons.contains(button)
             storage.chordWorkItem?.cancel()
             storage.lock.unlock()
 			processChordOrSinglePress(announcingNextPress: announcedBeforeFlush ? (button, pressedAt) : nil)
@@ -3174,11 +3184,19 @@ class ControllerService: ObservableObject {
 
         // Chord Detection
         storage.chordWorkItem?.cancel()
-        let workItem = DispatchWorkItem { [weak self] in
-            self?.processChordOrSinglePress()
-        }
-        storage.chordWorkItem = workItem
-        let window = storage.chordWindow
+		storage.chordGeneration &+= 1
+		let generation = storage.chordGeneration
+		let deadline = now + storage.chordWindow
+		storage.chordDeadline = deadline
+		let workItem = DispatchWorkItem { [weak self] in
+			guard let self else { return }
+			self.storage.buttonDeliveryLock.withLock {
+				// Cancellation alone cannot stop a timer already running.
+				guard self.storage.chordGeneration == generation else { return }
+				self.processChordOrSinglePress()
+			}
+		}
+		storage.chordWorkItem = workItem
         storage.lock.unlock()
 		if !announcedBeforeFlush {
 			emitInputEvent(.buttonPressed(button), timing: .physicalPressBegan(pressedAt))
@@ -3188,10 +3206,12 @@ class ControllerService: ObservableObject {
             self.activeButtons = uiButtons
         }
 
-        controllerQueue.asyncAfter(deadline: .now() + window, execute: workItem)
+		controllerQueue.asyncAfter(deadline: deadline, execute: workItem)
     }
 
 	nonisolated internal func buttonReleased(_ button: ControllerButton, source: ControllerPreviewLayout? = nil) {
+		storage.buttonDeliveryLock.lock()
+		defer { storage.buttonDeliveryLock.unlock() }
 		let releasedAt = CFAbsoluteTimeGetCurrent()
         storage.lock.lock()
 		if let source { storage.previewSourceButtons[source]?.remove(button) }

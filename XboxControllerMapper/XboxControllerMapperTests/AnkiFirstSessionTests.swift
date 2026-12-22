@@ -44,10 +44,20 @@ final class AnkiFirstSessionTests: MappingEngineTestCase {
 		mockInputSimulator.clearEvents()
 		controllerService.buttonPressed(button)
 		controllerService.buttonReleased(button)
-		let output = await waitForCondition { [self] in
-			mockInputSimulator.events.contains(.pressKey(keyCode, []))
+		// Cold CI workers can stall either the controller or the mapping queue.
+		// Stop on the first key, including a wrong one, and check its exact value below.
+		let simulator = mockInputSimulator!
+		let output = await waitForCondition(timeout: 12) {
+			simulator.events.contains { if case .pressKey = $0 { return true }; return false }
 		}
-		XCTAssertTrue(output, "\(button) must produce key \(keyCode), not a default-profile action")
+		guard output else {
+			let storage = controllerService.storage
+			let pending = storage.lock.withLock { storage.pendingButtons }
+			let state = mappingEngine.state
+			let routing = state.lock.withLock { (state.activeProfile?.name, state.pendingReleaseActions[button] != nil) }
+			XCTFail("No key for \(button), expected \(keyCode). Pending buttons \(pending), profile and pending release \(routing), events \(simulator.events)")
+			return
+		}
 		await waitForTasks(0.08)
 		XCTAssertEqual(mockInputSimulator.events.filter {
 			if case .pressKey = $0 { return true }; return false

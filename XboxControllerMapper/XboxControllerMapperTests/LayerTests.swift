@@ -314,57 +314,52 @@ final class LayerTests: MappingEngineTestCase {
         XCTAssertFalse(foundABaseMapping, "A should NOT use base mapping when layer overrides it")
     }
 
-    /// Test that layer deactivates when activator button is released
-    func testLayerDeactivatesOnRelease() async throws {
-        await MainActor.run {
-            // Base layer: Y -> key 16
-            // Layer: Y -> key 0
-            let baseYMapping = KeyMapping(keyCode: 16)
-            let layerYMapping = KeyMapping(keyCode: 0)
-            let layer = Layer(name: "Test Layer", activatorButton: .leftBumper, buttonMappings: [.y: layerYMapping])
-            let profile = Profile(name: "Test", buttonMappings: [.y: baseYMapping], layers: [layer])
-            profileManager.setActiveProfile(profile)
-        }
-        try? await Task.sleep(nanoseconds: 20_000_000)
+	@MainActor
+	func testLayerDeactivatesOnRelease() async {
+		let layer = Layer(name: "Held", activatorButton: .leftBumper, buttonMappings: [.y: KeyMapping(keyCode: 0)])
+		profileManager.setActiveProfile(Profile(name: "Test", buttonMappings: [.y: KeyMapping(keyCode: 16)], layers: [layer]))
+		let state = mappingEngine.state
+		controllerService.buttonPressed(.leftBumper)
+		let activated = await waitForCondition { state.lock.withLock { state.activeLayerIds == [layer.id] } }
+		XCTAssertTrue(activated)
+		controllerService.buttonReleased(.leftBumper)
+		let released = await waitForCondition { state.lock.withLock { state.activeLayerIds.isEmpty } }
+		XCTAssertTrue(released)
+		await expectBaseY()
+	}
 
-        // Press and HOLD LB, then release it
-        await MainActor.run {
-            controllerService.buttonPressed(.leftBumper)
-        }
-        await waitForTasks(0.1)
-        await MainActor.run {
-            controllerService.buttonReleased(.leftBumper)
-        }
-        await waitForTasks(0.1)
+	@MainActor
+	func testExpiredLayerPressCannotJoinLaterButtonWhenChordTimerIsLate() async throws {
+		let layer = Layer(name: "Held", activatorButton: .leftBumper, buttonMappings: [.y: KeyMapping(keyCode: 0)])
+		profileManager.setActiveProfile(Profile(name: "Test", buttonMappings: [.y: KeyMapping(keyCode: 16)], layers: [layer]))
+		// The queue cannot drain until the second press has arrived.
+		let queue = controllerService.controllerQueue
+		queue.suspend()
+		do {
+			defer { queue.resume() }
+			controllerService.chordWindow = 0.02
+			controllerService.buttonPressed(.leftBumper)
+			controllerService.buttonReleased(.leftBumper)
+			try await Task.sleep(nanoseconds: 40_000_000)
+			controllerService.buttonPressed(.y)
+			let storage = controllerService.storage
+			XCTAssertEqual(storage.lock.withLock { storage.capturedButtonsInWindow }, [.y])
+		}
+		await expectBaseY(alreadyPressed: true)
+	}
 
-        // Clear events
-        await MainActor.run {
-            mockInputSimulator.clearEvents()
-        }
-
-        // Press Y after LB was released - should use BASE mapping (key 16)
-        await MainActor.run {
-            controllerService.buttonPressed(.y)
-        }
-        await waitForTasks(0.2)
-        await MainActor.run {
-            controllerService.buttonReleased(.y)
-        }
-        await waitForTasks(0.1)
-
-        var foundBaseMapping = false
-        var foundLayerMapping = false
-        await MainActor.run {
-            for event in mockInputSimulator.events {
-                if case .pressKey(let code, _) = event {
-                    if code == 16 { foundBaseMapping = true }
-                    if code == 0 { foundLayerMapping = true }
-                }
-            }
-        }
-        XCTAssertTrue(foundBaseMapping, "Base mapping should be used after layer deactivates")
-        XCTAssertFalse(foundLayerMapping, "Layer mapping should NOT be used after layer deactivates")
-    }
+	@MainActor
+	private func expectBaseY(alreadyPressed: Bool = false) async {
+		let simulator = mockInputSimulator!
+		if !alreadyPressed { controllerService.buttonPressed(.y) }
+		controllerService.buttonReleased(.y)
+		let delivered = await waitForCondition {
+			simulator.events.contains { if case .pressKey = $0 { return true }; return false }
+		}
+		XCTAssertTrue(delivered)
+		XCTAssertEqual(simulator.events.filter { if case .pressKey = $0 { return true }; return false },
+					   [.pressKey(16, [])], "Y must use the base mapping after releasing LB")
+	}
 
     /// Test that multiple layers can be configured with different activators
     func testMultipleLayers() async throws {
