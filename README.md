@@ -107,7 +107,8 @@ There are other controller mapping apps for macOS, but none offered everything I
 - **Layers**: Create alternate button mapping sets activated by holding or toggling a designated button
   - Up to 12 additional layers per profile
   - Choose momentary Hold activation or press-once Toggle activation per layer
-  - **Toggle Layer**. In a chord or double-tap action, choose **System → Profile → Toggle Layer**, then choose a layer. Trigger the action again to unlatch it. The layer can have its own hold button or no activator.
+  - **Toggle Layer**. In a chord or double-tap action, choose **System**, open **Profile** (called **Switch Profile** in the chord editor), select **Toggle Layer**, then choose a layer. Trigger the action again to unlatch it. The layer can have its own hold button or no activator.
+  - In a profile script, call `toggleLayer("Editing")` with a unique, exact layer name or pass the layer UUID. The result is `true` when the toggle runs in either direction. A missing or ambiguous layer returns `false`. Test runs only log the call.
   - Fallthrough behavior for unmapped buttons
   - Name your layers (e.g., "Combat Mode", "Navigation")
   - Per-layer lightbar color on DualSense/DualShock 4 (auto-assigned from a 12-color palette)
