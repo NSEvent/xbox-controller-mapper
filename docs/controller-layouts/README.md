@@ -11,3 +11,9 @@ A controller layout adds a picture and clickable input regions to **Map → Butt
 5. Import the file and press each physical control to check where the highlight appears. Click each rectangle to open its mapping.
 
 To have a coding agent create the layout, give it your image, the list of inputs you verified in ControllerKeys, and the example file. Ask it to return 1 JSON file with the picture and regions. For this version, a package may contain up to 64 input regions and be up to 6 MB.
+
+## Revise or remove a layout
+
+To update an installed layout, keep its `id` and import the revised JSON. Choose **Replace** to update the picture and regions in every profile that uses it. To keep both versions, give the second one a new UUID and a distinct name.
+
+To remove a layout from this Mac, open the Buttons layout menu and choose **Delete Layout…**. Pick a layout and review which profiles use it before confirming. Each affected profile returns to its pinned built-in layout or follows the connected controller. Your button mappings and the original file you imported stay intact.

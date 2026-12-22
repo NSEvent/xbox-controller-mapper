@@ -52,7 +52,9 @@ struct ButtonMappingsTab: View {
 	@State private var pairingHintDismissed = false
 	@State private var showingCopyMappingsSheet = false
 	@State private var showingLayoutImporter = false
-	@State private var layoutImportError: String?
+	@State private var layoutError: String?
+	@State private var pendingLayoutDeletion: CustomControllerLayout?
+	@State private var pendingLayoutReplacement: CustomControllerLayoutLibrary.Replacement?
 	@State private var layoutImportProfileID: UUID?
 	@State private var customLayouts: [CustomControllerLayout] = []
 
@@ -469,12 +471,48 @@ struct ButtonMappingsTab: View {
 	private func importLayout(_ result: Result<URL, Error>) {
 		do {
 			let layout = try layoutLibrary.importLayout(from: result.get())
-			customLayouts = layoutLibrary.installedLayouts()
-			if profileManager.editingProfileID == layoutImportProfileID { setCustomLayout(layout) }
+			finishImport(layout)
+		} catch let replacement as CustomControllerLayoutLibrary.Replacement {
+			pendingLayoutReplacement = replacement
 		} catch {
-			layoutImportError = error.localizedDescription
+			layoutError = error.localizedDescription
 		}
+	}
+
+	private func finishImport(_ layout: CustomControllerLayout) {
+		customLayouts = layoutLibrary.installedLayouts()
+		if profileManager.editingProfileID == layoutImportProfileID { setCustomLayout(layout) }
 		layoutImportProfileID = nil
+	}
+
+	private func replaceLayout(_ replacement: CustomControllerLayoutLibrary.Replacement) {
+		do {
+			try layoutLibrary.replace(replacement)
+			finishImport(replacement.incoming)
+		} catch {
+			customLayouts = layoutLibrary.installedLayouts()
+			layoutError = error.localizedDescription
+		}
+	}
+
+	private func deleteLayout(_ layout: CustomControllerLayout) {
+		do {
+			try layoutLibrary.delete(layout)
+			profileManager.clearCustomControllerLayout(layout.id)
+		} catch {
+			layoutError = error.localizedDescription
+		}
+		customLayouts = layoutLibrary.installedLayouts()
+	}
+
+	private func layoutUsage(_ layout: CustomControllerLayout) -> String {
+		let names = profileManager.profiles.filter { $0.customControllerLayoutID == layout.id }.map(\.name)
+		guard !names.isEmpty else { return String(localized: "No profiles use this layout.") }
+		let list = names.prefix(4).joined(separator: ", ")
+		if names.count > 4 {
+			return String(localized: "Used by \(list) and \(names.count - 4) more.")
+		}
+		return String(localized: "Used by \(list).")
 	}
 
 	private var mappingLabelMenu: some View {
@@ -522,6 +560,16 @@ struct ButtonMappingsTab: View {
 					showingLayoutImporter = true
 				}
 
+				if !customLayouts.isEmpty {
+					Menu {
+						ForEach(customLayouts) { layout in
+							Button(layout.name) { pendingLayoutDeletion = layout }
+						}
+					} label: {
+						Label("Delete Layout…", systemImage: "trash")
+					}
+				}
+
 				Divider()
 				if selectedCustomLayout != nil {
 					Button("Show Built-in Layout", systemImage: "gamecontroller") { setCustomLayout(nil) }
@@ -558,13 +606,31 @@ struct ButtonMappingsTab: View {
 			.help("Preview controller layout")
 			.onAppear { customLayouts = layoutLibrary.installedLayouts() }
 			.fileImporter(isPresented: $showingLayoutImporter, allowedContentTypes: [.json], onCompletion: importLayout)
-			.alert("Couldn’t Import Controller Layout", isPresented: Binding(
-				get: { layoutImportError != nil },
-				set: { if !$0 { layoutImportError = nil } }
+			.alert("Delete Layout?", isPresented: Binding(
+				get: { pendingLayoutDeletion != nil },
+				set: { if !$0 { pendingLayoutDeletion = nil } }
+			), presenting: pendingLayoutDeletion) { layout in
+				Button("Delete", role: .destructive) { deleteLayout(layout) }
+				Button("Cancel", role: .cancel) {}
+			} message: { layout in
+				Text("Delete “\(layout.name)” from this Mac? \(layoutUsage(layout)) Profiles will return to their built-in previews. Button mappings will stay the same.")
+			}
+			.alert("Replace Layout?", isPresented: Binding(
+				get: { pendingLayoutReplacement != nil },
+				set: { if !$0 { pendingLayoutReplacement = nil } }
+			), presenting: pendingLayoutReplacement) { replacement in
+				Button("Replace", role: .destructive) { replaceLayout(replacement) }
+				Button("Cancel", role: .cancel) {}
+			} message: { replacement in
+				Text("Replace “\(replacement.installed.name)” with “\(replacement.incoming.name)”? \(layoutUsage(replacement.installed)) All profiles using it will show the new layout. Button mappings will stay the same.")
+			}
+			.alert("Couldn’t Update Controller Layouts", isPresented: Binding(
+				get: { layoutError != nil },
+				set: { if !$0 { layoutError = nil } }
 			)) {
-				Button("OK") { layoutImportError = nil }
+				Button("OK") { layoutError = nil }
 			} message: {
-				Text(layoutImportError ?? "")
+				Text(layoutError ?? "")
 			}
 
 

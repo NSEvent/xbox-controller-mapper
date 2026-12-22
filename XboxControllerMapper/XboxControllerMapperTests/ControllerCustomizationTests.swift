@@ -26,6 +26,35 @@ final class ControllerCustomizationTests: MappingEngineTestCase {
 		XCTAssertEqual(profileManager.activeProfile?.controllerPreviewLayout, .xiaomiRemote)
 	}
 
+	func testDeletingSharedLayoutRestoresBuiltInPreviewsWithoutChangingMappingsOrSelection() throws {
+		let deleted = UUID()
+		var active = try XCTUnwrap(profileManager.activeProfile)
+		active.customControllerLayoutID = deleted
+		active.pinnedControllerPreviewLayout = .dualSense
+		active.buttonMappings[.a] = KeyMapping(keyCode: 12)
+		profileManager.updateProfile(active)
+
+		var editing = profileManager.createProfile(name: "Automatic")
+		editing.customControllerLayoutID = deleted
+		editing.controllerPreviewLayout = .xbox
+		profileManager.updateProfile(editing)
+		var untouched = profileManager.createProfile(name: "Separate")
+		untouched.customControllerLayoutID = UUID()
+		profileManager.updateProfile(untouched)
+		profileManager.selectProfileForEditing(editing)
+
+		profileManager.clearCustomControllerLayout(deleted)
+
+		XCTAssertEqual(profileManager.activeProfileId, active.id)
+		XCTAssertEqual(profileManager.editingProfileID, editing.id)
+		XCTAssertNil(profileManager.activeProfile?.customControllerLayoutID)
+		XCTAssertNil(profileManager.editingProfile?.customControllerLayoutID)
+		XCTAssertEqual(profileManager.activeProfile?.controllerPreviewLayout, .dualSense)
+		XCTAssertEqual(profileManager.activeProfile?.buttonMappings[.a]?.keyCode, 12)
+		XCTAssertEqual(profileManager.editingProfile?.controllerPreviewLayout, profileManager.controllerPreviewSelection ?? .active)
+		XCTAssertEqual(profileManager.profiles.first { $0.id == untouched.id }?.customControllerLayoutID, untouched.customControllerLayoutID)
+	}
+
 	func testEditorKeepsItsProfileAcrossAutomaticActivationAndSavesOnlyThere() throws {
 		let initial = try XCTUnwrap(profileManager.activeProfile)
 		let edited = profileManager.createProfile(name: "Editing")
@@ -128,5 +157,23 @@ final class CustomControllerLayoutTests: XCTestCase {
 		try writeLayout(x: 0.9)
 		XCTAssertThrowsError(try library.importLayout(from: incoming))
 		XCTAssertEqual(library.installedLayouts().map(\.id), [id])
+
+		let original = try XCTUnwrap(library.installedLayouts().first)
+		try writeLayout(x: 0.5)
+		var pending: CustomControllerLayoutLibrary.Replacement?
+		XCTAssertThrowsError(try library.importLayout(from: incoming)) { error in
+			pending = error as? CustomControllerLayoutLibrary.Replacement
+		}
+		let revision = try XCTUnwrap(pending)
+		XCTAssertEqual(library.installedLayouts(), [original])
+		try writeLayout(x: 0.9) // Changing the source cannot change what was confirmed.
+		try library.replace(revision)
+		XCTAssertEqual(library.installedLayouts(), [revision.incoming])
+		XCTAssertThrowsError(try library.delete(original))
+		XCTAssertThrowsError(try library.replace(revision))
+		try library.delete(revision.incoming)
+		XCTAssertTrue(library.installedLayouts().isEmpty)
+		try writeLayout(x: 0.1)
+		XCTAssertEqual(try library.importLayout(from: incoming), original)
 	}
 }

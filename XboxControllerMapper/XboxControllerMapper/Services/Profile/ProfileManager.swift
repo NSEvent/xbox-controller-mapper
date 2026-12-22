@@ -353,6 +353,27 @@ class ProfileManager: ObservableObject {
 		storeControllerPreview(targetProfile)
 	}
 
+	/// Clear only the imported artwork. Restore each profile's built-in pin
+	/// or follow the active controller, without switching the edited profile.
+	func clearCustomControllerLayout(_ id: UUID) {
+		var updated = profiles
+		let now = Date()
+		var changed = false
+		for index in updated.indices where updated[index].customControllerLayoutID == id {
+			updated[index].customControllerLayoutID = nil
+			let fallback = updated[index].pinnedControllerPreviewLayout ?? controllerPreviewSelection ?? .active
+			updated[index].controllerPreviewLayout = fallback
+			updated[index].modifiedAt = now
+			changed = true
+		}
+		guard changed else { return }
+		profiles = updated
+		if activeProfile?.customControllerLayoutID == id {
+			activeProfile = profiles.first { $0.id == activeProfileId }
+		}
+		if configLoadError == nil { saveConfiguration() }
+	}
+
 	private func storeControllerPreview(_ targetProfile: Profile) {
 		// Navigation/auto-follow is not a user mapping edit that authorizes
 		// replacing an unreadable configuration with the bootstrap profile.

@@ -3,8 +3,8 @@ import ImageIO
 import UniformTypeIdentifiers
 
 /// A local, visual-only controller layout. Coordinates use the image's unit square.
-struct CustomControllerLayout: Decodable, Identifiable {
-	struct Control: Decodable, Identifiable {
+struct CustomControllerLayout: Decodable, Identifiable, Equatable {
+	struct Control: Decodable, Identifiable, Equatable {
 		let input: ControllerButton
 		let x: Double
 		let y: Double
@@ -32,7 +32,7 @@ struct CustomControllerLayout: Decodable, Identifiable {
 		guard values.isRegularFile == true, let size = values.fileSize, size <= maximumFileSize else {
 			throw ImportError.fileSize
 		}
-		let data = try Data(contentsOf: url, options: [.mappedIfSafe])
+		let data = try Data(contentsOf: url)
 		guard data.count <= maximumFileSize else { throw ImportError.fileSize }
 		let layout = try JSONDecoder().decode(Self.self, from: data)
 		try layout.validate()
@@ -54,7 +54,7 @@ struct CustomControllerLayout: Decodable, Identifiable {
 	}
 
 	enum ImportError: LocalizedError {
-		case fileSize, version, geometry, image, duplicate
+		case fileSize, version, geometry, image, changed
 
 		var errorDescription: String? {
 			switch self {
@@ -62,7 +62,7 @@ struct CustomControllerLayout: Decodable, Identifiable {
 			case .version: return String(localized: "This controller layout version is unsupported.")
 			case .geometry: return String(localized: "Use a layout name and one valid region for each input.")
 			case .image: return String(localized: "Use a PNG no larger than 2048 × 2048 pixels.")
-			case .duplicate: return String(localized: "A different layout with this identifier is already installed.")
+			case .changed: return String(localized: "The installed layout has changed. Please try again.")
 			}
 		}
 	}
@@ -80,13 +80,43 @@ struct CustomControllerLayoutLibrary {
 		}.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
 	}
 
+	/// Hold the validated bytes while the user decides, even if the source
+	/// disappears or its security-scoped access ends.
+	struct Replacement: Error {
+		let installed: CustomControllerLayout
+		let incoming: CustomControllerLayout
+		fileprivate let data: Data
+	}
+
+	private func path(for id: UUID) -> URL {
+		directory.appendingPathComponent(id.uuidString).appendingPathExtension("json")
+	}
+
+	private func verifiedPath(for layout: CustomControllerLayout) throws -> URL {
+		let url = path(for: layout.id)
+		guard try url.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink != true,
+			  try CustomControllerLayout.load(from: url).layout == layout else {
+			throw CustomControllerLayout.ImportError.changed
+		}
+		return url
+	}
+
+	func replace(_ replacement: Replacement) throws {
+		let url = try verifiedPath(for: replacement.installed)
+		try replacement.data.write(to: url, options: .atomic)
+	}
+
+	func delete(_ layout: CustomControllerLayout) throws {
+		try FileManager.default.removeItem(at: verifiedPath(for: layout))
+	}
+
 	func importLayout(from url: URL) throws -> CustomControllerLayout {
 		let accessed = url.startAccessingSecurityScopedResource()
 		defer { if accessed { url.stopAccessingSecurityScopedResource() } }
 
 		let loaded = try CustomControllerLayout.load(from: url)
 		try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-		let destination = directory.appendingPathComponent(loaded.layout.id.uuidString).appendingPathExtension("json")
+		let destination = path(for: loaded.layout.id)
 		let temporary = directory.appendingPathComponent(".\(UUID().uuidString).tmp")
 		try loaded.data.write(to: temporary, options: .atomic)
 		defer { try? FileManager.default.removeItem(at: temporary) }
@@ -94,8 +124,10 @@ struct CustomControllerLayoutLibrary {
 			try FileManager.default.linkItem(at: temporary, to: destination)
 		} catch {
 			guard FileManager.default.fileExists(atPath: destination.path) else { throw error }
-			guard try CustomControllerLayout.load(from: destination).data == loaded.data else {
-				throw CustomControllerLayout.ImportError.duplicate
+			let existing = try CustomControllerLayout.load(from: destination).layout
+			guard existing.id == loaded.layout.id else { throw CustomControllerLayout.ImportError.changed }
+			guard existing == loaded.layout else {
+				throw Replacement(installed: existing, incoming: loaded.layout, data: loaded.data)
 			}
 		}
 		return loaded.layout
