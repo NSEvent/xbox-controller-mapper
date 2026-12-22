@@ -211,3 +211,22 @@ final class KeyCodeMappingDisplayTests: XCTestCase {
         XCTAssertEqual(KeyCodeMapping.scrollDelta(for: KeyCodeMapping.keyA, amount: 10).dy, 0)
     }
 }
+
+extension KeyCodeMappingDisplayTests {
+	func testPointerJumpUsesQuartzDirectionsAndSkipsCurrentAndDiagonalControls() throws {
+		let origin = CGPoint(x: -200, y: 300)
+		func rect(_ x: CGFloat, _ y: CGFloat) -> CGRect {
+			CGRect(x: origin.x + x - 10, y: origin.y + y - 10, width: 20, height: 20)
+		}
+		for (direction, x, y) in [(PointerJump.left, -50, 0), (.right, 50, 0), (.up, 0, -50), (.down, 0, 50)] {
+			let nearest = try XCTUnwrap(direction.score(rect(CGFloat(x), CGFloat(y)), from: origin))
+			XCTAssertEqual(nearest, 50)
+			XCTAssertNil(direction.score(rect(CGFloat(-x), CGFloat(-y)), from: origin))
+			XCTAssertNil(direction.score(rect(5, 5), from: origin))
+			XCTAssertTrue(KeyCodeMapping.isSpecialMarker(direction.rawValue))
+			XCTAssertEqual(KeyCodeMapping.displayName(for: direction.rawValue), "Jump " + direction.label)
+		}
+		XCTAssertNil(PointerJump.right.score(rect(5, 70), from: origin))
+		XCTAssertGreaterThan(try XCTUnwrap(PointerJump.right.score(rect(50, 20), from: origin)), 50)
+	}
+}

@@ -15,6 +15,16 @@ struct MouseVisualView: View {
                 sideButtons
             }
 
+			HStack(spacing: 6) {
+				Text("Jump to Control").font(.subheadline)
+				ForEach(PointerJump.allCases, id: \.rawValue) { jump in
+					MouseActionButton(keyCode: jump.rawValue, systemImage: "arrow." + jump.label.lowercased(),
+						label: jump.label, width: 84, height: 40,
+						selectedKeyCode: $selectedKeyCode, hoveredKey: $hoveredKey)
+				}
+			}
+			.help("Move the pointer to a nearby control in the focused window. Requires an app that exposes controls to Accessibility.")
+
             modifierRow
         }
         .padding()

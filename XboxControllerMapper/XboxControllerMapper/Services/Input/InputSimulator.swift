@@ -428,6 +428,13 @@ class InputSimulator: InputSimulatorProtocol, @unchecked Sendable {
 
     private func pressKeyInternal(_ keyCode: CGKeyCode, modifiers: CGEventFlags, modifierSides: ModifierFlags?) {
         LatencyDiagnostics.mark("input.pressKey \(keyCode)")
+		if let jump = PointerJump(rawValue: keyCode) {
+			guard !shouldRelayUniversalControlAction() else { return }
+			DispatchQueue.main.async { [weak self] in
+				if let self { PointerJumpService.request(jump, simulator: self) }
+			}
+			return
+		}
 		if let control = CodexMicroControl(keyCode: keyCode) {
 			codexMicroOutput.tap(control)
 			return
@@ -599,6 +606,13 @@ class InputSimulator: InputSimulatorProtocol, @unchecked Sendable {
     /// Holds a key down (for continuous actions)
     func keyDown(_ keyCode: CGKeyCode, modifiers: CGEventFlags = []) {
         LatencyDiagnostics.mark("input.keyDown \(keyCode)")
+		if let jump = PointerJump(rawValue: keyCode) {
+			guard !shouldRelayUniversalControlAction() else { return }
+			DispatchQueue.main.async { [weak self] in
+				if let self { PointerJumpService.request(jump, simulator: self) }
+			}
+			return
+		}
 		if let control = CodexMicroControl(keyCode: keyCode) {
 			codexMicroOutput.press(control)
 			return
@@ -649,6 +663,7 @@ class InputSimulator: InputSimulatorProtocol, @unchecked Sendable {
     /// Releases a held key
     func keyUp(_ keyCode: CGKeyCode) {
         LatencyDiagnostics.mark("input.keyUp \(keyCode)")
+		if PointerJump(rawValue: keyCode) != nil { return }
 		if let control = CodexMicroControl(keyCode: keyCode) {
 			codexMicroOutput.release(control)
 			return

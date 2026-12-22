@@ -332,6 +332,7 @@ enum KeyCodeMapping {
 	if let codexMicroControl = CodexMicroControl(keyCode: keyCode) {
 		return codexMicroControl.displayName
 	}
+	if let jump = PointerJump(rawValue: keyCode) { return "Jump " + jump.label }
 	return displayNames[Int(keyCode)] ?? "Key \(keyCode)"
     }
 
@@ -420,6 +421,8 @@ enum KeyCodeMapping {
         options.append(("Scroll Right", scrollRight))
         options.append(("Back Button", mouseBackClick))
         options.append(("Forward Button", mouseForwardClick))
+
+		options.append(contentsOf: PointerJump.allCases.map { ("Jump " + $0.label, $0.rawValue) })
 
         // Special actions
         options.append(("On-Screen Keyboard", showOnScreenKeyboard))
@@ -540,6 +543,7 @@ enum KeyCodeMapping {
     static func isSpecialMarker(_ keyCode: CGKeyCode) -> Bool {
 		isMouseButton(keyCode) ||
 		isScrollAction(keyCode) ||
+		PointerJump(rawValue: keyCode) != nil ||
 		isSpecialAction(keyCode) ||
 		isMediaKey(keyCode) ||
 		CodexMicroControl(keyCode: keyCode) != nil
