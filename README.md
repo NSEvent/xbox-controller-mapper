@@ -97,7 +97,8 @@ There are other controller mapping apps for macOS, but none offered everything I
   - Double-tap for additional actions
   - Simulate key repeat while held (for games that need repeated key-down events)
   - Chording (multiple buttons → single action)
-  - Button sequences (ordered combos, e.g., Up-Up-Down-Down)
+  - **Sequences on one layer**. In Add Sequence, choose a layer under **Run on**. Record only the steps (for example, A then B). During use, keep the layer active through the last release. You can assign the same steps to different layers. Existing sequences still run on **All Layers**. A sequence whose layer was deleted stays inactive until you choose another layer.
+  - **Jump to Control**. Edit each D-pad direction, open the mouse picker and select the matching jump arrow. This moves the pointer without clicking. It looks for nearby controls in the focused window that the app exposes to macOS Accessibility. It can skip controls on custom canvases and complex pages. Use a separate button for Left Click.
   - Per-mapping haptic feedback
   - Custom hints to label your mappings
   - Drag-and-drop to swap mappings between buttons
@@ -106,6 +107,7 @@ There are other controller mapping apps for macOS, but none offered everything I
 - **Layers**: Create alternate button mapping sets activated by holding or toggling a designated button
   - Up to 12 additional layers per profile
   - Choose momentary Hold activation or press-once Toggle activation per layer
+  - **Toggle Layer**. In a chord or double-tap action, choose **System → Profile → Toggle Layer**, then choose a layer. Trigger the action again to unlatch it. The layer can have its own hold button or no activator.
   - Fallthrough behavior for unmapped buttons
   - Name your layers (e.g., "Combat Mode", "Navigation")
   - Per-layer lightbar color on DualSense/DualShock 4 (auto-assigned from a 12-color palette)
@@ -161,6 +163,7 @@ There are other controller mapping apps for macOS, but none offered everything I
 
 - **Joystick Control**:
   - Live calibration: **Joysticks → Live Calibration** separately measures rest drift and eight-direction travel, previews raw input, and shows current/proposed values. Saves the current response mode’s deadzone unless you explicitly apply it to all modes; opening and saving unchanged preserves settings. Controller replacement invalidates measurements and offers Restart.
+  - **Mouse Orientation**. Under Hardware → Joysticks, set a stick to Mouse. Swap X and Y, or select where the top edge points when holding the controller sideways. Each stick and layer can use a different orientation. Scrolling keeps its own settings.
   - Left joystick → Mouse movement (or WASD keys)
   - Right joystick → Scrolling (or Arrow keys)
   - Configurable sensitivity and deadzone
@@ -202,7 +205,9 @@ There are other controller mapping apps for macOS, but none offered everything I
   - Modifier key to toggle between apps and websites
   - Force quit and new window actions at full stick deflection
 
-- **Stream Overlay for OBS**: Floating overlay showing active button presses for stream capture
+- **Mapping Overlay**. Under **Hardware → Input**, select **Cheat Sheet** to keep the current button actions visible as layers change. Choose **Active Layer** for a smaller indicator that disappears on the base layer. The overlay ignores clicks and is off by default for each profile.
+
+- **Stream Overlay for OBS**. Under **Settings → Appearance**, adjust size, opacity and **Keep on Top**. Select **Text Only** for a draggable view of the latest action without a controller diagram.
 
 - **Laser Pointer Overlay**: On-screen pointer for presentations
 
