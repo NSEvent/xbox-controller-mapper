@@ -17,3 +17,19 @@ To have a coding agent create the layout, give it your image, the list of inputs
 To update an installed layout, keep its `id` and import the revised JSON. Choose **Replace** to update the picture and regions in every profile that uses it. To keep both versions, give the second one a new UUID and a distinct name.
 
 To remove a layout from this Mac, open the Buttons layout menu and choose **Delete Layout…**. Pick a layout and review which profiles use it before confirming. Each affected profile returns to its pinned built-in layout or follows the connected controller. Your button mappings and the original file you imported stay intact.
+
+## Position mapping panels
+
+By default, mappings appear in a list to the right. To place a mapping near its button, add `panel` to that control. This example requests a panel 45% of the image width to the left and 6% of its height above the button center.
+
+```json
+{
+  "input": "leftBumper",
+  "x": 0.156, "y": 0.202, "width": 0.094, "height": 0.056,
+  "panel": { "dx": -0.45, "dy": -0.06 }
+}
+```
+
+Positive offsets move right and down. Give several controls the same `group` name to stack their mappings in file order. The first `panel` in a group sets the offset from the center of the group's combined bounding box. See [example.json](example.json) for a D-pad, face buttons and a center pair.
+
+ControllerKeys adjusts positions to keep the picture and other panels clear. It fits the whole arrangement to the canvas. Any ungrouped control without a panel, or group with no panel, stays in the right-hand list.

@@ -4,19 +4,56 @@ import UniformTypeIdentifiers
 
 /// A local, visual-only controller layout. Coordinates use the image's unit square.
 struct CustomControllerLayout: Decodable, Identifiable, Equatable {
+	struct Panel: Decodable, Equatable {
+		let dx: Double
+		let dy: Double
+		let group: String?
+	}
+
 	struct Control: Decodable, Identifiable, Equatable {
 		let input: ControllerButton
 		let x: Double
 		let y: Double
 		let width: Double
 		let height: Double
+		let panel: Panel?
+		let group: String?
+
+		var groupName: String? { group ?? panel?.group }
+		var region: CGRect { CGRect(x: x, y: y, width: width, height: height) }
 
 		var id: ControllerButton { input }
 
 		var isValid: Bool {
-			x.isFinite && y.isFinite && width.isFinite && height.isFinite &&
+			if let panel, !panel.dx.isFinite || !panel.dy.isFinite { return false }
+			if let groupName, groupName.count > 80 || groupName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return false }
+			return x.isFinite && y.isFinite && width.isFinite && height.isFinite &&
 			x >= 0 && y >= 0 && width > 0 && height > 0 && x + width <= 1 && y + height <= 1
 		}
+	}
+
+	struct MappingPanel: Identifiable {
+		let id: ControllerButton
+		let inputs: [ControllerButton]
+		let center: CGPoint
+	}
+
+	/// The first offset in file order positions the entire group relative
+	/// to the combined regions, even when earlier members omit the offset.
+	var panelPlan: (panels: [MappingPanel], list: [Control]) {
+		guard controls.contains(where: { $0.panel != nil }) else { return ([], controls) }
+		var panels: [MappingPanel] = []
+		var assigned: Set<ControllerButton> = []
+		for control in controls {
+			guard let offset = control.panel, !assigned.contains(control.input) else { continue }
+			let members = control.groupName.map { group in controls.filter { $0.groupName == group } } ?? [control]
+			let bounds = members.reduce(CGRect.null) { $0.union($1.region) }
+			let center = CGPoint(x: bounds.midX + offset.dx, y: bounds.midY + offset.dy)
+			let inputs = members.map(\.input)
+			assigned.formUnion(inputs)
+			panels.append(MappingPanel(id: control.input, inputs: inputs, center: center))
+		}
+		return (panels, controls.filter { !assigned.contains($0.input) })
 	}
 
 	let version: Int

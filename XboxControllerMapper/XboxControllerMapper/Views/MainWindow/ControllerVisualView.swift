@@ -256,47 +256,6 @@ struct ControllerVisualView: View, ControllerTypeProviding {
 			}
 	    }
 
-	private func customControllerLayout(_ layout: CustomControllerLayout) -> some View {
-		HStack(alignment: .top, spacing: 20) {
-			if let artwork = NSImage(data: layout.image), artwork.size.width > 0, artwork.size.height > 0 {
-				let scale = min(460 / artwork.size.width, 360 / artwork.size.height)
-				let width = artwork.size.width * scale
-				let height = artwork.size.height * scale
-				ZStack(alignment: .topLeading) {
-					Image(nsImage: artwork)
-						.resizable()
-						.accessibilityHidden(true)
-					ForEach(layout.controls) { control in
-						let active = controllerService.activeButtons.contains(control.input)
-						Button {
-							onButtonTap(control.input)
-						} label: {
-							RoundedRectangle(cornerRadius: 6)
-								.fill(active ? Color.accentColor.opacity(0.65) : Color.black.opacity(0.12))
-								.overlay {
-									RoundedRectangle(cornerRadius: 6).strokeBorder(active ? Color.accentColor : Color.white.opacity(0.55), lineWidth: 1)
-								}
-						}
-						.buttonStyle(.plain)
-						.accessibilityLabel(visualDescriptor.buttonLabel(control.input))
-						.frame(width: width * control.width, height: height * control.height)
-						.position(
-							x: width * (control.x + control.width / 2),
-							y: height * (control.y + control.height / 2)
-						)
-					}
-				}
-				.frame(width: width, height: height)
-			}
-			LazyVGrid(columns: [GridItem(.fixed(220)), GridItem(.fixed(220))], alignment: .leading, spacing: 8) {
-				ForEach(layout.controls) { control in
-					referenceRow(for: control.input)
-				}
-			}
-		}
-		.padding(20)
-	}
-
 	    @ViewBuilder
 	    private var standardControllerLayout: some View {
 			HStack(alignment: .center, spacing: 0) {

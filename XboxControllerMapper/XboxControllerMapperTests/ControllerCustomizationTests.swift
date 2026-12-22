@@ -127,6 +127,42 @@ final class ControllerCustomizationTests: MappingEngineTestCase {
 }
 
 final class CustomControllerLayoutTests: XCTestCase {
+	func testPanelOffsetsUseCombinedRegionAndLeaveUnplacedControlsInOrder() throws {
+		let raw = """
+		[
+		  {"input":"a","x":0,"y":0,"width":0.2,"height":0.2,"group":"face"},
+		  {"input":"b","x":0.4,"y":0.4,"width":0.2,"height":0.2,"panel":{"group":"face","dx":0.6,"dy":-0.1}},
+		  {"input":"x","x":0.2,"y":0.2,"width":0.2,"height":0.2,"group":"face","panel":{"dx":0,"dy":0}},
+		  {"input":"y","x":0,"y":0.8,"width":0.2,"height":0.2}
+		]
+		"""
+		let controls = try JSONDecoder().decode([CustomControllerLayout.Control].self, from: Data(raw.utf8))
+		let layout = CustomControllerLayout(version: 1, id: UUID(), name: "Grouped", image: Data(), controls: controls)
+		let plan = layout.panelPlan
+		XCTAssertEqual(plan.panels.count, 1)
+		let panel = try XCTUnwrap(plan.panels.first)
+		XCTAssertEqual(panel.inputs, [.a, .b, .x])
+		XCTAssertEqual(panel.center.x, 0.9, accuracy: 0.001)
+		XCTAssertEqual(panel.center.y, 0.2, accuracy: 0.001)
+		XCTAssertEqual(plan.list.map(\.input), [.y])
+	}
+
+	func testCrowdedPanelsStayWithinCanvasAndClearOfArtworkAndOtherPanels() {
+		let centers = [CGPoint(x: -20, y: 0.5), CGPoint(x: 20, y: 0.5)] +
+			Array(repeating: CGPoint(x: 0.5, y: 0.5), count: 12)
+		let sizes = [CGSize(width: 460, height: 300)] + centers.indices.map {
+			CGSize(width: 220, height: $0.isMultiple(of: 2) ? 44 : 160)
+		}
+		let plan = CustomControllerPanelLayout(centers: centers).arrangement(sizes: sizes)
+		XCTAssertEqual(plan.frames.count, sizes.count)
+		XCTAssertLessThanOrEqual(plan.size.width, 924)
+		let canvas = CGRect(origin: .zero, size: plan.size)
+		for (i, frame) in plan.frames.enumerated() {
+			XCTAssertTrue(canvas.contains(frame))
+			for other in plan.frames.prefix(i) { XCTAssertFalse(frame.intersects(other)) }
+		}
+	}
+
 	func testValidLayoutImportsAndInvalidRegionsStayOutOfLibrary() throws {
 		let temporary = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
 		try FileManager.default.createDirectory(at: temporary, withIntermediateDirectories: false)
@@ -153,6 +189,10 @@ final class CustomControllerLayoutTests: XCTestCase {
 		try writeLayout(x: 0.1)
 		XCTAssertEqual(try library.importLayout(from: incoming).id, id)
 		XCTAssertEqual(library.installedLayouts().first?.controls.first?.input, .a)
+
+		let legacy = try XCTUnwrap(library.installedLayouts().first)
+		XCTAssertTrue(legacy.panelPlan.panels.isEmpty)
+		XCTAssertEqual(legacy.panelPlan.list, legacy.controls)
 
 		try writeLayout(x: 0.9)
 		XCTAssertThrowsError(try library.importLayout(from: incoming))
