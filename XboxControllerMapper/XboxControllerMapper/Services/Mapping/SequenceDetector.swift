@@ -32,6 +32,9 @@ final class SequenceDetector: GestureDetecting {
     /// The configured sequence mappings to detect.
     private var sequences: [SequenceMapping] = []
 	let released = ReleasedSequenceDetector()
+	private let scoped = ReleasedSequenceDetector()
+	private var byLayer: [UUID: [SequenceMapping]] = [:]
+	private var trackingLayerID: UUID?
 	private(set) var resetTime = CFAbsoluteTimeGetCurrent()
 
     /// Additional time tolerance added to each step timeout (accounts for chord detection window).
@@ -39,11 +42,49 @@ final class SequenceDetector: GestureDetecting {
 
     /// Configure the detector with the available sequence mappings.
     func configure(sequences: [SequenceMapping]) {
-		self.sequences = sequences.filter { !$0.usesReleaseSteps }
-		released.configure(sequences)
+		let global = sequences.filter { $0.layerID == nil }
+		self.sequences = global.filter { !$0.usesReleaseSteps }
+		released.configure(global)
+		byLayer.removeAll()
+		for sequence in sequences {
+			if let id = sequence.layerID { byLayer[id, default: []].append(sequence) }
+		}
+		trackingLayerID = nil
+		scoped.configure([])
 		resetTime = CFAbsoluteTimeGetCurrent()
         activeSequences.removeAll()
     }
+
+	/// Global recognition keeps the unmodified physical timeline. A second assembler
+	/// ignores the held activator and discards partial matches at layer boundaries.
+	func receivePhysical(_ buttons: Set<ControllerButton>, at time: TimeInterval,
+						 layerID: UUID?, heldActivator: ControllerButton?) -> [SequenceMapping] {
+		let previous = released.assembler.held
+		var matches = released.receive(buttons, at: time)
+		guard !byLayer.isEmpty else { return matches }
+		var visible = buttons
+		var scope = layerID
+		if let heldActivator, visible.remove(heldActivator) == nil {
+			// Physical release may arrive ahead of the routed button-up callback.
+			scope = nil
+		}
+		if scope != trackingLayerID {
+			trackingLayerID = scope
+			scoped.configure(scope.flatMap { byLayer[$0] } ?? [])
+			scoped.reset(initiallyHeld: previous.intersection(visible))
+		}
+		if let scope, byLayer[scope] != nil {
+			scoped.chordWindow = released.chordWindow
+			matches += scoped.receive(visible, at: time)
+		}
+		return matches
+	}
+
+	func resetPhysical(initiallyHeld: Set<ControllerButton>) {
+		released.reset(initiallyHeld: initiallyHeld)
+		trackingLayerID = nil
+		scoped.reset(initiallyHeld: [])
+	}
 
     /// Process a button press and check if any sequence completed.
     ///
@@ -92,7 +133,7 @@ final class SequenceDetector: GestureDetecting {
 
     /// Reset all tracking state.
     func reset() {
-		released.reset()
+		resetPhysical(initiallyHeld: released.assembler.held)
 		resetTime = CFAbsoluteTimeGetCurrent()
         activeSequences.removeAll()
     }

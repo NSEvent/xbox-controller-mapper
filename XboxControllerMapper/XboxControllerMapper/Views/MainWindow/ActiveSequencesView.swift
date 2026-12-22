@@ -21,7 +21,11 @@ struct ActiveSequencesView: View, MappingControllerTypeProviding {
 
                 FlowLayout(data: profile.sequenceMappings.filter { $0.isValid }, spacing: 10) { sequence in
                     HStack(spacing: 10) {
-						Text(sequence.inputSteps.map { $0.label(presentationState.buttonLabel) }.joined(separator: " → "))
+						if let id = sequence.layerID {
+					Label(profile.layers.first(where: { $0.id == id })?.name ?? "Missing Layer", systemImage: "square.3.layers.3d")
+						.font(.caption).foregroundStyle(.secondary)
+				}
+				Text(sequence.inputSteps.map { $0.label(presentationState.buttonLabel) }.joined(separator: " → "))
 							.font(.caption.weight(.medium)).fixedSize(horizontal: false, vertical: true)
 
                         Image(systemName: "arrow.right")

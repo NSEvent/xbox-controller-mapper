@@ -220,6 +220,10 @@ struct SequenceRow: View {
 
             // Tappable content area
             HStack {
+				if let id = sequence.layerID {
+					Label(profileManager.editingProfile?.layers.first(where: { $0.id == id })?.name ?? "Missing Layer", systemImage: "square.3.layers.3d")
+						.font(.caption).foregroundStyle(.secondary)
+				}
 				Text(triggerLabel).font(.system(size: 12, weight: .medium)).fixedSize(horizontal: false, vertical: true)
 
                 Image(systemName: "arrow.right")

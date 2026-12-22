@@ -14,6 +14,7 @@ struct SequenceMappingSheet: View, MappingControllerTypeProviding {
 		profileManager.editingProfile?.joystickSettings ?? .default
     }
 
+	@State private var layerID: UUID?
 	@State private var sequenceDraft = SequenceEditorDraft()
 	@StateObject private var physicalCapture = SequenceInputSession()
     @State private var stepTimeout: TimeInterval = Config.defaultSequenceStepTimeout
@@ -75,19 +76,32 @@ struct SequenceMappingSheet: View, MappingControllerTypeProviding {
 		guard sequenceDraft.steps.count >= 2,
 			  let profile = profileManager.editingProfile else { return false }
         return profile.sequenceMappings.contains { seq in
-			seq.inputSteps == sequenceDraft.steps && seq.id != editingSequence?.id
+			(layerID == nil || seq.layerID == nil || seq.layerID == layerID)
+				&& seq.inputSteps == sequenceDraft.steps && seq.id != editingSequence?.id
         }
     }
 
 	private var sharesPrefix: Bool {
 		guard sequenceDraft.steps.count >= 2 else { return false }
 		return profileManager.editingProfile?.sequenceMappings.contains { sequence in
-			guard sequence.id != editingSequence?.id, sequence.inputSteps != sequenceDraft.steps else { return false }
+			guard layerID == nil || sequence.layerID == nil || sequence.layerID == layerID, sequence.id != editingSequence?.id, sequence.inputSteps != sequenceDraft.steps else { return false }
 			return sequence.inputSteps.starts(with: sequenceDraft.steps) || sequenceDraft.steps.starts(with: sequence.inputSteps)
 		} == true
 	}
 
+    private var layerError: String? {
+		guard let layerID else { return nil }
+		guard let layer = profileManager.editingProfile?.layers.first(where: { $0.id == layerID }) else {
+			return "Choose an existing layer or All Layers."
+		}
+		if let button = layer.activatorButton, sequenceDraft.steps.contains(where: { $0.buttons.contains(button) }) {
+			return "Leave the layer activator out of the steps."
+		}
+		return nil
+	}
+
     private var canSave: Bool {
+		layerError == nil &&
 		sequenceDraft.canSave &&
         !sequenceAlreadyExists &&
         (mappingType != .singleKey || keyCode != nil || modifiers.hasAny) &&
@@ -110,8 +124,9 @@ struct SequenceMappingSheet: View, MappingControllerTypeProviding {
 
         if let existingSequence = editingSequence {
             var updated = existingSequence
+			updated.layerID = layerID
 			updated.inputSteps = sequenceDraft.steps
-			updated.usesReleaseSteps = sequenceDraft.usesReleaseSteps
+			updated.usesReleaseSteps = layerID != nil || sequenceDraft.usesReleaseSteps
             updated.stepTimeout = stepTimeout
             updated.keyCode = finalKeyCode
             updated.modifiers = finalModifiers
@@ -123,7 +138,7 @@ struct SequenceMappingSheet: View, MappingControllerTypeProviding {
             updated.hapticStyle = hapticStyle
 			profileManager.updateSequence(updated, in: profileManager.editingProfile)
         } else {
-            let sequence = SequenceMapping(
+			var sequence = SequenceMapping(
 				chordSteps: sequenceDraft.steps,
                 stepTimeout: stepTimeout,
                 keyCode: finalKeyCode,
@@ -135,6 +150,7 @@ struct SequenceMappingSheet: View, MappingControllerTypeProviding {
                 hint: hintValue,
                 hapticStyle: hapticStyle
             )
+			sequence.layerID = layerID
 			profileManager.addSequence(sequence, in: profileManager.editingProfile)
         }
         dismiss()
@@ -147,6 +163,30 @@ struct SequenceMappingSheet: View, MappingControllerTypeProviding {
             VStack(spacing: 20) {
                 Text(isEditing ? "Edit Sequence" : "Add Sequence")
                     .font(.headline)
+
+				if let profile = profileManager.editingProfile, !profile.layers.isEmpty || layerID != nil {
+					VStack(alignment: .leading, spacing: 5) {
+						Picker("Run on", selection: $layerID) {
+							Text("All Layers").tag(nil as UUID?)
+							ForEach(profile.layers) { layer in
+								Text(layer.name).tag(Optional(layer.id))
+							}
+							if let layerID, !profile.layers.contains(where: { $0.id == layerID }) {
+								Text("Missing Layer").tag(Optional(layerID))
+							}
+						}
+						.disabled(physicalCapture.isBusy)
+						.onChange(of: layerID) { _, id in
+							if id != nil { sequenceDraft.usesReleaseSteps = true }
+						}
+						if let layerError {
+							Text(layerError).font(.caption).foregroundStyle(.red)
+						} else if layerID != nil {
+							Text("Keep this layer active through the last release. Record or try the steps without the layer button.")
+								.font(.caption).foregroundStyle(.secondary)
+						}
+					}
+				}
 
 				SequenceStepsEditor(draft: $sequenceDraft, session: physicalCapture,
 					descriptor: presentationState, joystickSettings: joystickSettings, timeout: stepTimeout)
@@ -335,6 +375,7 @@ struct SequenceMappingSheet: View, MappingControllerTypeProviding {
 		.mappingEditorScope($editorScope, profileId: profileManager.editingProfileID)
         .onAppear {
             if let sequence = editingSequence {
+				layerID = sequence.layerID
 				sequenceDraft.load(sequence)
                 stepTimeout = sequence.stepTimeout
                 keyCode = sequence.keyCode

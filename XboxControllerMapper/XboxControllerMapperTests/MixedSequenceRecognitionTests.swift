@@ -137,3 +137,59 @@ final class MixedSequenceRecognitionTests: XCTestCase {
 		recording.undo(); XCTAssertEqual(recording.steps, [SequenceStep([.a])])
 	}
 }
+
+extension MixedSequenceRecognitionTests {
+	func testLayerSequenceRequiresHeldActivatorThroughFinalRelease() throws {
+		let id = UUID()
+		var seq = mapping([[.a], [.b, .x]])
+		seq.layerID = id
+		let data = try JSONEncoder().encode(seq)
+		XCTAssertEqual(try JSONDecoder().decode(SequenceMapping.self, from: data), seq)
+		let detector = SequenceDetector()
+		detector.configure(sequences: [seq])
+		var time = 0.0
+		func input(_ buttons: Set<ControllerButton>, active: Bool = true) -> [SequenceMapping] {
+			time += 0.01
+			return detector.receivePhysical(buttons, at: time, layerID: active ? id : nil,
+				heldActivator: active ? .leftBumper : nil)
+		}
+		for buttons: Set<ControllerButton> in [[.a], [], [.b, .x], []] {
+			XCTAssertTrue(input(buttons, active: false).isEmpty)
+		}
+		let held: Set<ControllerButton> = [.leftBumper]
+		for buttons in [held, held.union([.a]), held, held.union([.b, .x])] {
+			XCTAssertTrue(input(buttons).isEmpty)
+		}
+		XCTAssertTrue(input([]).isEmpty, "Dropping the layer cancels a partial sequence")
+		for buttons in [held, held.union([.a]), held, held.union([.b, .x])] {
+			XCTAssertTrue(input(buttons).isEmpty)
+		}
+		XCTAssertEqual(input(held), [seq])
+	}
+
+	func testSequenceScopeChangeCannotFinishPreviousLayerOrDisableGlobalSteps() {
+		let first = UUID(), second = UUID()
+		var one = mapping([[.a], [.b]])
+		one.layerID = first
+		var two = mapping([[.a], [.b]])
+		two.layerID = second
+		let global = mapping([[.x], [.y]])
+		let detector = SequenceDetector()
+		detector.configure(sequences: [one, two, global])
+		var time = 0.0
+		func step(_ button: ControllerButton, _ id: UUID?) -> [SequenceMapping] {
+			time += 0.02
+			_ = detector.receivePhysical([button], at: time, layerID: id, heldActivator: nil)
+			return detector.receivePhysical([], at: time + 0.01, layerID: id, heldActivator: nil)
+		}
+		XCTAssertTrue(step(.a, first).isEmpty)
+		XCTAssertTrue(step(.b, second).isEmpty)
+		XCTAssertTrue(step(.a, second).isEmpty)
+		XCTAssertEqual(step(.b, second), [two])
+		XCTAssertTrue(step(.x, nil).isEmpty)
+		XCTAssertEqual(step(.y, second), [global])
+		XCTAssertTrue(step(.a, first).isEmpty)
+		detector.reset()
+		XCTAssertTrue(step(.b, first).isEmpty)
+	}
+}

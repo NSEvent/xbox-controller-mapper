@@ -261,7 +261,7 @@ class MappingEngine: ObservableObject {
 			}
 		}
 		sequencePhysicalObserver = registration.id
-		state.lock.withLock { state.sequenceDetector.released.reset(initiallyHeld: registration.held) }
+		state.lock.withLock { state.sequenceDetector.resetPhysical(initiallyHeld: registration.held) }
         syncLatencySettings(for: profileManager.activeProfile)
         syncGestureSettings(from: profileManager.activeProfile?.joystickSettings)
         syncPointerLockMouseMode(from: profileManager.activeProfile?.joystickSettings)
@@ -409,7 +409,7 @@ class MappingEngine: ObservableObject {
 						profile: profile
 					)
                     self.state.sequenceDetector.configure(sequences: profile?.sequenceMappings ?? [])
-					self.state.sequenceDetector.released.reset(initiallyHeld: sequenceHeld)
+					self.state.sequenceDetector.resetPhysical(initiallyHeld: sequenceHeld)
                     self.state.applyProfileIndex(MappingProfileIndex(profile: profile))
 					return (cleanup, isProfileSwitch)
                 }
@@ -520,7 +520,7 @@ class MappingEngine: ObservableObject {
                     if enabled {
                         let profile = self.state.activeProfile
                         self.state.sequenceDetector.configure(sequences: profile?.sequenceMappings ?? [])
-						self.state.sequenceDetector.released.reset(initiallyHeld: pendingButtons)
+						self.state.sequenceDetector.resetPhysical(initiallyHeld: pendingButtons)
                         self.state.applyProfileIndex(MappingProfileIndex(profile: profile))
                         self.syncLatencySettings(for: profile)
                         return nil
@@ -765,11 +765,14 @@ class MappingEngine: ObservableObject {
 			// Resolved peer events lack physical overlap timestamps. Never execute
 			// a local sequence for buttons whose actions belong to the peer.
 			guard !routesToPeer, state.remoteRoutedButtons.isEmpty else {
-				state.sequenceDetector.released.reset(initiallyHeld: buttons)
+				state.sequenceDetector.resetPhysical(initiallyHeld: buttons)
 				return ([], nil)
 			}
 			state.sequenceDetector.released.chordWindow = chordWindow
-			return (state.sequenceDetector.released.receive(buttons, at: time), state.activeProfile)
+			let id = state.effectiveActiveLayerIds.last
+			let activator = state.activeLayerIds.last.flatMap { state.layersById[$0]?.activatorButton }
+			return (state.sequenceDetector.receivePhysical(buttons, at: time, layerID: id,
+				heldActivator: activator), state.activeProfile)
 		}
 		for sequence in completed {
 			let buttons = sequence.inputSteps.flatMap(\.buttons)
@@ -2356,7 +2359,7 @@ class MappingEngine: ObservableObject {
 				releaseAllModifiers: true
 			)
 			state.resetTransientInputState(consumingPendingButtonReleases: true)
-			state.sequenceDetector.released.reset(initiallyHeld: [])
+			state.sequenceDetector.resetPhysical(initiallyHeld: [])
 			let hadRemotePresses = !state.remoteRoutedButtons.isEmpty
 			state.remoteRoutedButtons.removeAll()
 			return (cleanup, hadRemotePresses)

@@ -8,6 +8,8 @@ struct SequenceMapping: Codable, Identifiable, Equatable, ExecutableAction {
 	/// Authoritative ordered steps. Members of each step are simultaneous.
 	var inputSteps: [SequenceStep]
 	var usesReleaseSteps: Bool
+	/// nil retains the original whole-profile behavior. Scoped sequences use release timing.
+	var layerID: UUID?
 
 	/// Legacy press-order API. Assigning it deliberately restores press timing.
 	var steps: [ControllerButton] {
@@ -77,19 +79,25 @@ struct SequenceMapping: Codable, Identifiable, Equatable, ExecutableAction {
     }
 
     private enum CodingKeys: String, CodingKey {
-		case id, steps, stepFormat, stepTimeout, keyCode, modifiers, macroId, scriptId, systemCommand, midiControlChange, hint, hapticStyle
+		case id, steps, stepFormat, layerID, stepTimeout, keyCode, modifiers, macroId, scriptId, systemCommand, midiControlChange, hint, hapticStyle
     }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         id = try container.decode(.id, default: UUID())
 		let format = try container.decodeIfPresent(Int.self, forKey: .stepFormat) ?? 1
+		if format != 3, container.contains(.layerID) {
+			throw DecodingError.dataCorruptedError(forKey: .layerID, in: container, debugDescription: "Invalid sequence layer format")
+		}
 		switch format {
 		case 1:
 			let legacy = try container.decodeIfPresent([ControllerButton].self, forKey: .steps) ?? []
 			inputSteps = legacy.map { SequenceStep([$0]) }
 			usesReleaseSteps = false
-		case 2:
+		case 2, 3:
+			if format == 3 {
+				layerID = try container.decode(UUID.self, forKey: .layerID)
+			}
 			inputSteps = try container.decode([SequenceStep].self, forKey: .steps)
 			guard (2...Config.maxSequenceSteps).contains(inputSteps.count) else {
 				throw DecodingError.dataCorruptedError(forKey: .steps, in: container, debugDescription: "Invalid sequence length")
@@ -112,7 +120,7 @@ struct SequenceMapping: Codable, Identifiable, Equatable, ExecutableAction {
     func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(id, forKey: .id)
-		guard inputSteps.allSatisfy({ $0.validationMessage == nil }),
+		guard layerID == nil || usesReleaseSteps, inputSteps.allSatisfy({ $0.validationMessage == nil }),
 			usesReleaseSteps || inputSteps.allSatisfy({ $0.buttons.count == 1 }),
 			!usesReleaseSteps || (2...Config.maxSequenceSteps).contains(inputSteps.count) else {
 			throw EncodingError.invalidValue(inputSteps, .init(codingPath: encoder.codingPath,
@@ -121,7 +129,9 @@ struct SequenceMapping: Codable, Identifiable, Equatable, ExecutableAction {
 		if usesReleaseSteps {
 			// Reuse the old key with a different shape: older apps reject this
 			// mapping instead of silently flattening a chord into presses.
-			try container.encode(2, forKey: .stepFormat)
+			// Old readers must not run layer-bound shortcuts across the entire profile.
+			try container.encode(layerID == nil ? 2 : 3, forKey: .stepFormat)
+			try container.encodeIfPresent(layerID, forKey: .layerID)
 			try container.encode(inputSteps, forKey: .steps)
 		} else {
 			try container.encode(steps, forKey: .steps)
