@@ -636,11 +636,18 @@ struct Profile: Codable, Identifiable, Equatable {
 // MARK: - Custom Codable for Dictionary with enum keys
 
 extension Profile {
+	// Keep the original key readable by older builds. They skip layer-only
+	// actions instead of treating them as global or rejecting the profile.
+	private struct LayerSequence: Codable {
+		let index: Int
+		let mapping: SequenceMapping
+	}
+
 	enum CodingKeys: String, CodingKey {
 			case id, name, isDefault, icon, createdAt, modifiedAt
 			case controllerPreviewLayout, pinnedControllerPreviewLayout, customControllerLayoutID
 			case buttonMappings, dpadPreset, dpadPresetWasExplicitlySelected
-			case chordMappings, sequenceMappings, joystickSettings
+			case chordMappings, sequenceMappings, layerSequences, joystickSettings
 		case dualSenseLEDSettings, linkedApps, appLayerBindings, linkedControllers, inputLatencyMode, macros, scripts
 	case inheritedOnScreenKeyboardProfileId
         case onScreenKeyboardSettings, gestureMappings, layers, touchpadRegionMappings, commandWheelActions
@@ -705,7 +712,15 @@ extension Profile {
 		dpadPresetWasExplicitlySelected = hasValidExplicitPreset
 
         chordMappings = try container.decode(.chordMappings, default: [])
-        sequenceMappings = try container.decode(.sequenceMappings, default: [])
+		sequenceMappings = try container.decode(.sequenceMappings, default: [])
+		let scoped = try container.decodeIfPresent([LayerSequence].self, forKey: .layerSequences) ?? []
+		for item in scoped {
+			guard item.mapping.layerID != nil, (0...sequenceMappings.count).contains(item.index) else {
+				throw DecodingError.dataCorruptedError(forKey: .layerSequences, in: container,
+					debugDescription: "Invalid layer sequence or position")
+			}
+			sequenceMappings.insert(item.mapping, at: item.index)
+		}
         joystickSettings = try container.decode(.joystickSettings, default: .default)
         dualSenseLEDSettings = try container.decode(.dualSenseLEDSettings, default: .default)
         linkedApps = try container.decode(.linkedApps, default: [])
@@ -835,7 +850,11 @@ extension Profile {
 		try container.encode(dpadPresetWasExplicitlySelected, forKey: .dpadPresetWasExplicitlySelected)
 
         try container.encode(chordMappings, forKey: .chordMappings)
-        try container.encode(sequenceMappings, forKey: .sequenceMappings)
+		try container.encode(sequenceMappings.filter { $0.layerID == nil }, forKey: .sequenceMappings)
+		let scoped = sequenceMappings.enumerated().compactMap { index, mapping in
+			mapping.layerID == nil ? nil : LayerSequence(index: index, mapping: mapping)
+		}
+		if !scoped.isEmpty { try container.encode(scoped, forKey: .layerSequences) }
         try container.encode(joystickSettings, forKey: .joystickSettings)
         try container.encode(dualSenseLEDSettings, forKey: .dualSenseLEDSettings)
         try container.encode(linkedApps, forKey: .linkedApps)

@@ -46,7 +46,7 @@ struct SequenceStepsEditor: View {
 				if draft.isEditingStep { manualEditor.disabled(session.isBusy) }
 			}
 			Text(draft.usesReleaseSteps
-				? "Press buttons in each step together. Release all controls before the next step. The action runs on the final release."
+				? "Press buttons in each step together. Release every button in the step before the next one. The action runs on the final release."
 				: "This existing sequence uses press timing. Adding a chord or using a recording switches it to full release between steps.")
 				.font(.caption).foregroundStyle(.secondary)
 			if draft.steps.count == 1 && !draft.isEditingStep {

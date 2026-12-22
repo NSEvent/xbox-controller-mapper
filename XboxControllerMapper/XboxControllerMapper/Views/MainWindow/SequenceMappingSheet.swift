@@ -76,7 +76,8 @@ struct SequenceMappingSheet: View, MappingControllerTypeProviding {
 		guard sequenceDraft.steps.count >= 2,
 			  let profile = profileManager.editingProfile else { return false }
         return profile.sequenceMappings.contains { seq in
-			(layerID == nil || seq.layerID == nil || seq.layerID == layerID)
+			if let id = seq.layerID, !profile.layers.contains(where: { $0.id == id }) { return false }
+			return (layerID == nil || seq.layerID == nil || seq.layerID == layerID)
 				&& seq.inputSteps == sequenceDraft.steps && seq.id != editingSequence?.id
         }
     }

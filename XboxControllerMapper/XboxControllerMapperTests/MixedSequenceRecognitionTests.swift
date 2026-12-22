@@ -139,6 +139,22 @@ final class MixedSequenceRecognitionTests: XCTestCase {
 }
 
 extension MixedSequenceRecognitionTests {
+	func testScopedSequencesKeepOrderWithoutLeakingIntoOlderProfiles() throws {
+		let layer = Layer(name: "Edit", activatorButton: .leftBumper)
+		var first = mapping([[.a], [.b]])
+		first.layerID = layer.id
+		let global = mapping([[.b], [.y]])
+		var last = mapping([[.x], [.a]])
+		last.layerID = layer.id
+		var profile = Profile(name: "Layers", sequenceMappings: [first, global, last])
+		profile.layers = [layer]
+		let data = try JSONEncoder().encode(profile)
+		let restored = try JSONDecoder().decode(Profile.self, from: data)
+		XCTAssertEqual(restored.sequenceMappings, profile.sequenceMappings)
+		struct Legacy: Decodable { let sequenceMappings: [SequenceMapping] }
+		XCTAssertEqual(try JSONDecoder().decode(Legacy.self, from: data).sequenceMappings, [global])
+	}
+
 	func testLayerSequenceRequiresHeldActivatorThroughFinalRelease() throws {
 		let id = UUID()
 		var seq = mapping([[.a], [.b, .x]])
