@@ -88,6 +88,9 @@ final class ControllerStorage: @unchecked Sendable {
     var touchpadMaxDistanceFromStart: Double = 0  // Max distance traveled during touch (for tap detection)
     var touchpadLastTapTime: TimeInterval = 0  // Time of last detected tap (for double-tap cooldown)
     var touchpadDebugLastLogTime: TimeInterval = 0
+    // Only a fresh DS4 Bluetooth touch report can supersede GameController.
+    var ds4TouchReportTime: TimeInterval?
+    var ds4TouchClickHeld = false
     var dualSenseTouchpadContactCount: Int?
 	var dualSenseTouchpadContactTime: TimeInterval = 0
     var touchpadIdleSentinel: CGPoint? = nil
@@ -1889,6 +1892,8 @@ class ControllerService: ObservableObject {
 	}
 
     nonisolated func resetTouchpadStateLocked() {
+        storage.ds4TouchReportTime = nil
+        storage.ds4TouchClickHeld = false
 		storage.dualSenseTouchpadContactCount = nil
 		storage.dualSenseTouchpadContactTime = 0
         storage.isTouchpadTouching = false
@@ -2165,6 +2170,15 @@ class ControllerService: ObservableObject {
 		Task { @MainActor [weak self, weak controller] in
 			guard let self, let controller else { return }
 			guard self.prepareGameControllerInput(from: controller, meaningful: meaningful) else { return }
+			// Check at delivery time, after any active controller switch. A
+			// queued framework echo must not replay a raw quadrant action.
+			guard !self.storage.lock.withLock({
+				guard self.storage.isDualShock, let time = self.storage.ds4TouchReportTime else { return false }
+				if CFAbsoluteTimeGetCurrent() - time < 0.1 { return true }
+				self.storage.ds4TouchReportTime = nil
+				self.storage.ds4TouchClickHeld = false
+				return false
+			}) else { return }
 			update(self)
 		}
 	}
