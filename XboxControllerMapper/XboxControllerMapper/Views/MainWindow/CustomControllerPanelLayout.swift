@@ -65,7 +65,34 @@ nonisolated struct CustomControllerPanelLayout: Layout {
 	}
 }
 
+extension ControllerVisualDescriptor {
+	/// Only artwork and mapping labels use the layout's style. Input routing
+	/// and hardware capabilities still follow the original descriptor.
+	func styled(for style: CustomControllerLayout.ButtonStyle?) -> Self {
+		switch style {
+		case .xbox: return Self(family: .xbox)
+		case .playstation: return Self(family: .dualSense)
+		case .nintendo: return Self(family: .nintendo)
+		case nil: return self
+		}
+	}
+
+	@MainActor
+	func mappingIcon(for button: ControllerButton, isPressed: Bool) -> ButtonIconView {
+		ButtonIconView(
+			button: button, isPressed: isPressed,
+			isDualSense: isPlayStation, isNintendo: isNintendo,
+			isSteamController: isSteamController, isAppleTVRemote: isAppleTVRemote,
+			isEightBitDo: eightBitDoModel != nil, isXiaomiRemote: isXiaomiRemote, isWiimote: isWiimote
+		)
+	}
+}
+
 extension ControllerVisualView {
+	var panelDescriptor: ControllerVisualDescriptor {
+		visualDescriptor.styled(for: customLayout?.buttonStyle)
+	}
+
 	func customControllerLayout(_ layout: CustomControllerLayout) -> some View {
 		let plan = layout.panelPlan
 		let artwork = NSImage(data: layout.image).flatMap { $0.size.width > 0 && $0.size.height > 0 ? $0 : nil }
@@ -76,8 +103,13 @@ extension ControllerVisualView {
 					customArtwork(artwork, controls: layout.controls, placed: Set(plan.panels.flatMap(\.inputs)))
 					ForEach(plan.panels) { panel in
 						VStack(spacing: 8) {
-							ForEach(panel.inputs) { input in
-								referenceRow(for: input)
+							switch panel.arrangement {
+							case .cross:
+								dpadDirectionCluster
+							case .stack:
+								ForEach(panel.inputs) { input in
+									referenceRow(for: input)
+								}
 							}
 						}
 						.frame(width: 220)
@@ -117,7 +149,7 @@ extension ControllerVisualView {
 						}
 				}
 				.buttonStyle(.plain)
-				.accessibilityLabel(visualDescriptor.buttonLabel(control.input))
+				.accessibilityLabel(panelDescriptor.buttonLabel(control.input))
 				.frame(width: width * control.width, height: height * control.height)
 				.controllerAnchor(placed.contains(control.input) ? [control.input] : [], role: .controller)
 				.position(x: width * control.region.midX, y: height * control.region.midY)

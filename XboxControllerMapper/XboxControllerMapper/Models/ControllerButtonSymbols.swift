@@ -16,7 +16,9 @@ extension ControllerButton {
 	func systemImageName(forNintendo isNintendo: Bool) -> String? {
 		guard isNintendo else { return systemImageName }
 		switch self {
+		case .view: return "minus"
 		case .xbox: return "house"  // Home button
+		case .menu: return "plus"
 		default: return systemImageName  // Reuse Xbox SF Symbols for everything else
 		}
 	}

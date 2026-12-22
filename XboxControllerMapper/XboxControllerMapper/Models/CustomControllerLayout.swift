@@ -4,10 +4,19 @@ import UniformTypeIdentifiers
 
 /// A local, visual-only controller layout. Coordinates use the image's unit square.
 struct CustomControllerLayout: Decodable, Identifiable, Equatable {
+	enum ButtonStyle: String, Decodable {
+		case xbox, playstation, nintendo
+	}
+
+	enum Arrangement: String, Decodable {
+		case stack, cross
+	}
+
 	struct Panel: Decodable, Equatable {
 		let dx: Double
 		let dy: Double
 		let group: String?
+		let arrangement: Arrangement?
 	}
 
 	struct Control: Decodable, Identifiable, Equatable {
@@ -18,6 +27,7 @@ struct CustomControllerLayout: Decodable, Identifiable, Equatable {
 		let height: Double
 		let panel: Panel?
 		let group: String?
+		let arrangement: Arrangement?
 
 		var groupName: String? { group ?? panel?.group }
 		var region: CGRect { CGRect(x: x, y: y, width: width, height: height) }
@@ -36,6 +46,7 @@ struct CustomControllerLayout: Decodable, Identifiable, Equatable {
 		let id: ControllerButton
 		let inputs: [ControllerButton]
 		let center: CGPoint
+		let arrangement: Arrangement
 	}
 
 	/// The first offset in file order positions the entire group relative
@@ -51,7 +62,16 @@ struct CustomControllerLayout: Decodable, Identifiable, Equatable {
 			let center = CGPoint(x: bounds.midX + offset.dx, y: bounds.midY + offset.dy)
 			let inputs = members.map(\.input)
 			assigned.formUnion(inputs)
-			panels.append(MappingPanel(id: control.input, inputs: inputs, center: center))
+			// The built-in cross always edits these four directions. Keep
+			// partial or mixed groups intact rather than losing other inputs.
+			let directions: [ControllerButton] = [.dpadUp, .dpadLeft, .dpadRight, .dpadDown]
+			let requested = members.compactMap { $0.arrangement ?? $0.panel?.arrangement }.first
+				?? (control.groupName?.lowercased() == "dpad" ? .cross : .stack)
+			let cross = requested == .cross && Set(inputs) == Set(directions)
+			panels.append(MappingPanel(
+				id: control.input, inputs: cross ? directions : inputs,
+				center: center, arrangement: cross ? .cross : .stack
+			))
 		}
 		return (panels, controls.filter { !assigned.contains($0.input) })
 	}
@@ -61,6 +81,7 @@ struct CustomControllerLayout: Decodable, Identifiable, Equatable {
 	let name: String
 	let image: Data
 	let controls: [Control]
+	var buttonStyle: ButtonStyle? = nil
 
 	static let maximumFileSize = 6 * 1024 * 1024
 

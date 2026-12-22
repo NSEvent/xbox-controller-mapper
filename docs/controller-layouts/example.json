@@ -2,6 +2,7 @@
   "version": 1,
   "id": "F9D2C101-A404-4EF1-8595-831686623C23",
   "name": "Generic compact gamepad",
+  "buttonStyle": "xbox",
   "controls": [
     {
       "input": "dpadUp",
@@ -10,7 +11,7 @@
       "width": 0.0625,
       "height": 0.1111111111111111,
       "group": "dpad",
-      "panel": { "dx": -0.51, "dy": 0 }
+      "panel": { "dx": -0.51, "dy": 0, "arrangement": "cross" }
     },
     {
       "input": "dpadLeft",

@@ -1255,7 +1255,7 @@ struct ControllerVisualView: View, ControllerTypeProviding {
 		.controllerAnchor(button, role: .label, attachment: isXiaomiRemote || isMXMaster ? .horizontalEdge : .bounds)
 		.opacity(isLayerActivatorInLayerContext(button) ? 0.4 : 1.0)
 		.accessibilityElement(children: .combine)
-			.accessibilityLabel(button.displayName(forDualSense: isPlayStation, forNintendo: isNintendo, forAppleTVRemote: isAppleTVRemote, forEightBitDo: eightBitDoModel != nil, forWiimote: isWiimote))
+			.accessibilityLabel(panelDescriptor.buttonLabel(button))
 		.accessibilityValue(mappingAccessibilityValue(mapping: currentMapping, layer: layerActivator, showsLayer: showsLayerActivator))
 		.accessibilityHint(showsLayerActivator ? "Double-tap to open layer" : "Double-tap to configure")
         .accessibilityAddTraits(.isButton)
@@ -1316,19 +1316,9 @@ struct ControllerVisualView: View, ControllerTypeProviding {
 
     @ViewBuilder
     private func compactTileHeader(for button: ControllerButton, badges: [CompactActionBadge]) -> some View {
-        let icon = ButtonIconView(
-            button: button,
-				isPressed: isPressed(button),
-				isDualSense: isPlayStation,
-				isNintendo: isNintendo,
-				isSteamController: isSteamController,
-				isAppleTVRemote: isAppleTVRemote,
-				isEightBitDo: eightBitDoModel != nil,
-				isXiaomiRemote: isXiaomiRemote,
-				isWiimote: isWiimote
-			)
-        .scaleEffect(0.72)
-        .frame(width: 22, height: 22)
+		let icon = panelDescriptor.mappingIcon(for: button, isPressed: isPressed(button))
+			.scaleEffect(0.72)
+			.frame(width: 22, height: 22)
 
         if badges.isEmpty {
             HStack {
@@ -1463,7 +1453,7 @@ struct ControllerVisualView: View, ControllerTypeProviding {
         layer: Layer?,
         showsLayer: Bool
     ) -> String {
-			let title = button.displayName(forDualSense: isPlayStation, forNintendo: isNintendo, forAppleTVRemote: isAppleTVRemote, forEightBitDo: eightBitDoModel != nil, forWiimote: isWiimote)
+			let title = panelDescriptor.buttonLabel(button)
         if let layer, showsLayer {
             return "\(title)\nLayer Activator: \(layer.name)"
         }
@@ -1494,20 +1484,9 @@ struct ControllerVisualView: View, ControllerTypeProviding {
         let isUnmapped = !showsLayerActivator && currentMapping == nil
 
         HStack(spacing: 12) {
-            // Button Indicator (adapts to Xbox or PlayStation styling)
             // Fixed width container ensures mapping labels align across different button sizes
             ZStack(alignment: .topTrailing) {
-                ButtonIconView(
-                    button: button,
-						isPressed: isPressed(button),
-						isDualSense: isPlayStation,
-						isNintendo: isNintendo,
-						isSteamController: isSteamController,
-						isAppleTVRemote: isAppleTVRemote,
-						isEightBitDo: eightBitDoModel != nil,
-						isXiaomiRemote: isXiaomiRemote,
-				isWiimote: isWiimote
-					)
+				panelDescriptor.mappingIcon(for: button, isPressed: isPressed(button))
 
 				// Layer activator badge — hidden when viewing a different layer
 				// so that context can still map the same physical button.
@@ -1595,7 +1574,7 @@ struct ControllerVisualView: View, ControllerTypeProviding {
         .contentShape(Rectangle())
         .opacity(isLayerActivatorInLayerContext(button) ? 0.4 : 1.0)  // Dim all layer activators when viewing any layer
         .accessibilityElement(children: .combine)
-			.accessibilityLabel(button.displayName(forDualSense: isPlayStation, forNintendo: isNintendo, forAppleTVRemote: isAppleTVRemote, forEightBitDo: eightBitDoModel != nil, forWiimote: isWiimote))
+			.accessibilityLabel(panelDescriptor.buttonLabel(button))
 		.accessibilityValue(mappingAccessibilityValue(mapping: currentMapping, layer: layerActivator, showsLayer: showsLayerActivator))
 		.accessibilityHint(showsLayerActivator ? "Double-tap to open layer" : "Double-tap to configure")
         .accessibilityAddTraits(.isButton)

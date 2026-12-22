@@ -127,6 +127,83 @@ final class ControllerCustomizationTests: MappingEngineTestCase {
 }
 
 final class CustomControllerLayoutTests: XCTestCase {
+	private func layout(
+		inputs: [ControllerButton], group: String, arrangement: String? = nil, buttonStyle: String? = nil
+	) throws -> CustomControllerLayout {
+		var controls: [[String: Any]] = inputs.enumerated().map { index, input in
+			["input": input.rawValue, "x": Double(index) / 10, "y": 0, "width": 0.1, "height": 0.1, "group": group]
+		}
+		var panel: [String: Any] = ["dx": -0.6, "dy": 0]
+		panel["arrangement"] = arrangement
+		controls[1]["panel"] = panel
+		var json: [String: Any] = [
+			"version": 1, "id": UUID().uuidString, "name": "Test", "image": "", "controls": controls
+		]
+		json["buttonStyle"] = buttonStyle
+		return try JSONDecoder().decode(CustomControllerLayout.self, from: JSONSerialization.data(withJSONObject: json))
+	}
+
+	func testDpadCrossUsesPhysicalOrderAndKeepsThePanelOffset() throws {
+		let inputs: [ControllerButton] = [.dpadDown, .dpadRight, .dpadLeft, .dpadUp]
+		let automatic = try layout(inputs: inputs, group: "dpad")
+		let explicit = try layout(inputs: inputs, group: "arrows", arrangement: "cross")
+		for model in [automatic, explicit] {
+			let plan = model.panelPlan
+			XCTAssertTrue(plan.list.isEmpty)
+			XCTAssertEqual(plan.panels.count, 1)
+			let panel = try XCTUnwrap(plan.panels.first)
+			XCTAssertEqual(panel.arrangement, .cross)
+			XCTAssertEqual(panel.inputs, [.dpadUp, .dpadLeft, .dpadRight, .dpadDown])
+			XCTAssertEqual(panel.center.x, -0.4, accuracy: 0.001)
+			XCTAssertEqual(panel.center.y, 0.05, accuracy: 0.001)
+		}
+	}
+
+	func testExplicitStackAndNonstandardDpadGroupsKeepEveryInputInFileOrder() throws {
+		let inputs: [ControllerButton] = [.dpadDown, .dpadRight, .dpadLeft, .dpadUp]
+		let stack = try layout(inputs: inputs, group: "dpad", arrangement: "stack")
+		let partial = try layout(inputs: Array(inputs.dropLast()), group: "dpad")
+		let mixed = try layout(inputs: inputs + [.a], group: "arrows", arrangement: "cross")
+		for model in [stack, partial, mixed] {
+			let panel = try XCTUnwrap(model.panelPlan.panels.first)
+			XCTAssertEqual(panel.arrangement, .stack)
+			XCTAssertEqual(panel.inputs, model.controls.map(\.input))
+		}
+	}
+
+	@MainActor
+	func testPinnedFaceAndCenterButtonsIgnoreConnectedHardware() throws {
+		let inputs: [ControllerButton] = [.a, .b, .x, .y, .view, .xbox, .menu]
+		let cases: [(String, [String], [String])] = [
+			("xbox", ["A", "B", "X", "Y", "View", "Xbox", "Menu"], ["rectangle.on.rectangle", "xbox.logo", "line.3.horizontal"]),
+			("playstation", ["Cross", "Circle", "Square", "Triangle", "Create", "PS", "Options"], ["square.and.arrow.up", "playstation.logo", "line.3.horizontal"]),
+			("nintendo", ["A", "B", "X", "Y", "−", "Home", "+"], ["minus", "house", "plus"])
+		]
+		for family in [ControllerVisualFamily.dualShock, .xbox, .eightBitDo(.micro)] {
+			let connected = ControllerVisualDescriptor(family: family)
+			let legacy = try layout(inputs: inputs, group: "buttons")
+			XCTAssertEqual(connected.styled(for: legacy.buttonStyle), connected)
+			for (style, labels, symbols) in cases {
+				let model = try layout(inputs: inputs, group: "buttons", buttonStyle: style)
+				let descriptor = connected.styled(for: model.buttonStyle)
+				XCTAssertEqual(model.controls.map(\.input), inputs)
+				XCTAssertEqual(inputs.map { descriptor.buttonLabel($0) }, labels)
+				for button in inputs {
+					let icon = descriptor.mappingIcon(for: button, isPressed: true)
+					XCTAssertEqual(icon.button, button)
+					XCTAssertTrue(icon.isPressed)
+					XCTAssertEqual(icon.isDualSense, style == "playstation")
+					XCTAssertEqual(icon.isNintendo, style == "nintendo")
+					XCTAssertFalse(icon.isEightBitDo)
+				}
+				let actual = inputs.suffix(3).map {
+					descriptor.isNintendo ? $0.systemImageName(forNintendo: true) : $0.systemImageName(forDualSense: descriptor.isPlayStation)
+				}
+				XCTAssertEqual(actual, symbols.map { Optional($0) })
+			}
+		}
+	}
+
 	func testPanelOffsetsUseCombinedRegionAndLeaveUnplacedControlsInOrder() throws {
 		let raw = """
 		[

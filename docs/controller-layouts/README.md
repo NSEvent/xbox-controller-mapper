@@ -12,6 +12,18 @@ A controller layout adds a picture and clickable input regions to **Map → Butt
 
 To have a coding agent create the layout, give it your image, the list of inputs you verified in ControllerKeys, and the example file. Ask it to return 1 JSON file with the picture and regions. For this version, a package may contain up to 64 input regions and be up to 6 MB.
 
+## Match the button icons to the picture
+
+Add `"buttonStyle": "nintendo"` next to `name` for a controller with A/B/X/Y and −, Home and +. The style applies to mapping icons and accessibility labels even when a different controller is connected. Omit `buttonStyle` to keep following the selected controller preview.
+
+| `buttonStyle` | Face buttons (`a`, `b`, `x`, `y`) | Center buttons (`view`, `xbox`, `menu`) |
+| --- | --- | --- |
+| `xbox` | A, B, X, Y | View, Xbox, Menu |
+| `playstation` | ✕, ○, □, △ | Create, PS, Options |
+| `nintendo` | A, B, X, Y | −, Home, + |
+
+Changing styles preserves the input IDs and mappings. Use each input's rectangle to match its physical position on your controller.
+
 ## Revise or remove a layout
 
 To update an installed layout, keep its `id` and import the revised JSON. Choose **Replace** to update the picture and regions in every profile that uses it. To keep both versions, give the second one a new UUID and a distinct name.
@@ -33,3 +45,9 @@ By default, mappings appear in a list to the right. To place a mapping near its 
 Positive offsets move right and down. Give several controls the same `group` name to stack their mappings in file order. The first `panel` in a group sets the offset from the center of the group's combined bounding box. See [example.json](example.json) for a D-pad, face buttons and a center pair.
 
 ControllerKeys adjusts positions to keep the picture and other panels clear. It fits the whole arrangement to the canvas. Any ungrouped control without a panel, or group with no panel, stays in the right-hand list.
+
+### Show a D-pad cross
+
+Group exactly `dpadUp`, `dpadLeft`, `dpadRight` and `dpadDown` under `"group": "dpad"` and give one of them a `panel` offset. The panel uses the built-in D-pad cross and preset picker regardless of file order.
+
+For a different group name, add `"arrangement": "cross"` inside the `panel` object or alongside `group`. Use `"arrangement": "stack"` to keep a vertical list. The first explicit arrangement in file order wins. Groups missing a direction or containing other controls stay stacked so every mapping remains visible.
