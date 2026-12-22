@@ -3,6 +3,7 @@ import SwiftUI
 struct ProfileCommandSelection: Equatable {
 	enum Mode: String, CaseIterable, Identifiable {
 		case specific
+		case toggleLayer
 		case lastUsed
 		case next
 		case previous
@@ -12,6 +13,7 @@ struct ProfileCommandSelection: Equatable {
 		var displayName: String {
 			switch self {
 			case .specific: return String(localized: "Specific Profile")
+			case .toggleLayer: return String(localized: "Toggle Layer")
 			case .lastUsed: return ProfileNavigationAction.lastUsed.displayName
 			case .next: return ProfileNavigationAction.next.displayName
 			case .previous: return ProfileNavigationAction.previous.displayName
@@ -20,7 +22,7 @@ struct ProfileCommandSelection: Equatable {
 
 		var navigationAction: ProfileNavigationAction? {
 			switch self {
-			case .specific: return nil
+			case .specific, .toggleLayer: return nil
 			case .lastUsed: return .lastUsed
 			case .next: return .next
 			case .previous: return .previous
@@ -39,8 +41,14 @@ struct ProfileCommandSelection: Equatable {
 	var mode: Mode = .specific
 	var profileId: UUID?
 	var profileName: String?
+	var layerId: UUID?
+	var layerName: String?
 
 	var systemCommand: SystemCommand? {
+		if mode == .toggleLayer {
+			guard let layerId else { return nil }
+			return .toggleLayer(layerId: layerId, layerName: layerName)
+		}
 		if let navigationAction = mode.navigationAction {
 			return .navigateProfile(navigationAction)
 		}
@@ -50,11 +58,21 @@ struct ProfileCommandSelection: Equatable {
 
 	mutating func load(_ command: SystemCommand) {
 		switch command {
+		case .toggleLayer(let id, let name):
+			mode = .toggleLayer
+			layerId = id
+			layerName = name
+			profileId = nil
+			profileName = nil
 		case .switchProfile(let profileId, let profileName):
+			layerId = nil
+			layerName = nil
 			mode = .specific
 			self.profileId = profileId
 			self.profileName = profileName
 		case .navigateProfile(let action):
+			layerId = nil
+			layerName = nil
 			mode = Mode(navigationAction: action)
 			profileId = nil
 			profileName = nil
@@ -66,6 +84,7 @@ struct ProfileCommandSelection: Equatable {
 
 struct ProfileCommandPicker: View {
 	@Binding var selection: ProfileCommandSelection
+	@EnvironmentObject var profileManager: ProfileManager
 
 	var body: some View {
 		VStack(alignment: .leading, spacing: 8) {
@@ -75,7 +94,34 @@ struct ProfileCommandPicker: View {
 				}
 			}
 
-			if let navigationAction = selection.mode.navigationAction {
+			if selection.mode == .toggleLayer {
+				let layers = profileManager.editingProfile?.layers ?? []
+				Picker("Layer", selection: Binding<UUID?>(
+					get: { selection.layerId },
+					set: { id in
+						selection.layerId = id
+						selection.layerName = layers.first { $0.id == id }?.name
+					}
+				)) {
+					Text("Select Layer…").tag(nil as UUID?)
+					if let id = selection.layerId, !layers.contains(where: { $0.id == id }) {
+						Text("Layer unavailable").tag(id as UUID?)
+					}
+					ForEach(layers) { layer in
+						Text(layer.name).tag(layer.id as UUID?)
+					}
+				}
+				.disabled(layers.isEmpty)
+				if layers.isEmpty {
+					Text("Create a layer in Buttons first. You can leave its activator unassigned.")
+						.font(.caption)
+						.foregroundStyle(.secondary)
+				} else {
+					Text("Trigger once to keep this layer active. Trigger again to turn it off. Held layers take priority.")
+						.font(.caption)
+						.foregroundStyle(.secondary)
+				}
+			} else if let navigationAction = selection.mode.navigationAction {
 				Text(navigationAction.helpText)
 					.font(.caption)
 					.foregroundColor(.secondary)

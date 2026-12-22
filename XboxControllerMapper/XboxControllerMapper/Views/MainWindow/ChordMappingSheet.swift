@@ -786,7 +786,7 @@ struct ChordMappingSheet: View, MappingControllerTypeProviding {
         systemCommandCategory = command.category
         switch command {
 		case .runShortcut(let name): shortcutName = name
-		case .switchProfile, .navigateProfile:
+		case .switchProfile, .navigateProfile, .toggleLayer:
 			profileCommand.load(command)
         case .launchApp(let bundleId, let newWindow):
             appBundleIdentifier = bundleId

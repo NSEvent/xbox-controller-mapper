@@ -209,6 +209,11 @@ enum SystemCommand: Equatable {
 	// Profile switching
 	case switchProfile(profileId: UUID, profileName: String? = nil)
 	case navigateProfile(ProfileNavigationAction)
+	case toggleLayer(layerId: UUID, layerName: String? = nil)
+
+	// Use a reserved missing-profile destination for older readers. They
+	// must not reject the entire profile or switch to a layer UUID.
+	private static let toggleLayerPlaceholder = UUID(uuidString: "434B4C41-5900-5000-8000-000000000001")!
 
     // App launching
     case launchApp(bundleIdentifier: String, newWindow: Bool = false)
@@ -241,6 +246,9 @@ enum SystemCommand: Equatable {
 			return "Switch Profile"
 		case .navigateProfile(let action):
 			return action.displayName
+		case .toggleLayer(_, let layerName):
+			guard let layerName, !layerName.isEmpty else { return String(localized: "Toggle Layer") }
+			return String(localized: "Toggle Layer") + " · " + layerName
         case .launchApp(let bundleId, let newWindow):
             let name: String
             if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleId) {
@@ -281,7 +289,7 @@ enum SystemCommand: Equatable {
     /// Category for UI grouping
     var category: SystemCommandCategory {
         switch self {
-		case .switchProfile, .navigateProfile: return .profile
+		case .switchProfile, .navigateProfile, .toggleLayer: return .profile
         case .launchApp: return .app
         case .shellCommand: return .shell
 		case .runShortcut: return .shortcut
@@ -304,6 +312,7 @@ extension SystemCommand: Codable {
 
     private enum CodingKeys: String, CodingKey {
 		case shortcutName
+		case layerId, layerName
 		case type, profileId, profileName, profileNavigation, bundleIdentifier, command, inTerminal, url, newWindow
         case method, headers, body, password, requestType, requestData
         case responseHandling
@@ -322,6 +331,11 @@ extension SystemCommand: Codable {
 				return
 			}
 			let profileId: UUID = try container.decode(.profileId, default: UUID())
+			if profileId == Self.toggleLayerPlaceholder,
+			   let id = try container.decodeIfPresent(UUID.self, forKey: .layerId) {
+				self = .toggleLayer(layerId: id, layerName: try container.decodeIfPresent(String.self, forKey: .layerName))
+				return
+			}
 			if let navigation = ProfileNavigationAction(legacyRoundTripProfileId: profileId) {
 				self = .navigateProfile(navigation)
 				return
@@ -385,6 +399,11 @@ extension SystemCommand: Codable {
 			try container.encode(CommandType.switchProfile, forKey: .type)
 			try container.encode(action.legacyRoundTripProfileId, forKey: .profileId)
 			try container.encode(action, forKey: .profileNavigation)
+		case .toggleLayer(let id, let name):
+			try container.encode(CommandType.switchProfile, forKey: .type)
+			try container.encode(Self.toggleLayerPlaceholder, forKey: .profileId)
+			try container.encode(id, forKey: .layerId)
+			try container.encodeIfPresent(name, forKey: .layerName)
         case .launchApp(let bundleId, let newWindow):
             try container.encode(CommandType.launchApp, forKey: .type)
             try container.encode(bundleId, forKey: .bundleIdentifier)

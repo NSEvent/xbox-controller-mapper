@@ -166,6 +166,10 @@ class MappingEngine: ObservableObject {
             }
         }
 
+		mappingExecutor.systemCommandExecutor.toggleLayerHandler = { [weak self] profileId, layerId in
+			self?.toggleMappedLayer(layerId, in: profileId) ?? false
+		}
+
         // Set up webhook feedback handler for haptics and visual feedback
         mappingExecutor.systemCommandExecutor.webhookFeedbackHandler = { [weak self] success, message in
             guard let self = self else { return }
@@ -852,34 +856,49 @@ class MappingEngine: ObservableObject {
 			return .held(layerId: layerId)
 
 		case .toggle:
-			let nextLatchedLayerId = state.latchedLayerId == layerId ? nil : layerId
-			let nextEffectiveLayerIds = state.effectiveActiveLayerIds(
-				appActivatedLayerId: state.appActivatedLayerId,
-				latchedLayerId: nextLatchedLayerId
-			)
-			let preservedHeldButtons = unchangedHeldButtons(
-				in: state,
-				nextEffectiveLayerIds: nextEffectiveLayerIds
-			)
-			let cleanup = RoutingBoundaryCleanup(
-				state: state,
-				preservingHeldActionsFor: preservedHeldButtons
-			)
-			state.resetTransientInputState(
-				preservingManualLayers: true,
-				preservingUIOverlays: true,
-				consumingPendingButtonReleases: true,
-				preservingGyroState: true,
-				preservingHeldActionsFor: preservedHeldButtons
-			)
-			state.latchedLayerId = nextLatchedLayerId
-			return .toggled(
-				layerId: layerId,
-				isActive: nextLatchedLayerId == layerId,
-				cleanup: cleanup
-			)
+			let cleanup = toggleLayerLocked(layerId)
+			return .toggled(layerId: layerId, isActive: state.latchedLayerId == layerId, cleanup: cleanup)
 		}
-    }
+	}
+
+	/// Caller holds state.lock. Physical activators and mapped actions use
+	/// the same release cancellation, held-button preservation and layer stack.
+	nonisolated private func toggleLayerLocked(_ layerId: UUID) -> RoutingBoundaryCleanup {
+		let nextLatchedLayerId = state.latchedLayerId == layerId ? nil : layerId
+		let nextEffectiveLayerIds = state.effectiveActiveLayerIds(
+			appActivatedLayerId: state.appActivatedLayerId,
+			latchedLayerId: nextLatchedLayerId
+		)
+		let preservedHeldButtons = unchangedHeldButtons(
+			in: state,
+			nextEffectiveLayerIds: nextEffectiveLayerIds
+		)
+		let cleanup = RoutingBoundaryCleanup(
+			state: state,
+			preservingHeldActionsFor: preservedHeldButtons
+		)
+		state.resetTransientInputState(
+			preservingManualLayers: true,
+			preservingUIOverlays: true,
+			consumingPendingButtonReleases: true,
+			preservingGyroState: true,
+			preservingHeldActionsFor: preservedHeldButtons
+		)
+		state.latchedLayerId = nextLatchedLayerId
+		return cleanup
+	}
+
+	nonisolated private func toggleMappedLayer(_ layerId: UUID, in profileId: UUID) -> Bool {
+		let cleanup: RoutingBoundaryCleanup? = state.lock.withLock {
+			guard state.isEnabled, !state.isLocked,
+			      state.activeProfile?.id == profileId, state.layersById[layerId] != nil else { return nil }
+			return toggleLayerLocked(layerId)
+		}
+		guard let cleanup else { return false }
+		performRoutingBoundaryCleanup(cleanup, resetMIDI: false)
+		DispatchQueue.main.async { [weak self] in self?.refreshLayerPresentation() }
+		return true
+	}
 
     nonisolated private func beginButtonPress(_ button: ControllerButton) -> ButtonPressStartState {
         state.lock.withLock {

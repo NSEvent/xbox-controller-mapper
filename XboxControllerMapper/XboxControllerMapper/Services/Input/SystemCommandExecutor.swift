@@ -65,7 +65,12 @@ class SystemCommandExecutor: @unchecked Sendable {
         self.newWindowShortcutSender = newWindowShortcutSender
     }
 
-    func execute(_ command: SystemCommand) {
+	/// Installed once by the owning engine. Never change layers in a profile
+	/// other than the one that produced the action.
+	var toggleLayerHandler: (@Sendable (UUID, UUID) -> Bool)?
+
+	@discardableResult
+	func execute(_ command: SystemCommand, sourceProfileId: UUID? = nil) -> Bool {
         switch command {
 		case .runShortcut(let name):
 			Task { @MainActor [weak self] in
@@ -76,6 +81,9 @@ class SystemCommandExecutor: @unchecked Sendable {
 			switchProfile(profileId: profileId)
 		case .navigateProfile(let action):
 			navigateProfile(action)
+		case .toggleLayer(let id, _):
+			guard let sourceProfileId else { return false }
+			return toggleLayerHandler?(sourceProfileId, id) ?? false
 
         case .launchApp(let bundleIdentifier, let newWindow):
             launchApplication(bundleIdentifier: bundleIdentifier, newWindow: newWindow)
@@ -100,6 +108,7 @@ class SystemCommandExecutor: @unchecked Sendable {
 		case .toggleOuraMotion:
 			executeOuraRingCommand(.toggleMouseControl)
 		}
+		return true
 	}
 
 	private func executeOuraRingCommand(_ option: OuraRingSystemCommandOption) {

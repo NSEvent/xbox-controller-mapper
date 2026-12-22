@@ -123,7 +123,7 @@ struct MappingExecutor {
         // System command
         if let command = action.systemCommand {
             switch command {
-			case .switchProfile, .navigateProfile:
+			case .switchProfile, .navigateProfile, .toggleLayer:
 				break
             case .httpRequest:
                 service.recordWebhook()
@@ -185,7 +185,7 @@ struct MappingExecutor {
     ) -> (category: TelemetryService.FeatureCategory, isComplex: Bool) {
         if let command = action.systemCommand {
             switch command {
-            case .switchProfile, .navigateProfile, .centerOuraRing, .toggleOuraMotion:
+			case .switchProfile, .navigateProfile, .toggleLayer, .centerOuraRing, .toggleOuraMotion:
                 return (.profileControl, false)
 			case .httpRequest, .launchApp, .obsWebSocket, .openLink, .shellCommand, .runShortcut:
                 return (.automation, true)

@@ -34,8 +34,12 @@ struct SystemCommandActionCommand: ActionCommand {
     let systemCommandExecutor: SystemCommandExecutor
     let hint: String?
 
+	var sourceProfileId: UUID? = nil
+
     func executeWithOutcome() -> ActionCommandOutcome {
-        systemCommandExecutor.execute(systemCommand)
+		guard systemCommandExecutor.execute(systemCommand, sourceProfileId: sourceProfileId) else {
+			return ActionCommandOutcome(feedback: String(localized: "Layer unavailable"), didDispatch: false)
+		}
         let feedback = (hint?.isEmpty == false) ? hint! : systemCommand.displayName
         return ActionCommandOutcome(feedback: feedback, didDispatch: true)
     }
@@ -236,7 +240,8 @@ struct ActionCommandFactory {
             return SystemCommandActionCommand(
                 systemCommand: systemCommand,
                 systemCommandExecutor: systemCommandExecutor,
-                hint: action.hint
+				hint: action.hint,
+				sourceProfileId: profile?.id
             )
         }
 

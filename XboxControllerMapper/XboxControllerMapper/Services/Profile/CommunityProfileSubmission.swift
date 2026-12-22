@@ -149,7 +149,7 @@ struct CommunityProfileSubmission {
 		}
 		if let command = object["systemCommand"] as? [String: Any] {
 			let type = command["type"] as? String
-			let localProfile = type == "switchProfile" && command["profileNavigation"] == nil
+			let localProfile = type == "switchProfile" && command["profileNavigation"] == nil && command["layerId"] == nil
 			let portable = type == "launchApp" || type == "centerOuraRing" || type == "toggleOuraMotion" || (type == "switchProfile" && !localProfile)
 			if localProfile || (!includeCustomActions && !portable) {
 				for key in ["systemCommand", "keyCode", "macroId", "scriptId", "midiControlChange", "repeatMapping", "hint", "hapticStyle"] { object.removeValue(forKey: key) }

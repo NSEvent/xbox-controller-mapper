@@ -128,6 +128,7 @@ struct CommandWheelAction: Codable, Identifiable, Equatable, ExecutableAction {
         case .systemCommand:
             if let cmd = systemCommand {
                 switch cmd {
+				case .toggleLayer: return "square.3.layers.3d"
 				case .switchProfile, .navigateProfile: return "person.crop.circle"
 				case .runShortcut: return "command.square"
                 case .shellCommand: return "terminal"

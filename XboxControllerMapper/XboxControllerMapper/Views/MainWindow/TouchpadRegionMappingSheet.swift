@@ -294,7 +294,7 @@ struct ActionSlot {
             kind = .systemCommand
             systemCommandCategory = cmd.category
             switch cmd {
-			case .switchProfile, .navigateProfile:
+			case .switchProfile, .navigateProfile, .toggleLayer:
 				profileCommand.load(cmd)
             case .launchApp(let id, let newWindow):
                 appBundleIdentifier = id

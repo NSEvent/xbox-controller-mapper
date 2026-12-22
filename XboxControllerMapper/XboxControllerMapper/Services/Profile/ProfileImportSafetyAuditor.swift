@@ -95,7 +95,7 @@ enum ProfileImportSafetyAuditor {
             // Explicit cases (no `default`): adding a new SystemCommand
             // variant must surface here as a compile error so the auditor
             // doesn't silently drop a new execution surface.
-			case .switchProfile, .navigateProfile, .launchApp, .openLink, .obsWebSocket, .centerOuraRing, .toggleOuraMotion:
+			case .switchProfile, .navigateProfile, .toggleLayer, .launchApp, .openLink, .obsWebSocket, .centerOuraRing, .toggleOuraMotion:
                 break
             }
         }
