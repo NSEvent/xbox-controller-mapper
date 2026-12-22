@@ -69,8 +69,11 @@ class SystemCommandExecutor: @unchecked Sendable {
 	/// other than the one that produced the action.
 	var toggleLayerHandler: (@Sendable (UUID, UUID) -> Bool)?
 
-	@discardableResult
-	func execute(_ command: SystemCommand, sourceProfileId: UUID? = nil) -> Bool {
+	func execute(_ command: SystemCommand) {
+		_ = execute(command, sourceProfileId: nil)
+	}
+
+	func execute(_ command: SystemCommand, sourceProfileId: UUID?) -> Bool {
         switch command {
 		case .runShortcut(let name):
 			Task { @MainActor [weak self] in
