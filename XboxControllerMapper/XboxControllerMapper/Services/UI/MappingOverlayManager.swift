@@ -70,13 +70,7 @@ struct MappingOverlaySnapshot: Equatable {
 		// A persistent, screen-share-visible window must never display command
 		// strings, URLs, webhook parameters or credentials by default.
 		if let hint = action.hint?.trimmingCharacters(in: .whitespacesAndNewlines), !hint.isEmpty { return hint }
-		switch action.systemCommand {
-		case .shellCommand?: return String(localized: "Shell Command")
-		case .httpRequest?: return String(localized: "HTTP Request")
-		case .openLink?: return String(localized: "Open Link")
-		case .obsWebSocket?: return String(localized: "OBS Command")
-		default: return MappingLabelMode.actions.label(for: action, in: profile).text
-		}
+		return action.systemCommand?.redactedFeedback ?? MappingLabelMode.actions.label(for: action, in: profile).text
 	}
 }
 

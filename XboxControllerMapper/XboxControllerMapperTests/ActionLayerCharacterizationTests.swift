@@ -80,9 +80,8 @@ final class ActionPriorityDispatchTests: XCTestCase {
             executor.executeAction(action, profile: profile)
         }
 
-        // systemCommand fires — feedback should contain the link display name
-        XCTAssertTrue(feedback.contains("example.com") || feedback.contains("Open"),
-            "System command should win: got '\(feedback)'")
+		// A shared overlay must never include the URL by default.
+		XCTAssertEqual(feedback, String(localized: "Open Link"))
 
         // No key presses should have occurred (macro didn't fire)
         let events = mockInputSimulator.events

@@ -235,6 +235,18 @@ enum SystemCommand: Equatable {
 	case centerOuraRing
 	case toggleOuraMotion
 
+	/// Safe default for feedback that may stay visible in a shared window.
+	/// The editor still uses displayName to distinguish configured actions.
+	var redactedFeedback: String? {
+		switch self {
+		case .shellCommand: return String(localized: "Shell Command")
+		case .httpRequest: return String(localized: "HTTP Request")
+		case .openLink: return String(localized: "Open Link")
+		case .obsWebSocket: return String(localized: "OBS Command")
+		default: return nil
+		}
+	}
+
     /// Human-readable display name for the UI
     var displayName: String {
         switch self {

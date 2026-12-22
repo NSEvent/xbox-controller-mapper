@@ -2,6 +2,22 @@ import XCTest
 @testable import ControllerKeys
 
 final class StreamOverlayPreferencesTests: XCTestCase {
+	func testCommandFeedbackHidesArgumentsUnlessHinted() {
+		let commands: [SystemCommand] = [
+			.shellCommand(command: "echo private", inTerminal: false),
+			.openLink(url: "https://private.example"),
+			.httpRequest(url: "https://private.example", body: "private"),
+			.obsWebSocket(url: "ws://private", password: "private", requestType: "private")
+		]
+		for command in commands {
+			var mapping = KeyMapping(systemCommand: command)
+			XCTAssertFalse(mapping.feedbackString.contains("private"))
+			XCTAssertFalse(mapping.feedbackString.isEmpty)
+			mapping.hint = "Start show"
+			XCTAssertEqual(mapping.feedbackString, "Start show")
+		}
+	}
+
 	func testDefaultsAndSavedValues() throws {
 		let suite = "StreamOverlayTests-\(UUID().uuidString)"
 		let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))

@@ -23,12 +23,12 @@ protocol ExecutableAction: KeyBindingRepresentable {
 }
 
 extension ExecutableAction {
-    /// Returns hint if available, otherwise displayString
+	/// Prefer a user hint, then a share-safe command label for sensitive actions.
     var feedbackString: String {
         if let hint = hint, !hint.isEmpty {
             return hint
         }
-        return displayString
+		return systemCommand?.redactedFeedback ?? displayString
     }
 }
 

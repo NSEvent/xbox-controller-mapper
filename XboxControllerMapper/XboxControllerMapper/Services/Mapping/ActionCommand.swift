@@ -40,7 +40,7 @@ struct SystemCommandActionCommand: ActionCommand {
 		guard systemCommandExecutor.execute(systemCommand, sourceProfileId: sourceProfileId) else {
 			return ActionCommandOutcome(feedback: String(localized: "Layer unavailable"), didDispatch: false)
 		}
-        let feedback = (hint?.isEmpty == false) ? hint! : systemCommand.displayName
+		let feedback = (hint?.isEmpty == false) ? hint! : (systemCommand.redactedFeedback ?? systemCommand.displayName)
         return ActionCommandOutcome(feedback: feedback, didDispatch: true)
     }
 }
