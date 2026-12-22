@@ -40,10 +40,10 @@ enum ButtonMappingResolutionPolicy {
 		if layerActivatorMap[logicalButton] != nil {
 			return logicalButton
 		}
-		if shouldPreservePhysicalButton(button, profile: profile) {
+		if hasExplicitBinding(for: button, profile: profile, activeLayerID: activeLayer?.id) {
 			return button
 		}
-		if remoteEquivalent != nil && !hasExplicitBinding(for: logicalButton, profile: profile) {
+		if remoteEquivalent != nil && !hasExplicitBinding(for: logicalButton, profile: profile, activeLayerID: activeLayer?.id) {
 			return button
 		}
 		return logicalButton
@@ -99,16 +99,10 @@ enum ButtonMappingResolutionPolicy {
 		}
 	}
 
-	private static func shouldPreservePhysicalButton(
-		_ button: ControllerButton,
-		profile: Profile
-	) -> Bool {
-		hasExplicitBinding(for: button, profile: profile)
-	}
-
 	static func hasExplicitBinding(
 		for button: ControllerButton,
-		profile: Profile
+		profile: Profile,
+		activeLayerID: UUID? = nil
 	) -> Bool {
 		if profile.buttonMappings[button] != nil {
 			return true
@@ -116,7 +110,9 @@ enum ButtonMappingResolutionPolicy {
 		if profile.chordMappings.contains(where: { $0.buttons.contains(button) }) {
 			return true
 		}
-		if profile.sequenceMappings.contains(where: { $0.allButtons.contains(button) }) {
+		if profile.sequenceMappings.contains(where: {
+			($0.layerID == nil || $0.layerID == activeLayerID) && $0.allButtons.contains(button)
+		}) {
 			return true
 		}
 		if profile.layers.contains(where: { $0.activatorButton == button || $0.buttonMappings[button] != nil }) {

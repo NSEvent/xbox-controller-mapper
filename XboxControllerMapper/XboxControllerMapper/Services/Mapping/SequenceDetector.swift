@@ -35,6 +35,8 @@ final class SequenceDetector: GestureDetecting {
 	private let scoped = ReleasedSequenceDetector()
 	private var byLayer: [UUID: [SequenceMapping]] = [:]
 	private var trackingLayerID: UUID?
+	private(set) var physicalActivator: ControllerButton?
+	var hasScopedSequences: Bool { !byLayer.isEmpty }
 	private(set) var resetTime = CFAbsoluteTimeGetCurrent()
 
     /// Additional time tolerance added to each step timeout (accounts for chord detection window).
@@ -50,6 +52,7 @@ final class SequenceDetector: GestureDetecting {
 			if let id = sequence.layerID { byLayer[id, default: []].append(sequence) }
 		}
 		trackingLayerID = nil
+		physicalActivator = nil
 		scoped.configure([])
 		resetTime = CFAbsoluteTimeGetCurrent()
         activeSequences.removeAll()
@@ -68,6 +71,7 @@ final class SequenceDetector: GestureDetecting {
 			// Physical release may arrive ahead of the routed button-up callback.
 			scope = nil
 		}
+		physicalActivator = scope == nil ? nil : heldActivator
 		if scope != trackingLayerID {
 			trackingLayerID = scope
 			scoped.configure(scope.flatMap { byLayer[$0] } ?? [])
@@ -83,6 +87,7 @@ final class SequenceDetector: GestureDetecting {
 	func resetPhysical(initiallyHeld: Set<ControllerButton>) {
 		released.reset(initiallyHeld: initiallyHeld)
 		trackingLayerID = nil
+		physicalActivator = nil
 		scoped.reset(initiallyHeld: [])
 	}
 

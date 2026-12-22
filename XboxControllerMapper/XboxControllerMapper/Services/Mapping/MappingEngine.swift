@@ -760,6 +760,7 @@ class MappingEngine: ObservableObject {
 
 	nonisolated private func advanceReleasedSequences(_ buttons: Set<ControllerButton>, at time: TimeInterval, chordWindow: TimeInterval) {
 		let routesToPeer = UniversalControlMouseRelay.shared.shouldRouteControllerInputToRemote
+		let remoteContext = controllerService.threadSafeControllerPresentationState.isAppleTVRemote
 		let (completed, profile): ([SequenceMapping], Profile?) = state.lock.withLock {
 			guard state.isEnabled, time >= state.sequenceDetector.resetTime else { return ([], nil) }
 			// Resolved peer events lack physical overlap timestamps. Never execute
@@ -769,10 +770,7 @@ class MappingEngine: ObservableObject {
 				return ([], nil)
 			}
 			state.sequenceDetector.released.chordWindow = chordWindow
-			let id = state.effectiveActiveLayerIds.last
-			let activator = state.activeLayerIds.last.flatMap { state.layersById[$0]?.activatorButton }
-			return (state.sequenceDetector.receivePhysical(buttons, at: time, layerID: id,
-				heldActivator: activator), state.activeProfile)
+			return (state.receiveSequenceButtons(buttons, at: time, remoteContext: remoteContext), state.activeProfile)
 		}
 		for sequence in completed {
 			let buttons = sequence.inputSteps.flatMap(\.buttons)
@@ -844,17 +842,7 @@ class MappingEngine: ObservableObject {
 			return .controllerLock
 		}
 
-		if let heldLayerId = state.activeLayerIds.last, heldLayerId != layerId {
-			return .regular
-		}
-
-		if let latchedLayerId = state.latchedLayerId,
-		   latchedLayerId != layerId,
-		   let latchedLayer = state.layersById[latchedLayerId],
-		   let mapping = latchedLayer.buttonMappings[button],
-		   mapping.hasConfiguredBehavior {
-			return .regular
-		}
+		guard state.canActivateManualLayer(layerId, with: button) else { return .regular }
 
 		switch layer.activationStyle {
 		case .hold:
