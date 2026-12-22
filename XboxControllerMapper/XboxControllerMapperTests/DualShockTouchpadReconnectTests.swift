@@ -72,6 +72,15 @@ final class DualShockTouchpadReconnectTests: XCTestCase {
 		XCTAssertFalse(service.storage.ds4TouchClickHeld)
 	}
 
+	func testMechanicalClickWithoutFreshPositionUsesStationaryContact() {
+		send((60, 130))
+		send(click: true, count: 0)
+		XCTAssertEqual(service.storage.activeTouchpadClickButton, .touchpadRegionTopLeftClick)
+		send(count: 0)
+		XCTAssertNil(service.storage.activeTouchpadClickButton)
+		send()
+	}
+
 	func testTwoFingerClickDoesNotFireAQuadrant() {
 		send((250, 100), click: true, secondary: true)
 		XCTAssertTrue(service.storage.touchpadTwoFingerClickArmed)

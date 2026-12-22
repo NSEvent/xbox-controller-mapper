@@ -58,8 +58,9 @@ extension ControllerService {
 		}
 		guard eligible else { return }
 
-		// Zero samples means no new finger information. A mechanical release
-		// can still arrive in that packet, even after a profile switch.
+		// A button edge can arrive without a new sample for a stationary
+		// finger. Do not reinterpret zero samples as a finger lift.
+		if clicked && count == 0 { pressDS4TouchpadIfNeeded() }
 		for index in 0..<count {
 			let sample = DS4TouchSample(report + 36 + 9 * index)
 			let (hadPrimary, hadSecondary, held) = storage.lock.withLock {
@@ -79,13 +80,7 @@ extension ControllerService {
 			}
 
 			// Register the click before a simultaneous lift can emit a tap.
-			if clicked && !held && (sample.primary != nil || hadPrimary) {
-				let alreadyDispatched = storage.lock.withLock {
-					storage.ds4TouchClickHeld = true
-					return storage.activeTouchpadClickButton != nil || storage.touchpadTwoFingerClickArmed
-				}
-				if !alreadyDispatched { updateTouchpadClick(pressed: true) }
-			}
+			if clicked && !held { pressDS4TouchpadIfNeeded() }
 			if sample.primary == nil && hadPrimary {
 				updateTouchpad(x: 0, y: 0, isTouching: false)
 			}
@@ -100,5 +95,16 @@ extension ControllerService {
 			}
 			if release { updateTouchpadClick(pressed: false) }
 		}
+	}
+
+	private nonisolated func pressDS4TouchpadIfNeeded() {
+		let shouldPress = storage.lock.withLock {
+			guard storage.isTouchpadTouching, !storage.ds4TouchClickHeld else { return false }
+			storage.ds4TouchClickHeld = true
+			storage.ds4TouchReportTime = CFAbsoluteTimeGetCurrent()
+			// The framework might have delivered this edge first.
+			return storage.activeTouchpadClickButton == nil && !storage.touchpadTwoFingerClickArmed
+		}
+		if shouldPress { updateTouchpadClick(pressed: true) }
 	}
 }
