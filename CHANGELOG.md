@@ -7,8 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.12.5] - 2026-12-21
+
+### Fixed
+
+- **DualShock 4 over Bluetooth.** ControllerKeys can read trackpad quadrant taps and clicks directly after a background reconnect, even when macOS delays touch events until you open the app.
+- **Azeron Cyborg.** A physical Cyborg now takes priority over VirtualHID at launch and when you plug it back in.
+
 ### Added
 
+- **Custom layouts.** Choose **Delete Layout…** to review affected profiles before removing a layout. Import a revision with the same ID to replace it. Layout authors can position and group mapping panels beside their controls. [Guide and example](https://github.com/NSEvent/xbox-controller-mapper/tree/v2.12.5/docs/controller-layouts)
+- **Layer shortcuts.** Choose **Run on** in the sequence editor to limit a sequence to one layer. Keep that layer active through the last release. Use **Toggle Layer** to switch layers with a chord or double tap. Scripts can call `toggleLayer("Editing")` with a layer name or ID.
+- **Mapping Overlay.** In **Hardware → Input**, show a cheat sheet of the active profile’s button actions or just the active layer name. Both views let clicks pass through.
+- **Stream Overlay.** Adjust size and opacity, turn off **Keep on Top**, or choose **Text Only** for a small, movable action display in **Settings → Appearance**.
+- **Mouse Orientation.** Swap axes or rotate pointer movement for a sideways controller under **Hardware → Joysticks**. Scrolling keeps its own direction settings.
+- **Jump to Control.** Map each D-pad direction to a jump arrow in the mouse picker. The pointer moves without clicking to a nearby control in the focused window. This works with controls the app exposes to macOS Accessibility.
 - **Folder entries for native gamepad input.** In `~/.config/controllerkeys/native-controller-paths.txt`, a line that ends in `/` covers every program inside that folder. Use it for emulators that start each game as its own program, such as SharpEmu, so new games pause desktop mappings without a new line. An exact path line still takes precedence.
 
 ## [2.12.4] - 2026-12-14
