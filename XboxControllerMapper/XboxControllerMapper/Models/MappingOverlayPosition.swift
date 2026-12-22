@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 /// AppKit coordinates start at the lower left of each screen's frame.
