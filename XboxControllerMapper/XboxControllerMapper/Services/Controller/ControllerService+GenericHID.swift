@@ -1,4 +1,5 @@
 import Foundation
+import GameController
 import IOKit
 import IOKit.hid
 
@@ -76,9 +77,39 @@ extension ControllerService {
         }
     }
 
+	// A software joystick named VirtualHID can arrive through either IOKit or
+	// GameController. Keep it usable by itself, but never let callback order
+	// decide whether the physical Cyborg gets its numbered-button driver.
+	enum GenericHIDConnectionPlan: Equatable {
+		case ignore, waitForGameController, openCyborg
+	}
+
+	static func genericHIDConnectionPlan(
+		vendorID: Int, productID: Int, activeName: String?
+	) -> GenericHIDConnectionPlan {
+		if AzeronCyborgIdentity.matches(vendorID: vendorID, productID: productID),
+		   activeName == nil || isVirtualHID(activeName) {
+			return .openCyborg
+		}
+		return activeName == nil ? .waitForGameController : .ignore
+	}
+
+	static func isVirtualHID(_ name: String?) -> Bool {
+		name?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "virtualhid"
+	}
+
+	private static func isVirtualGameController(_ controller: GCController) -> Bool {
+		isVirtualHID(ControllerIdentityResolver.displayName(
+			vendorName: controller.vendorName, productCategory: controller.productCategory
+		))
+	}
+
+	func shouldDeferToCyborg(_ controller: GCController) -> Bool {
+		isGenericController && Self.isVirtualGameController(controller)
+			&& storage.lock.withLock { storage.numberedHIDDevice?.kind == .azeronCyborg }
+	}
+
     func genericDeviceAppeared(_ device: IOHIDDevice) {
-        // Skip if we already have a connected controller (GameController or generic)
-        guard !isConnected else { return }
         // The S29 ring rides the Bluetooth LE matching criteria too; it has its
         // own seized decoder (S29RingInputService) and must never be adopted
         // as a generic gamepad.
@@ -87,6 +118,10 @@ extension ControllerService {
 
         let vendorID = IOHIDDeviceGetProperty(device, kIOHIDVendorIDKey as CFString) as? Int ?? 0
         let productID = IOHIDDeviceGetProperty(device, kIOHIDProductIDKey as CFString) as? Int ?? 0
+		let plan = Self.genericHIDConnectionPlan(
+			vendorID: vendorID, productID: productID, activeName: isConnected ? controllerName : nil
+		)
+		guard plan != .ignore else { return }
         let version = IOHIDDeviceGetProperty(device, kIOHIDVersionNumberKey as CFString) as? Int ?? 0
         let transport = IOHIDDeviceGetProperty(device, kIOHIDTransportKey as CFString) as? String
 		let hasKnownMapping = GameControllerDatabase.shared.hasKnownVendorProduct(
@@ -95,6 +130,14 @@ extension ControllerService {
 		)
 		let canUseKnownMapping = hasKnownMapping && GenericHIDController.canUseKnownMapping(from: device)
 		guard canUseKnownMapping || GenericHIDController.canInferMapping(from: device) else { return }
+
+		if plan == .openCyborg {
+			// Open immediately. A later match must not replace this candidate in
+			// the shared one-second fallback timer, even during startup.
+			attemptGenericFallback(device: device, vendorID: vendorID, productID: productID,
+								   version: version, transport: transport)
+			return
+		}
 
         // Wait 1 second to give GameController framework priority
         genericHIDFallbackTimer?.cancel()
@@ -110,10 +153,13 @@ extension ControllerService {
 
     func attemptGenericFallback(device: IOHIDDevice, vendorID: Int, productID: Int,
                                          version: Int, transport: String?) {
-        genericHIDPendingFallbackDevice = nil
-
-        // Don't activate if GameController framework connected in the meantime
-        guard !isConnected else { return }
+		if genericHIDPendingFallbackDevice == device {
+			genericHIDPendingFallbackDevice = nil
+			genericHIDFallbackTimer = nil
+		}
+		guard Self.genericHIDConnectionPlan(
+			vendorID: vendorID, productID: productID, activeName: isConnected ? controllerName : nil
+		) != .ignore else { return }
 
 	let guid = GameControllerDatabase.constructGUID(
 		vendorID: vendorID,
@@ -194,10 +240,17 @@ extension ControllerService {
             #endif
             return
         }
+		// Open first so a failed claim leaves a working virtual source intact.
+		genericHIDFallbackTimer?.cancel()
+		genericHIDFallbackTimer = nil
+		genericHIDPendingFallbackDevice = nil
+		if isConnected {
+			genericHIDController?.stop()
+			relinquishVirtualHIDForCyborg()
+		}
         genericHIDController = controller
         resetControllerTypeState()
         currentControllerIdentity = ControllerIdentityResolver.identity(for: device, fallbackName: mapping.name)
-        isConnected = true
         isGenericController = true
         controllerName = mapping.name
 		if let numberedDevice {
@@ -218,6 +271,8 @@ extension ControllerService {
             storage.lock.unlock()
         }
 		controllerMappingSource = mapping.platform == "Mac OS X" ? nil : "SDL \(mapping.platform) fallback"
+		// Observers need the numbered-device descriptor when the connection publishes.
+		isConnected = true
         reportControllerConnectionForTelemetry(fallback: .generic)
 		recordCurrentControllerConnectionPreview()
         startDisplayUpdateTimer()
@@ -238,9 +293,24 @@ extension ControllerService {
 
         // Only handle if this is our active generic controller's device
         guard let controller = genericHIDController, controller.device == device else { return }
+		let wasCyborg = storage.lock.withLock { storage.numberedHIDDevice?.kind == .azeronCyborg }
         controller.stop()
         genericHIDController = nil
+		storage.lock.withLock { storage.numberedHIDDevice = nil }
         controllerDisconnected()
+
+		// A still-present virtual device won't send another arrival notification.
+		guard wasCyborg, !isConnected else { return }
+		if let controller = GCController.controllers().first(where: { Self.isVirtualGameController($0) }) {
+			activateGameController(controller, reason: "Cyborg removed")
+		} else if let manager = genericHIDManager,
+				  let devices = IOHIDManagerCopyDevices(manager) as? Set<IOHIDDevice> {
+			for candidate in devices where Self.isVirtualHID(
+				IOHIDDeviceGetProperty(candidate, kIOHIDProductKey as CFString) as? String
+			) {
+				genericDeviceAppeared(candidate)
+			}
+		}
     }
 }
 

@@ -22,6 +22,36 @@ final class NumberedHIDButtonTests: XCTestCase {
 		XCTAssertFalse(ControllerVisualDescriptor(family: .xbox).supportedButtons.contains(where: \.isNumberedHIDButton))
 	}
 
+	@MainActor
+	func testCyborgBeatsVirtualHIDInEitherArrivalOrder() {
+		// Cyborg already plugged in: skip the single shared fallback timer, so
+		// a subsequent virtual device cannot displace the keypad during startup.
+		XCTAssertEqual(ControllerService.genericHIDConnectionPlan(
+			vendorID: 0x16D0, productID: 0x113C, activeName: nil), .openCyborg)
+		XCTAssertEqual(ControllerService.genericHIDConnectionPlan(
+			vendorID: 0, productID: 0, activeName: "Azeron Cyborg"), .ignore)
+
+		// VirtualHID is usable alone. Hot-plugging the keypad must still work.
+		XCTAssertEqual(ControllerService.genericHIDConnectionPlan(
+			vendorID: 0, productID: 0, activeName: nil), .waitForGameController)
+		XCTAssertEqual(ControllerService.genericHIDConnectionPlan(
+			vendorID: 0x16D0, productID: 0x113C, activeName: "VirtualHID"), .openCyborg)
+		XCTAssertEqual(ControllerService.genericHIDConnectionPlan(
+			vendorID: 0x16D0, productID: 0x12F7, activeName: " virtualHID "), .openCyborg)
+	}
+
+	@MainActor
+	func testCyborgPriorityDoesNotPreemptOtherDevicesOrApplyToSharedVendor() {
+		for name in ["DualShock 4", "Azeron Cyborg", "VirtualHID Pro"] {
+			XCTAssertEqual(ControllerService.genericHIDConnectionPlan(
+				vendorID: 0x16D0, productID: 0x113C, activeName: name), .ignore)
+		}
+		XCTAssertEqual(ControllerService.genericHIDConnectionPlan(
+			vendorID: 0x16D0, productID: 0x1192, activeName: "VirtualHID"), .ignore)
+		XCTAssertEqual(ControllerService.genericHIDConnectionPlan(
+			vendorID: 0x16D0, productID: 0x1192, activeName: nil), .waitForGameController)
+	}
+
 	func testAzeronCyborgAlwaysMapsAsNumberedButtons() {
 		let layout = HIDElementLayout(buttonUsages: Array(1...32), axisUsages: [0x30, 0x31, 0x32, 0x35], hasHat: true)
 		let device = NumberedHIDDevice.resolve(vendorID: 0x16D0, productID: 0x113C, layout: layout, hasSDLMapping: false)

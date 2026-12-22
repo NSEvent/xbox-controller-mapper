@@ -1193,6 +1193,8 @@ class ControllerService: ObservableObject {
     }
 
     private func controllerConnected(_ controller: GCController) {
+		// Installing handlers resets the active numbered layout, even before activation.
+		guard !shouldDeferToCyborg(controller) else { return }
         if steamHIDActiveDevice != nil {
             NSLog("[ControllerKeys] Ignoring GameController connection while Steam Controller raw HID is active")
             return
@@ -1216,7 +1218,20 @@ class ControllerService: ObservableObject {
 		configuredGameControllerIDs.insert(controllerID)
 	}
 
+	func relinquishVirtualHIDForCyborg() {
+		connectionGeneration += 1
+		if let controller = connectedController {
+			clearGameControllerHandlers(for: controller)
+			configuredGameControllerIDs.remove(ObjectIdentifier(controller))
+		}
+		prepareForActiveControllerSwitch()
+		connectedController = nil
+		batteryLevel = -1
+		batteryState = .unknown
+	}
+
 	func activateGameController(_ controller: GCController, reason: String) {
+		guard !shouldDeferToCyborg(controller) else { return }
 		if steamHIDActiveDevice != nil {
 			NSLog("[ControllerKeys] Ignoring GameController activation while Steam Controller raw HID is active")
 			return
@@ -2191,6 +2206,8 @@ class ControllerService: ObservableObject {
     }
 
 	func prepareGameControllerInput(from controller: GCController, meaningful: Bool) -> Bool {
+		// An input callback queued before the virtual controller was detached can arrive late.
+		guard !shouldDeferToCyborg(controller) else { return false }
 		if steamHIDActiveDevice != nil {
 			return false
 		}
