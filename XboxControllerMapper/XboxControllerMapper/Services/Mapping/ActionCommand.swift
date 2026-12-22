@@ -87,6 +87,7 @@ struct ScriptActionCommand: ActionCommand {
     let scriptEngine: ScriptEngine?
     let trigger: ScriptTrigger
     let hint: String?
+	var sourceProfileId: UUID? = nil
 
     /// Returns the hint if non-empty, otherwise falls back to the given default.
     private func effectiveHint(fallback: String = "Script") -> String {
@@ -102,7 +103,7 @@ struct ScriptActionCommand: ActionCommand {
             return ActionCommandOutcome(feedback: effectiveHint(), didDispatch: false)
         }
 
-        let result = scriptEngine.execute(script: script, trigger: trigger)
+		let result = scriptEngine.execute(script: script, trigger: trigger, sourceProfileId: sourceProfileId)
 
         switch result {
         case .success(let hintOverride):
@@ -274,8 +275,9 @@ struct ActionCommandFactory {
             return ScriptActionCommand(
                 script: script,
                 scriptEngine: scriptEngine,
-                trigger: trigger,
-                hint: action.hint
+				trigger: trigger,
+				hint: action.hint,
+				sourceProfileId: profile?.id
             )
         }
 

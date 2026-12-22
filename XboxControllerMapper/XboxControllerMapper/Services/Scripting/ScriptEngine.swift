@@ -92,6 +92,7 @@ class ScriptEngine {
         let isActive: () -> Bool
     }
     var gyroControl: GyroControl?
+	var toggleLayerHandler: (@Sendable (UUID, String) -> Bool)?
 
     /// Named key code mapping for pressKey()
     private static let namedKeys: [String: CGKeyCode] = [
@@ -124,12 +125,12 @@ class ScriptEngine {
 
     // MARK: - Script Execution
 
-    func execute(script: Script, trigger: ScriptTrigger) -> ScriptResult {
+	func execute(script: Script, trigger: ScriptTrigger, sourceProfileId: UUID? = nil) -> ScriptResult {
         // Run on dedicated script queue to serialize JSContext access
         var result: ScriptResult = .error("Script execution failed")
         scriptQueue.sync {
             self.isTestMode = false
-            result = self.runScript(script: script, trigger: trigger)
+			result = self.runScript(script: script, trigger: trigger, sourceProfileId: sourceProfileId)
         }
         return result
     }
@@ -168,7 +169,7 @@ class ScriptEngine {
 
     // MARK: - Internal Execution
 
-    private func runScript(script: Script, trigger: ScriptTrigger) -> ScriptResult {
+	private func runScript(script: Script, trigger: ScriptTrigger, sourceProfileId: UUID? = nil) -> ScriptResult {
         // Set up trigger context
         var triggerObj: [String: Any] = [
             "button": trigger.button.rawValue,
@@ -214,9 +215,27 @@ class ScriptEngine {
         // Re-install APIs before each execution to prevent persistent overrides from prior scripts
         installAPI()
 
-        // Execute in IIFE to prevent global namespace pollution between scripts
-		if let function = context.evaluateScript("(function(state, trigger) {\n\(script.source)\n})"),
-           !function.isUndefined {
+		// Like state, the hook belongs to this invocation. An async callback
+		// must never inherit the profile or output generation of a later script.
+		let generation = outputGate.currentGeneration
+		let sourceGeneration = stateGeneration
+		let toggleLayer: @convention(block) (JSValue?) -> Bool = { [weak self] value in
+			guard let self, let value, value.isString, let target = value.toString(), !target.isEmpty else { return false }
+			if self.isTestMode {
+				self.testLogs.append("[toggleLayer] " + target)
+				return false
+			}
+			guard let sourceProfileId, self.outputGate.permits(generation),
+			      self.stateGeneration == sourceGeneration else { return false }
+			return self.toggleLayerHandler?(sourceProfileId, target) ?? false
+		}
+
+		// Put the hook in an outer scope so existing scripts can still
+		// declare a local variable named toggleLayer.
+		if let factory = context.evaluateScript("(function(toggleLayer) { return function(state, trigger) {\n\(script.source)\n}; })"),
+		   !factory.isUndefined,
+		   let function = factory.call(withArguments: [unsafeBitCast(toggleLayer, to: AnyObject.self)]),
+		   !function.isUndefined {
 			function.call(withArguments: [stateObject as Any, triggerObj])
         }
 

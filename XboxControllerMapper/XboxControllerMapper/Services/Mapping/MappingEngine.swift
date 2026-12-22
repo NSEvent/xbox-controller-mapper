@@ -167,7 +167,14 @@ class MappingEngine: ObservableObject {
         }
 
 		mappingExecutor.systemCommandExecutor.toggleLayerHandler = { [weak self] profileId, layerId in
-			self?.toggleMappedLayer(layerId, in: profileId) ?? false
+			self?.toggleMappedLayer(in: profileId) { _ in layerId } ?? false
+		}
+		engine.toggleLayerHandler = { [weak self] profileId, target in
+			self?.toggleMappedLayer(in: profileId) { layers in
+				if let id = UUID(uuidString: target) { return id }
+				let matches = layers.values.filter { $0.name == target }
+				return matches.count == 1 ? matches.first?.id : nil
+			} ?? false
 		}
 
         // Set up webhook feedback handler for haptics and visual feedback
@@ -888,10 +895,14 @@ class MappingEngine: ObservableObject {
 		return cleanup
 	}
 
-	nonisolated private func toggleMappedLayer(_ layerId: UUID, in profileId: UUID) -> Bool {
+	nonisolated private func toggleMappedLayer(
+		in profileId: UUID,
+		resolve: ([UUID: Layer]) -> UUID?
+	) -> Bool {
 		let cleanup: RoutingBoundaryCleanup? = state.lock.withLock {
 			guard state.isEnabled, !state.isLocked,
-			      state.activeProfile?.id == profileId, state.layersById[layerId] != nil else { return nil }
+			      state.activeProfile?.id == profileId,
+			      let layerId = resolve(state.layersById), state.layersById[layerId] != nil else { return nil }
 			return toggleLayerLocked(layerId)
 		}
 		guard let cleanup else { return false }

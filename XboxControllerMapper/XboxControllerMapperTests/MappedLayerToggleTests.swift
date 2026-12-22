@@ -84,3 +84,63 @@ final class MappedLayerToggleTests: MappingEngineTestCase {
 		XCTAssertNil(mappingEngine.state.lock.withLock { mappingEngine.state.latchedLayerId })
 	}
 }
+
+extension MappedLayerToggleTests {
+	func testScriptResolvesLayerWithinItsActiveSourceProfile() async {
+		let layer = Layer(name: "Editing")
+		let script = Script(name: "Switch", source: """
+			if (toggleLayer("Duplicate") || toggleLayer("Missing") || toggleLayer(5)) throw Error("invalid target")
+			if (!toggleLayer("Editing")) throw Error("missing layer")
+			""")
+		let profile = Profile(name: "Scripts", scripts: [script], layers: [
+			layer, Layer(name: "Duplicate"), Layer(name: "Duplicate")
+		])
+		profileManager.setActiveProfile(profile)
+		let ready = await waitForCondition {
+			self.mappingEngine.state.lock.withLock { self.mappingEngine.state.activeProfile?.id == profile.id }
+		}
+		XCTAssertTrue(ready)
+		let feedback = mappingEngine.mappingExecutor.executeAction(KeyMapping(scriptId: script.id), profile: profile)
+		XCTAssertEqual(feedback, script.name)
+		XCTAssertEqual(mappingEngine.state.lock.withLock { mappingEngine.state.latchedLayerId }, layer.id)
+
+		let engine = mappingEngine.scriptEngine
+		let trigger = ScriptTrigger(button: .a)
+		let test = Script(name: "Test", source: "if (toggleLayer('Editing')) throw Error('test changed mappings')")
+		let (result, logs) = engine.executeTest(script: test, trigger: trigger)
+		if case .error(let message) = result { XCTFail(message) }
+		XCTAssertEqual(logs, ["[toggleLayer] Editing"])
+		if case .error(let message) = engine.execute(script: test, trigger: trigger, sourceProfileId: UUID()) {
+			XCTFail(message)
+		}
+		XCTAssertEqual(mappingEngine.state.lock.withLock { mappingEngine.state.latchedLayerId }, layer.id)
+		let byID = Script(name: "By ID", source: "if (!toggleLayer('\(layer.id.uuidString)')) throw Error('UUID failed')")
+		if case .error(let message) = engine.execute(script: byID, trigger: trigger, sourceProfileId: profile.id) {
+			XCTFail(message)
+		}
+		XCTAssertNil(mappingEngine.state.lock.withLock { mappingEngine.state.latchedLayerId })
+	}
+
+	func testRetainedLayerHookCannotRunAfterPauseAndResume() async {
+		let layer = Layer(name: "Editing")
+		let profile = Profile(name: "Scripts", layers: [layer])
+		profileManager.setActiveProfile(profile)
+		let ready = await waitForCondition {
+			self.mappingEngine.state.lock.withLock { self.mappingEngine.state.activeProfile?.id == profile.id }
+		}
+		XCTAssertTrue(ready)
+		let engine = mappingEngine.scriptEngine
+		let trigger = ScriptTrigger(button: .a)
+		let save = Script(name: "Save", source: "globalThis.savedToggle = toggleLayer")
+		if case .error(let message) = engine.execute(script: save, trigger: trigger, sourceProfileId: profile.id) {
+			XCTFail(message)
+		}
+		mappingEngine.disable()
+		mappingEngine.enable()
+		let run = Script(name: "Run", source: "if (savedToggle('Editing')) throw Error('stale toggle accepted')")
+		if case .error(let message) = engine.execute(script: run, trigger: trigger, sourceProfileId: profile.id) {
+			XCTFail(message)
+		}
+		XCTAssertNil(mappingEngine.state.lock.withLock { mappingEngine.state.latchedLayerId })
+	}
+}

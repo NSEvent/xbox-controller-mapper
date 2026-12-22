@@ -266,6 +266,7 @@ struct ScriptAPIReferenceSheet: View {
                     ])
 
                     apiSection("System", items: [
+						("toggleLayer(\"Editing\")", "Toggle a layer by exact unique name or UUID in this profile. Returns true on success. Test runs only log the request."),
                         ("clipboard.get()", "Read clipboard text"),
                         ("clipboard.set(\"text\")", "Set clipboard text"),
                         ("shell(\"command\")", "Run shell command, returns stdout (5s timeout)"),
