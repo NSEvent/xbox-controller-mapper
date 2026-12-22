@@ -254,6 +254,13 @@ final class ServiceContainer {
         setupOnScreenKeyboardObserver(profileManager: profileManager)
         profileManager.setupControllerAutoSwitching(with: controllerService)
 
+		if !AppRuntime.isRunningTests, AppRuntime.screenshotVariant == nil {
+			let engine = self.mappingEngine
+			DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+				MappingOverlayManager.shared.observe(engine)
+			}
+		}
+
         // Auto-show stream overlay if it was previously enabled (or forced
         // by --screenshot-overlay; screenshot mode otherwise ignores the
         // pref so captures are deterministic). Deferred: creating the panel

@@ -11,6 +11,25 @@ struct InputSettingsView: View {
 
     var body: some View {
         Form {
+			Section("Mapping Overlay") {
+				Picker("Show", selection: Binding(
+					get: { profileManager.editingProfile?.mappingOverlayMode ?? .off },
+					set: { mode in
+						guard var profile = profileManager.editingProfile else { return }
+						profile.mappingOverlayMode = mode
+						profileManager.updateProfile(profile)
+					}
+				)) {
+					Text("Off").tag(MappingOverlayMode.off)
+					Text("Active Layer").tag(MappingOverlayMode.activeLayer)
+					Text("Cheat Sheet").tag(MappingOverlayMode.cheatSheet)
+				}
+				.pickerStyle(.segmented)
+				Text("Active Layer shows the layer name while it’s active. Cheat Sheet keeps this profile’s button actions in the lower left and updates as you switch layers. Clicks pass through both overlays.")
+					.font(.callout)
+					.foregroundStyle(.secondary)
+			}
+
             Section("Button Latency") {
                 Picker("Mode", selection: Binding(
                     get: { latencyMode },
