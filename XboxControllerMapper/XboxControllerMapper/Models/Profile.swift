@@ -337,6 +337,7 @@ struct Profile: Codable, Identifiable, Equatable {
 
 	/// Optional click-through guide for the running profile.
 	var mappingOverlayMode: MappingOverlayMode = .off
+	var mappingOverlayPosition: MappingOverlayPosition = .bottomLeft
 
     /// Defined macros for this profile
     var macros: [Macro]
@@ -648,7 +649,7 @@ extension Profile {
 
 	enum CodingKeys: String, CodingKey {
 			case id, name, isDefault, icon, createdAt, modifiedAt
-			case controllerPreviewLayout, pinnedControllerPreviewLayout, customControllerLayoutID, mappingOverlayMode
+			case controllerPreviewLayout, pinnedControllerPreviewLayout, customControllerLayoutID, mappingOverlayMode, mappingOverlayPosition
 			case buttonMappings, dpadPreset, dpadPresetWasExplicitlySelected
 			case chordMappings, sequenceMappings, layerSequences, joystickSettings
 		case dualSenseLEDSettings, linkedApps, appLayerBindings, linkedControllers, inputLatencyMode, macros, scripts
@@ -732,6 +733,7 @@ extension Profile {
 	inheritedOnScreenKeyboardProfileId = try container.decodeIfPresent(UUID.self, forKey: .inheritedOnScreenKeyboardProfileId)
         inputLatencyMode = try container.decode(.inputLatencyMode, default: .standard)
 		mappingOverlayMode = try container.decode(.mappingOverlayMode, default: .off)
+		mappingOverlayPosition = try container.decode(.mappingOverlayPosition, default: .bottomLeft)
         macros = try container.decode(.macros, default: [])
         scripts = try container.decode(.scripts, default: [])
         onScreenKeyboardSettings = try container.decode(.onScreenKeyboardSettings, default: OnScreenKeyboardSettings())
@@ -867,6 +869,7 @@ extension Profile {
 	try container.encodeIfPresent(inheritedOnScreenKeyboardProfileId, forKey: .inheritedOnScreenKeyboardProfileId)
         try container.encode(inputLatencyMode, forKey: .inputLatencyMode)
 		if mappingOverlayMode != .off { try container.encode(mappingOverlayMode, forKey: .mappingOverlayMode) }
+		if mappingOverlayPosition != .bottomLeft { try container.encode(mappingOverlayPosition, forKey: .mappingOverlayPosition) }
         try container.encode(macros, forKey: .macros)
         try container.encode(scripts, forKey: .scripts)
         try container.encode(onScreenKeyboardSettings, forKey: .onScreenKeyboardSettings)
@@ -1090,6 +1093,7 @@ extension Profile {
 	lhs.inheritedOnScreenKeyboardProfileId == rhs.inheritedOnScreenKeyboardProfileId &&
         lhs.inputLatencyMode == rhs.inputLatencyMode &&
 		lhs.mappingOverlayMode == rhs.mappingOverlayMode &&
+		lhs.mappingOverlayPosition == rhs.mappingOverlayPosition &&
         lhs.macros == rhs.macros &&
         lhs.scripts == rhs.scripts &&
         lhs.onScreenKeyboardSettings == rhs.onScreenKeyboardSettings &&

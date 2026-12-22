@@ -13,6 +13,7 @@ struct MappingOverlaySnapshot: Equatable {
 	let profileName: String
 	let layerName: String
 	let compact: Bool
+	let position: MappingOverlayPosition
 	let rows: [Row]
 
 	init?(profile: Profile, descriptor: ControllerVisualDescriptor, layerIDs: [UUID],
@@ -20,6 +21,7 @@ struct MappingOverlaySnapshot: Equatable {
 		guard connected, enabled, profile.mappingOverlayMode != .off else { return nil }
 		let index = MappingProfileIndex(profile: profile)
 		let layer = layerIDs.last.flatMap { index.layersById[$0] }
+		position = profile.mappingOverlayPosition
 		compact = profile.mappingOverlayMode == .activeLayer
 		guard !compact || layer != nil else { return nil }
 		profileName = profile.name
@@ -80,6 +82,7 @@ final class MappingOverlayManager {
 	private var subscription: AnyCancellable?
 	private var panel: Panel?
 	private var lastSnapshot: MappingOverlaySnapshot?
+	private var lastBounds: CGRect?
 
 	private final class Panel: NSPanel {
 		override var canBecomeKey: Bool { false }
@@ -130,14 +133,17 @@ final class MappingOverlayManager {
 			lastSnapshot = nil
 			return
 		}
-		let bounds = screen.visibleFrame.insetBy(dx: 16, dy: 16)
-		if let panel, snapshot == lastSnapshot, panel.frame.origin == bounds.origin,
-		   bounds.contains(panel.frame) { return }
+		let bounds = MappingOverlayPosition.bounds(
+			visible: screen.visibleFrame, screen: screen.frame, safeTop: screen.safeAreaInsets.top
+		)
+		if let panel, snapshot == lastSnapshot, lastBounds == bounds,
+		   panel.frame == snapshot.position.frame(for: panel.frame.size, in: bounds) { return }
+		lastBounds = bounds
 
 		let view = MappingGuide(snapshot: snapshot, available: bounds.size)
 		let host = NSHostingView(rootView: view)
 		let size = host.fittingSize
-		let frame = NSRect(origin: bounds.origin, size: size)
+		let frame = snapshot.position.frame(for: size, in: bounds)
 		let window = panel ?? Panel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel],
 									backing: .buffered, defer: false)
 		window.isOpaque = false

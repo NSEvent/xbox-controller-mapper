@@ -376,10 +376,14 @@ class MappingEngine: ObservableObject {
 					guard var previous = self.state.activeProfile, let profile,
 						(previous.controllerPreviewLayout != profile.controllerPreviewLayout ||
 						 previous.pinnedControllerPreviewLayout != profile.pinnedControllerPreviewLayout ||
-						 previous.customControllerLayoutID != profile.customControllerLayoutID) else { return false }
+						 previous.customControllerLayoutID != profile.customControllerLayoutID ||
+						 previous.mappingOverlayMode != profile.mappingOverlayMode ||
+						 previous.mappingOverlayPosition != profile.mappingOverlayPosition) else { return false }
 					previous.controllerPreviewLayout = profile.controllerPreviewLayout
 					previous.pinnedControllerPreviewLayout = profile.pinnedControllerPreviewLayout
 					previous.customControllerLayoutID = profile.customControllerLayoutID
+					previous.mappingOverlayMode = profile.mappingOverlayMode
+					previous.mappingOverlayPosition = profile.mappingOverlayPosition
 					guard previous == profile else { return false }
 					self.state.activeProfile = profile
 					return true

@@ -206,7 +206,7 @@ There are other controller mapping apps for macOS, but none offered everything I
   - Modifier key to toggle between apps and websites
   - Force quit and new window actions at full stick deflection
 
-- **Mapping Overlay**. Under **Hardware → Input**, select **Cheat Sheet** to keep the current button actions visible as layers change. Choose **Active Layer** for a smaller indicator that disappears on the base layer. The overlay ignores clicks and is off by default for each profile.
+- **Mapping Overlay**. Under **Hardware → Input**, select **Cheat Sheet** to keep the current button actions visible as layers change. Choose **Active Layer** for a smaller indicator that disappears on the base layer. The overlay ignores clicks and is off by default for each profile. When enabled, **Position** offers 9 locations per profile. Choose **Top Center** to place it below the menu bar or camera notch.
 
 - **Stream Overlay for OBS**. Under **Settings → Appearance**, adjust size, opacity and **Keep on Top**. Select **Text Only** for a draggable view of the latest action without a controller diagram.
 

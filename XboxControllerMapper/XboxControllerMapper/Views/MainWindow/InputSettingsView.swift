@@ -25,7 +25,21 @@ struct InputSettingsView: View {
 					Text("Cheat Sheet").tag(MappingOverlayMode.cheatSheet)
 				}
 				.pickerStyle(.segmented)
-				Text("Active Layer shows the layer name while it’s active. Cheat Sheet keeps this profile’s button actions in the lower left and updates as you switch layers. Clicks pass through both overlays.")
+				if let profile = profileManager.editingProfile, profile.mappingOverlayMode != .off {
+					Picker("Position", selection: Binding(
+						get: { profileManager.editingProfile?.mappingOverlayPosition ?? .bottomLeft },
+						set: { position in
+							guard var profile = profileManager.editingProfile else { return }
+							profile.mappingOverlayPosition = position
+							profileManager.updateProfile(profile)
+						}
+					)) {
+						ForEach(MappingOverlayPosition.allCases, id: \.self) { position in
+							Text(position.title).tag(position)
+						}
+					}
+				}
+				Text("Active Layer shows the layer name while it’s active. Cheat Sheet updates the button actions as you switch layers. Both overlays let clicks pass through. Position is saved for this profile.")
 					.font(.callout)
 					.foregroundStyle(.secondary)
 			}

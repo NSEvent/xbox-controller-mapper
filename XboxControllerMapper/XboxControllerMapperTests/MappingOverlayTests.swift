@@ -7,12 +7,45 @@ final class MappingOverlayTests: MappingEngineTestCase {
 		let legacy = #"{"id":"00000000-0000-0000-0000-000000000001","name":"Legacy"}"#
 		var profile = try JSONDecoder().decode(Profile.self, from: Data(legacy.utf8))
 		XCTAssertEqual(profile.mappingOverlayMode, .off)
+		XCTAssertEqual(profile.mappingOverlayPosition, .bottomLeft)
 		let original = profile
 		for mode in [MappingOverlayMode.activeLayer, .cheatSheet] {
 			profile.mappingOverlayMode = mode
 			XCTAssertNotEqual(profile, original)
 			let decoded = try JSONDecoder().decode(Profile.self, from: JSONEncoder().encode(profile))
 			XCTAssertEqual(decoded.mappingOverlayMode, mode)
+		}
+	}
+
+	func testNinePositionsRespectSecondaryScreenOriginMenuBarAndNotch() {
+		let screen = CGRect(x: -1440, y: -100, width: 1440, height: 900)
+		let bounds = MappingOverlayPosition.bounds(visible: screen, screen: screen, safeTop: 36)
+		XCTAssertEqual(bounds.maxY, 748)
+		let size = CGSize(width: 320, height: 200)
+		let frames = MappingOverlayPosition.allCases.map { $0.frame(for: size, in: bounds) }
+		XCTAssertEqual(frames.map(\.minX), [-1424, -880, -336, -1424, -880, -336, -1424, -880, -336])
+		XCTAssertEqual(frames.map(\.minY), [548, 548, 548, 232, 232, 232, -84, -84, -84])
+		let visible = CGRect(x: -1440, y: -33, width: 1440, height: 790)
+		let menu = MappingOverlayPosition.bounds(visible: visible, screen: screen, safeTop: 36)
+		XCTAssertEqual(menu.maxY, visible.maxY - 16)
+		XCTAssertEqual(MappingOverlayPosition.topCenter.frame(for: screen.size, in: menu), menu)
+	}
+
+	@MainActor
+	func testPositionPersistsWithoutInterruptingHeldLayer() throws {
+		let layer = Layer(name: "Editing", activatorButton: .leftBumper)
+		var profile = Profile(name: "Left", layers: [layer])
+		profile.mappingOverlayMode = .activeLayer
+		profileManager.installTestProfile(profile)
+		controllerService.isConnected = true
+		let state = mappingEngine.state
+		state.lock.withLock { state.activeLayerIds = [layer.id] }
+		for position in MappingOverlayPosition.allCases {
+			profile.mappingOverlayPosition = position
+			let reloaded = try JSONDecoder().decode(Profile.self, from: JSONEncoder().encode(profile))
+			XCTAssertEqual(reloaded.mappingOverlayPosition, position)
+			profileManager.updateProfile(profile)
+			XCTAssertEqual(MappingOverlayManager.snapshot(for: mappingEngine)?.position, position)
 		}
 	}
 
