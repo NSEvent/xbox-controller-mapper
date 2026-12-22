@@ -7,7 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.12.6] - 2026-12-22
+
+### Added
+
+- **Mapping Overlay position.** Under **Hardware → Input**, enable Cheat Sheet or Active Layer and choose one of 9 positions per profile. Top Center sits below the menu bar or camera notch.
+- **Custom controller layouts.** Show a grouped D-pad as a cross and pin the printed button style to Xbox, PlayStation or Nintendo, even when you connect a different controller. [Guide and example](https://github.com/NSEvent/xbox-controller-mapper/tree/v2.12.6/docs/controller-layouts)
+
 ### Fixed
+
+- **DualShock 4 Bluetooth reconnect.** ControllerKeys refreshes its touchpad connection and requests full Bluetooth reports if they are missing. Controller Support Dump now includes a short DS4 status summary to help diagnose remaining reconnect issues.
+- **8BitDo Micro.** Star appears on the left with a star icon in Switch mode and stays editable in the offline Micro layout. In D-input mode, the controller reserves Star for Turbo.
+- **Layer release.** If a chord timer runs late, a button pressed after the window closes no longer joins a released layer button.
 
 - **Swipe typing now types the word when you finish a swipe.** Previously nothing was typed until you pressed A. Click another prediction, or pick it with the D-pad and A, to replace the word. Press B to remove it.
 - **Swipe typing survives profile switches.** Returning from a profile with swipe typing off, such as one linked to a game, no longer leaves it off until you restart ControllerKeys.
