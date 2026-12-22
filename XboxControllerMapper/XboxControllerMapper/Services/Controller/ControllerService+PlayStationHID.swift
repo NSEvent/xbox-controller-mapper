@@ -30,12 +30,21 @@ private enum DS4GyroRecenter {
 /// pending HID callback fires on the run loop.
 fileprivate final class PSHIDCallbackContext {
     weak var service: ControllerService?
-    init(service: ControllerService) { self.service = service }
+	let capacity: Int
+	let ds4Recovery: DS4BluetoothInputRecovery?
+	let touchpadOnly: Bool
+	init(service: ControllerService, capacity: Int, recovery: DS4BluetoothInputRecovery?, touchpadOnly: Bool) {
+		self.service = service
+		self.capacity = capacity
+		self.ds4Recovery = recovery
+		self.touchpadOnly = touchpadOnly
+	}
 }
 
 struct PlayStationHIDRegistration {
     let device: IOHIDDevice
     let reportBuffer: UnsafeMutablePointer<UInt8>
+	let capacity: Int
     let callbackContext: UnsafeMutableRawPointer
 }
 
@@ -61,10 +70,13 @@ private enum PlayStationHIDProduct {
 @MainActor
 extension ControllerService {
 
-    /// Size of the HID input report buffer. Used for both allocation and callback registration.
-    private static let hidReportBufferSize = 100
+	/// The DS4 v2 in #227 advertises 547 bytes, even though an extended
+	/// touch report uses only 78. Match the descriptor up to a safe cap.
+	static func playStationReportCapacity(advertised: Int?) -> Int {
+		min(4096, max(100, advertised ?? 0))
+	}
 
-	func setupPlayStationHIDMonitoring(retryMissingDS4: Bool = true) {
+	func setupPlayStationHIDMonitoring(attempt: Int = 0) {
         // Guard: if already monitoring, clean up first to avoid leaking the old manager/buffer/context.
         // This handles rapid controllerConnected() calls safely.
         if hidManager != nil || !psHIDRegistrations.isEmpty {
@@ -135,21 +147,21 @@ extension ControllerService {
         for device in callbackDevices {
             setupHIDDeviceCallback(device)
         }
-		// GameController can report a connection before the Bluetooth HID
-		// interface appears in the manager's initial snapshot. Retry once,
-		// only while the original manager and active controller still match.
-		if retryMissingDS4, devices.isEmpty, threadSafeIsDualShock, let controller = connectedController {
-			DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self, weak controller] in
+		// GameController can announce a connection before IOKit sees the
+		// interface. Bound retries and reject work from a previous binding.
+		let delays = [0.5, 1.5, 3.0]
+		if attempt < delays.count, devices.isEmpty, threadSafeIsDualShock, let controller = connectedController {
+			DispatchQueue.main.asyncAfter(deadline: .now() + delays[attempt]) { [weak self, weak controller] in
 				guard let self, let controller, self.connectedController === controller,
 					  self.hidManager === manager, self.threadSafeIsDualShock else { return }
-				self.setupPlayStationHIDMonitoring(retryMissingDS4: false)
+				self.setupPlayStationHIDMonitoring(attempt: attempt + 1)
 				if self.hidDevice != nil { self.startKeepAliveTimer() }
 			}
 		}
 		scheduleDS4LEDRecovery(reason: "HID ready")
     }
 
-    func setupHIDDeviceCallback(_ device: IOHIDDevice) {
+	func setupHIDDeviceCallback(_ device: IOHIDDevice, touchpadOnly: Bool = false) {
         detectConnectionType(device: device)
 
         // DualSense-specific detection
@@ -160,24 +172,39 @@ extension ControllerService {
             detectDualSenseEdge(device: device)
         }
 
-        let buffer = UnsafeMutablePointer<UInt8>.allocate(capacity: Self.hidReportBufferSize)
-        let ctx = PSHIDCallbackContext(service: self)
+		let capacity = Self.playStationReportCapacity(
+			advertised: IOHIDDeviceGetProperty(device, kIOHIDMaxInputReportSizeKey as CFString) as? Int
+		)
+		let buffer = UnsafeMutablePointer<UInt8>.allocate(capacity: capacity)
+		let isDS4Bluetooth = DS4BluetoothInputRecovery.matches(
+			vendorID: IOHIDDeviceGetProperty(device, kIOHIDVendorIDKey as CFString) as? Int ?? 0,
+			productID: productID ?? 0,
+			transport: IOHIDDeviceGetProperty(device, kIOHIDTransportKey as CFString) as? String
+		)
+		let recovery = isDS4Bluetooth ? DS4BluetoothInputRecovery() : nil
+		let ctx = PSHIDCallbackContext(service: self, capacity: capacity, recovery: recovery, touchpadOnly: touchpadOnly)
         let retainedContext = Unmanaged.passRetained(ctx).toOpaque()
         psHIDRegistrations.append(
             PlayStationHIDRegistration(
                 device: device,
                 reportBuffer: buffer,
+				capacity: capacity,
                 callbackContext: retainedContext
             )
         )
-        IOHIDDeviceRegisterInputReportCallback(device, buffer, Self.hidReportBufferSize, { context, result, sender, type, reportID, report, reportLength in
-            guard let context = context else { return }
+		IOHIDDeviceRegisterInputReportCallback(device, buffer, capacity, { context, result, sender, type, reportID, report, reportLength in
+			guard result == kIOReturnSuccess, let context else { return }
             let holder = Unmanaged<PSHIDCallbackContext>.fromOpaque(context).takeUnretainedValue()
-            guard let service = holder.service else { return }
-            service.handleHIDReport(reportID: reportID, report: report, length: Int(reportLength))
+			guard let service = holder.service, reportLength > 0, reportLength <= holder.capacity else { return }
+			holder.ds4Recovery?.observe(reportID: reportID, length: reportLength, firstByte: report[0])
+			service.handleHIDReport(reportID: reportID, report: report, length: reportLength,
+									touchpadOnly: holder.touchpadOnly)
         }, retainedContext)
 
-        IOHIDDeviceScheduleWithRunLoop(device, CFRunLoopGetCurrent(), CFRunLoopMode.defaultMode.rawValue)
+		if !touchpadOnly {
+			IOHIDDeviceScheduleWithRunLoop(device, CFRunLoopGetCurrent(), CFRunLoopMode.defaultMode.rawValue)
+		}
+		recovery?.arm(device: device, service: self)
 
         // Enable microphone when connected via USB (DualSense only)
         if isDualSenseDevice {
@@ -245,10 +272,12 @@ extension ControllerService {
 
         // Step 1: Unregister callbacks by passing nil — IOKit will no longer invoke our closure.
         for registration in psHIDRegistrations {
+			let holder = Unmanaged<PSHIDCallbackContext>.fromOpaque(registration.callbackContext).takeUnretainedValue()
+			holder.ds4Recovery?.cancel()
             IOHIDDeviceRegisterInputReportCallback(
                 registration.device,
                 registration.reportBuffer,
-                Self.hidReportBufferSize,
+				registration.capacity,
                 nil,
                 nil
             )
@@ -256,6 +285,9 @@ extension ControllerService {
 
         // Step 2: Unschedule devices from run loop.
         for registration in psHIDRegistrations {
+			// A generic controller owns its own input-value run loop schedule.
+			let holder = Unmanaged<PSHIDCallbackContext>.fromOpaque(registration.callbackContext).takeUnretainedValue()
+			if holder.touchpadOnly { continue }
             IOHIDDeviceUnscheduleFromRunLoop(
                 registration.device,
                 CFRunLoopGetCurrent(),
@@ -279,7 +311,16 @@ extension ControllerService {
         psHIDRegistrations.removeAll()
     }
 
-    nonisolated func handleHIDReport(reportID: UInt32, report: UnsafeMutablePointer<UInt8>, length: Int) {
+	nonisolated func handleHIDReport(
+		reportID: UInt32, report: UnsafeMutablePointer<UInt8>, length: Int, touchpadOnly: Bool = false
+	) {
+		// Generic HID has its own button and axis callbacks. Never double
+		// route them or feed motion into its fallback input stream.
+		if touchpadOnly {
+			if reportID == 0x11 { handleDS4BluetoothTouchpad(report, length: length) }
+			return
+		}
+
         storage.lock.lock()
         let isDualShockController = storage.isDualShock
         storage.lastInputTime = CFAbsoluteTimeGetCurrent()

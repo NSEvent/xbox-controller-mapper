@@ -118,6 +118,12 @@ extension ControllerService {
 
         let vendorID = IOHIDDeviceGetProperty(device, kIOHIDVendorIDKey as CFString) as? Int ?? 0
         let productID = IOHIDDeviceGetProperty(device, kIOHIDProductIDKey as CFString) as? Int ?? 0
+		if DS4BluetoothInputRecovery.matches(
+			vendorID: vendorID, productID: productID,
+			transport: IOHIDDeviceGetProperty(device, kIOHIDTransportKey as CFString) as? String
+		) {
+			ds4HIDAppeared(device)
+		}
 		let plan = Self.genericHIDConnectionPlan(
 			vendorID: vendorID, productID: productID, activeName: isConnected ? controllerName : nil
 		)
@@ -250,6 +256,16 @@ extension ControllerService {
 		}
         genericHIDController = controller
         resetControllerTypeState()
+		// In the background the generic one-second fallback may win before
+		// GameController publishes a DS4. Keep its ordinary controls intact
+		// and attach only the missing touch report to this exact device.
+		if DS4BluetoothInputRecovery.matches(vendorID: vendorID, productID: productID, transport: transport) {
+			storage.lock.withLock {
+				storage.applyControllerTypeLocked(.dualShock)
+				resetTouchpadStateLocked()
+			}
+			setupHIDDeviceCallback(device, touchpadOnly: true)
+		}
         currentControllerIdentity = ControllerIdentityResolver.identity(for: device, fallbackName: mapping.name)
         isGenericController = true
         controllerName = mapping.name

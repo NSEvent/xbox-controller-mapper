@@ -1087,7 +1087,8 @@ class ControllerService: ObservableObject {
     }
 
 	func cleanup() {
-		ds4LEDRecovery.cancel()
+		stopKeepAliveTimer()
+		cleanupHIDMonitoring()
 		guideMonitor.stop()
 		stopDiscovery()
 		for controller in GCController.controllers() {
@@ -1213,7 +1214,11 @@ class ControllerService: ObservableObject {
         }
 
 		installGameControllerHandlersIfNeeded(for: controller)
-		activateGameController(controller, reason: "connect")
+		// A reused GCController can have new input elements and a new
+		// Bluetooth HID service. Only an explicit reconnect may bypass the
+		// same-controller guard. Ordinary input must never reset held keys.
+		activateGameController(controller, reason: "connect",
+							   rebindDualShock: controller.extendedGamepad is GCDualShockGamepad)
     }
 
 	func installGameControllerHandlersIfNeeded(for controller: GCController) {
@@ -1235,7 +1240,7 @@ class ControllerService: ObservableObject {
 		batteryState = .unknown
 	}
 
-	func activateGameController(_ controller: GCController, reason: String) {
+	func activateGameController(_ controller: GCController, reason: String, rebindDualShock: Bool = false) {
 		guard !shouldDeferToCyborg(controller) else { return }
 		if steamHIDActiveDevice != nil {
 			NSLog("[ControllerKeys] Ignoring GameController activation while Steam Controller raw HID is active")
@@ -1248,7 +1253,7 @@ class ControllerService: ObservableObject {
 			NSLog("[ControllerKeys] Ignoring Steam Controller GameController activation; raw HID owns Steam input")
 			return
 		}
-		if connectedController === controller,
+		if connectedController === controller, !rebindDualShock,
 		   storage.lock.withLock({ !storage.isAppleTVRemote }) {
 			return
 		}
