@@ -225,7 +225,21 @@ struct OnScreenKeyboardView: View {
                         predictions: swipeEngine.predictions,
                         selectedIndex: swipeEngine.selectedPredictionIndex,
                         onSelect: { index in
-                            swipeEngine.selectedPredictionIndex = index
+                            keyboardManager.chooseSwipePrediction(at: index)
+                        }
+                    )
+                    .background(
+                        GeometryReader { geo in
+                            Color.clear
+                                .onAppear {
+                                    keyboardManager.updatePredictionBarFrame(geo.frame(in: .global))
+                                }
+                                .onChange(of: geo.frame(in: .global)) { frame in
+                                    keyboardManager.updatePredictionBarFrame(frame)
+                                }
+                                .onDisappear {
+                                    keyboardManager.updatePredictionBarFrame(.zero)
+                                }
                         }
                     )
                 } else {

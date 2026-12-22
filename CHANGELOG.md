@@ -24,6 +24,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Jump to Control.** Map each D-pad direction to a jump arrow in the mouse picker. The pointer moves without clicking to a nearby control in the focused window. This works with controls the app exposes to macOS Accessibility.
 - **Folder entries for native gamepad input.** In `~/.config/controllerkeys/native-controller-paths.txt`, a line that ends in `/` covers every program inside that folder. Use it for emulators that start each game as its own program, such as SharpEmu, so new games pause desktop mappings without a new line. An exact path line still takes precedence.
 
+### Fixed
+
+- **Swipe typing now types the word when you finish a swipe.** Previously nothing was typed until you pressed A. Click another prediction, or pick it with the D-pad and A, to replace the word. Press B to remove it.
+- **Swipe typing survives profile switches.** Returning from a profile with swipe typing off, such as one linked to a game, no longer leaves it off until you restart ControllerKeys.
+- **Steadier swipe trail.** The line you've already drawn no longer shimmers as you keep swiping.
+- **Clicking a swipe prediction works.** With the left trigger held, the click started a new swipe and hid the predictions.
+
 ## [2.12.4] - 2026-12-14
 
 ### Added

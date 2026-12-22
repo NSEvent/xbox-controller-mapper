@@ -2243,11 +2243,13 @@ final class UniversalControlMouseRelay: @unchecked Sendable {
                         SwipeTypingEngine.shared.selectPreviousPrediction()
                     }
                 case "swipeConfirm":
-                    if let word = SwipeTypingEngine.shared.confirmSelection() {
-                        OnScreenKeyboardManager.shared.typeSwipedWord(word)
-                    }
+                    OnScreenKeyboardManager.shared.chooseSwipePrediction()
                 case "swipeCancel":
-                    SwipeTypingEngine.shared.deactivateMode()
+                    if SwipeTypingEngine.shared.state == .showingPredictions {
+                        OnScreenKeyboardManager.shared.undoSwipedWord()
+                    } else {
+                        SwipeTypingEngine.shared.deactivateMode()
+                    }
                 case "laserPress":
                     engine.handleLaserPointerPressed(button, holdMode: holdMode)
                 case "laserRelease":
@@ -2694,6 +2696,10 @@ final class UniversalControlMouseRelay: @unchecked Sendable {
             let screenHeight = CGFloat(CGDisplayPixelsHigh(CGMainDisplayID()))
             let cocoaX = quartz.x
             let cocoaY = screenHeight - quartz.y
+            if SwipeTypingEngine.shared.state == .showingPredictions,
+               OnScreenKeyboardManager.shared.isOverPredictionBar(CGPoint(x: cocoaX, y: cocoaY)) {
+                return
+            }
             let normalized = CGPoint(
                 x: (cocoaX - letterArea.origin.x) / letterArea.width,
                 y: 1.0 - (cocoaY - letterArea.origin.y) / letterArea.height

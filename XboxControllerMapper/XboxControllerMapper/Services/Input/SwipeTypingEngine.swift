@@ -30,6 +30,14 @@ class SwipeTypingEngine: ObservableObject {
     /// Used to auto-insert a space before the 2nd+ swiped word.
     private(set) var confirmedWordCount: Int = 0
 
+    /// Whether the word behind the visible predictions is already in `confirmedWordCount`
+    /// (it was typed when the swipe ended, so choosing an alternative replaces it).
+    private(set) var currentWordCounted = false
+
+    /// Called on the main actor with the top prediction as soon as a swipe is recognized.
+    /// `needsSpace` is true when the word follows another one in the same session.
+    var onWordRecognized: ((_ word: String, _ needsSpace: Bool) -> Void)?
+
     // MARK: - Thread-Safe Locked Storage
 
     /// All mutable state shared between the polling thread and the main actor is held
@@ -46,6 +54,9 @@ class SwipeTypingEngine: ObservableObject {
         var swipeStartTime: CFAbsoluteTime = 0
         var smoothedDx: Double = 0
         var smoothedDy: Double = 0
+        /// Identifies the latest ended swipe so a late inference result can't
+        /// overwrite the state of a newer one.
+        var swipeID = 0
 
         /// Minimum interval between samples (~60Hz)
         let sampleInterval: CFAbsoluteTime = 1.0 / 60.0
@@ -183,6 +194,7 @@ class SwipeTypingEngine: ObservableObject {
             self.swipePath = [self.cursorPosition]
             self.predictions = []
             self.selectedPredictionIndex = 0
+            self.currentWordCounted = false
         }
     }
 
@@ -214,17 +226,34 @@ class SwipeTypingEngine: ObservableObject {
         }
     }
 
+    /// True when the path starts on or near the letters and covers more than about half a key.
+    /// Plain clicks, and drags elsewhere on screen, also produce samples while the trigger is
+    /// held; those must not type a word on their own.
+    nonisolated static func isDeliberateSwipe(_ samples: [SwipeSample]) -> Bool {
+        guard let start = samples.first,
+              (-0.15...1.15).contains(start.x), (-0.4...1.4).contains(start.y),
+              let minX = samples.map(\.x).min(), let maxX = samples.map(\.x).max(),
+              let minY = samples.map(\.y).min(), let maxY = samples.map(\.y).max() else { return false }
+        // The letter area is 10 keys wide and 3 rows tall.
+        return maxX - minX > 0.05 || maxY - minY > 0.15
+    }
+
     /// End the current swipe and trigger inference.
-    nonisolated func endSwipe() {
-        let samples: [SwipeSample]? = storage.withLock { s -> [SwipeSample]? in
+    /// Returns false if no swipe was in progress.
+    @discardableResult
+    nonisolated func endSwipe() -> Bool {
+        let ended: (samples: [SwipeSample], id: Int)? = storage.withLock { s -> ([SwipeSample], Int)? in
             guard s.state == .swiping else { return nil }
             s.state = .predicting
-            return s.samples
+            s.swipeID += 1
+            return (s.samples, s.swipeID)
         }
-        guard let samples else { return }
+        guard let (samples, swipeID) = ended else { return false }
 
         DispatchQueue.main.async { [self] in
             self.state = .predicting
+            // Read now: releasing the trigger resets the count before inference finishes.
+            let needsSpace = self.confirmedWordCount > 0
 
             // Capture model reference on MainActor (safe) before dispatching to background
             let modelRef = self.modelSnapshot()
@@ -239,22 +268,40 @@ class SwipeTypingEngine: ObservableObject {
                 }
 
                 DispatchQueue.main.async { [self] in
-                    self.predictions = results
-                    self.selectedPredictionIndex = 0
-                    if results.isEmpty {
-                        // No predictions — return to active mode (cursor visible)
-                        self.state = .active
-                        self.storage.withLock { s in
-                            s.state = .active
-                        }
-                    } else {
-                        self.state = .showingPredictions
-                        self.storage.withLock { s in
-                            s.state = .showingPredictions
-                        }
-                    }
+                    self.finishInference(
+                        results,
+                        swipeID: swipeID,
+                        autoType: Self.isDeliberateSwipe(samples),
+                        needsSpace: needsSpace
+                    )
                 }
             }
+        }
+        return true
+    }
+
+    private func finishInference(
+        _ results: [SwipeTypingPrediction],
+        swipeID: Int,
+        autoType: Bool,
+        needsSpace: Bool
+    ) {
+        // The mode may have ended, or another swipe begun, while inference ran.
+        // The word still gets typed, but the predictions are no longer relevant.
+        let isCurrent = storage.withLock { s -> Bool in
+            guard s.state == .predicting, s.swipeID == swipeID else { return false }
+            s.state = results.isEmpty ? .active : .showingPredictions
+            return true
+        }
+        if isCurrent {
+            predictions = results
+            selectedPredictionIndex = 0
+            state = results.isEmpty ? .active : .showingPredictions
+        }
+        if autoType, let word = results.first?.word, let onWordRecognized {
+            confirmedWordCount += 1
+            if isCurrent { currentWordCounted = true }
+            onWordRecognized(word, needsSpace)
         }
     }
 
@@ -275,9 +322,17 @@ class SwipeTypingEngine: ObservableObject {
     func confirmSelection() -> String? {
         guard state == .showingPredictions, !predictions.isEmpty else { return nil }
         let word = predictions[selectedPredictionIndex].word
-        confirmedWordCount += 1
+        if !currentWordCounted { confirmedWordCount += 1 }
         resetToActive()
         return word
+    }
+
+    /// Return to active mode after the typed word was removed again, so spacing
+    /// for the next word is computed as if it had never been swiped.
+    func discardCurrentWord() {
+        guard state == .showingPredictions else { return }
+        if currentWordCounted { confirmedWordCount = max(0, confirmedWordCount - 1) }
+        resetToActive()
     }
 
     /// Cancel predictions and return to active mode (still in swipe mode).
@@ -290,6 +345,7 @@ class SwipeTypingEngine: ObservableObject {
         swipePath = []
         predictions = []
         selectedPredictionIndex = 0
+        currentWordCounted = false
 
         storage.withLock { s in
             s.state = .active
@@ -342,8 +398,29 @@ class SwipeTypingEngine: ObservableObject {
         state = .showingPredictions
         predictions = words.map { SwipeTypingPrediction(word: $0, confidence: 1.0) }
         selectedPredictionIndex = 0
+        currentWordCounted = false
         storage.withLock { s in
             s.state = .showingPredictions
+        }
+    }
+
+    /// Delivers inference results for the most recently ended swipe.
+    func testFinishInference(_ words: [String], autoType: Bool = true) {
+        finishInference(
+            words.map { SwipeTypingPrediction(word: $0, confidence: 1.0) },
+            swipeID: storage.withLock { $0.swipeID },
+            autoType: autoType,
+            needsSpace: confirmedWordCount > 0
+        )
+    }
+
+    /// Puts the engine in `.predicting`, as if a swipe had just ended.
+    func testSetPredicting() {
+        state = .predicting
+        currentWordCounted = false
+        storage.withLock { s in
+            s.state = .predicting
+            s.swipeID += 1
         }
     }
 
@@ -355,6 +432,8 @@ class SwipeTypingEngine: ObservableObject {
         predictions = []
         selectedPredictionIndex = 0
         confirmedWordCount = 0
+        currentWordCounted = false
+        onWordRecognized = nil
         storage.withLock { s in
             s.state = .idle
             s.swipePath = []

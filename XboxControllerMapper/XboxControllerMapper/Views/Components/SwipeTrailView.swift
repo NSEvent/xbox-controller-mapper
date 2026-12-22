@@ -27,24 +27,15 @@ struct SwipeTrailView: View {
             Canvas { context, _ in
                 guard swipePath.count >= 2 else { return }
 
-                let total = swipePath.count
-                for i in 1..<total {
-                    let from = viewPoint(swipePath[i - 1], letterArea: letterArea)
-                    let to = viewPoint(swipePath[i], letterArea: letterArea)
-                    let progress = Double(i) / Double(total - 1)
-
-                    var path = Path()
-                    path.move(to: from)
-                    path.addLine(to: to)
-
-                    let opacity = 0.15 + 0.85 * progress
-                    let lineWidth = 2.0 + 2.0 * progress
-                    context.stroke(
-                        path,
-                        with: .color(.cyan.opacity(opacity)),
-                        lineWidth: lineWidth
-                    )
-                }
+                // One stroke in one style, through the exact samples. Restyling by position
+                // along the trail made the part already drawn shimmer as the swipe grew.
+                var trail = Path()
+                trail.addLines(swipePath.map { viewPoint($0, letterArea: letterArea) })
+                context.stroke(
+                    trail,
+                    with: .color(.cyan.opacity(0.7)),
+                    style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round)
+                )
             }
 
             // Cursor dot with glow

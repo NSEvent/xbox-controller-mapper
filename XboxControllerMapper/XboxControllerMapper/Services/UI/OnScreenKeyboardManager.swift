@@ -148,6 +148,8 @@ class OnScreenKeyboardManager: ObservableObject {
     private nonisolated(unsafe) var _overlayFrameInWindow: CGRect = .zero
     /// Panel frame in Cocoa screen coords (y-up from screen bottom)
     private nonisolated(unsafe) var _panelFrame: CGRect = .zero
+    /// Swipe prediction bar frame in SwiftUI window coords, or .zero while it is hidden
+    private nonisolated(unsafe) var _predictionBarFrameInWindow: CGRect = .zero
     /// Cached result of threadSafeLetterAreaScreenRect computation
     private nonisolated(unsafe) var _cachedLetterAreaScreenRect: CGRect = .zero
     /// Whether the cached letter area rect needs recomputation
@@ -259,6 +261,28 @@ class OnScreenKeyboardManager: ObservableObject {
         stateLock.unlock()
     }
 
+    /// Called from SwiftUI when the swipe prediction bar appears, moves or disappears
+    func updatePredictionBarFrame(_ frameInWindow: CGRect) {
+        stateLock.lock()
+        _predictionBarFrameInWindow = frameInWindow
+        stateLock.unlock()
+    }
+
+    /// Whether a point in Cocoa screen coordinates is over the visible swipe prediction bar.
+    /// Clicks there choose a word instead of starting a new swipe.
+    nonisolated func isOverPredictionBar(_ point: CGPoint) -> Bool {
+        stateLock.lock()
+        defer { stateLock.unlock() }
+        let bar = _predictionBarFrameInWindow
+        guard bar.width > 0, _panelFrame.width > 0 else { return false }
+        return CGRect(
+            x: _panelFrame.origin.x + bar.origin.x,
+            y: _panelFrame.maxY - bar.maxY,
+            width: bar.width,
+            height: bar.height
+        ).contains(point)
+    }
+
     /// Compute the letter area rect within the keyboard overlay (same logic as SwipeTrailView)
     nonisolated private static func computeLetterAreaInOverlay(overlaySize size: CGSize) -> CGRect {
         let keyWidth: CGFloat = 68
@@ -337,6 +361,8 @@ class OnScreenKeyboardManager: ObservableObject {
     private var hapticHandler: (() -> Void)?
     private var cancellables = Set<AnyCancellable>()
     private var swipeTypingCancellable: AnyCancellable?
+    /// The word typed for the swipe whose predictions are showing, so an alternative can replace it
+    private var insertedSwipeWord: (word: String, typedText: String, appPID: pid_t?)?
 
     private var globalMonitor: Any?
     private var localMonitor: Any?
@@ -590,6 +616,10 @@ class OnScreenKeyboardManager: ObservableObject {
         self.panel = panel
         self.panelCreatedForDisplayID = currentScreen?.displayID
 
+        SwipeTypingEngine.shared.onWordRecognized = { [weak self] word, needsSpace in
+            self?.typeSwipedWord(word, needsSpace: needsSpace)
+        }
+
         // Disable window dragging while swipe mode is active
         swipeTypingCancellable = SwipeTypingEngine.shared.$state
             .receive(on: DispatchQueue.main)
@@ -636,6 +666,8 @@ class OnScreenKeyboardManager: ObservableObject {
     func hide() {
         // Exit navigation mode first
         exitNavigationMode()
+
+        insertedSwipeWord = nil
 
         // Clear typing buffer
         typingBuffer = ""
@@ -1210,6 +1242,7 @@ class OnScreenKeyboardManager: ObservableObject {
         DispatchQueue.main.async {
             // The keyboard may have hidden after the off-main check above.
             guard self.isVisible else { return }
+            if !KeyCodeMapping.isMouseButton(keyCode) { self.acceptSwipedWord() }
             self.updateTypingBuffer(keyCode: keyCode, modifiers: mods)
         }
     }
@@ -1299,6 +1332,7 @@ class OnScreenKeyboardManager: ObservableObject {
     }
 
     private func handleKeyPress(keyCode: CGKeyCode, modifiers: ModifierFlags) {
+        if !KeyCodeMapping.isMouseButton(keyCode) { acceptSwipedWord() }
         updateTypingBuffer(keyCode: keyCode, modifiers: modifiers)
 
         guard let simulator = inputSimulator else {
@@ -1325,6 +1359,7 @@ class OnScreenKeyboardManager: ObservableObject {
     }
 
     private func handleQuickText(_ quickText: QuickText) {
+        acceptSwipedWord()
         NSLog("[OnScreenKeyboard] handleQuickText: '\(quickText.text)', isTerminalCommand: \(quickText.isTerminalCommand)")
 
         // Expand variables like {date}, {time}, {clipboard}, etc.
@@ -1570,19 +1605,113 @@ class OnScreenKeyboardManager: ObservableObject {
 
     // MARK: - Swipe Typing
 
-    /// Types a swiped word: appends to the typing buffer and types the text.
-    /// Automatically prepends a space before the 2nd+ swiped word in a session.
-    func typeSwipedWord(_ text: String) {
-        let needsSpace = SwipeTypingEngine.shared.confirmedWordCount > 1
-        let textToType = needsSpace ? " \(text)" : text
-        typingBuffer.append(textToType)
-        updateBufferPanel()
-        typeText(textToType)
+    /// Types a swiped word, with a leading space when it follows another swiped word.
+    func typeSwipedWord(_ word: String, needsSpace: Bool) {
+        let text = needsSpace ? " \(word)" : word
+        replaceTypedText("", with: text)
+        // Only replaceable while its predictions are on screen.
+        insertedSwipeWord = SwipeTypingEngine.shared.state == .showingPredictions
+            ? (word, text, NSWorkspace.shared.frontmostApplication?.processIdentifier)
+            : nil
+    }
+
+    /// Chooses a prediction (the highlighted one by default). If the top prediction was
+    /// already typed, a different choice replaces it.
+    func chooseSwipePrediction(at index: Int? = nil) {
+        let engine = SwipeTypingEngine.shared
+        if let index {
+            guard engine.predictions.indices.contains(index) else { return }
+            engine.selectedPredictionIndex = index
+        }
+        // Predictions from a tap belong to no typed word; an earlier one must stay as it is.
+        let inserted = engine.currentWordCounted ? insertedSwipeWord : nil
+        guard let word = engine.confirmSelection() else { return }
+        insertedSwipeWord = nil
+
+        guard let inserted else {
+            typeSwipedWord(word, needsSpace: engine.confirmedWordCount > 1)
+            return
+        }
+        guard word != inserted.word else { return }
+        let prefix = inserted.typedText.hasPrefix(" ") ? " " : ""
+        replaceTypedText(canDelete(inserted.appPID) ? inserted.typedText : "", with: prefix + word)
+    }
+
+    /// Removes the word typed for the visible predictions and hides them.
+    func undoSwipedWord() {
+        let inserted = SwipeTypingEngine.shared.currentWordCounted ? insertedSwipeWord : nil
+        insertedSwipeWord = nil
+        guard SwipeTypingEngine.shared.state == .showingPredictions else { return }
+        SwipeTypingEngine.shared.discardCurrentWord()
+        if let inserted, canDelete(inserted.appPID) {
+            replaceTypedText(inserted.typedText, with: "")
+        }
+    }
+
+    /// Keeps the typed word and hides its predictions. Called when other text input follows,
+    /// after which backspacing over the word would delete the wrong characters.
+    private func acceptSwipedWord() {
+        insertedSwipeWord = nil
+        guard SwipeTypingEngine.shared.state == .showingPredictions else { return }
+        SwipeTypingEngine.shared.cancelPredictions()
+    }
+
+    /// Never backspace in an app other than the one the word was typed into.
+    private func canDelete(_ appPID: pid_t?) -> Bool {
+        appPID == NSWorkspace.shared.frontmostApplication?.processIdentifier
+    }
+
+    private func replaceTypedText(_ old: String, with new: String) {
+        if isVisible {
+            if typingBuffer.hasSuffix(old) { typingBuffer.removeLast(old.count) }
+            typingBuffer.append(new)
+            updateBufferPanel()
+        }
+        // Typing skips characters without a key code; pasting inserts all of them.
+        let deleteCount = typingDelay == 0
+            ? old.count
+            : old.filter { KeyCodeMapping.keyInfo(for: $0) != nil }.count
+        #if DEBUG
+        if let swipeOutputForTesting {
+            swipeOutputForTesting(deleteCount, new)
+            return
+        }
+        #endif
+        deleteBackward(deleteCount)
+        if !new.isEmpty { typeText(new) }
+    }
+
+    /// Sends backspaces on the typing queue, so they land after any text still being typed.
+    private func deleteBackward(_ count: Int) {
+        guard count > 0 else { return }
+        let delay = min(typingDelay, 0.01)
+        typingQueue.async {
+            for _ in 0..<count {
+                for isDown in [true, false] {
+                    let event = CGEvent(
+                        keyboardEventSource: nil, virtualKey: KeyCodeMapping.delete, keyDown: isDown
+                    )
+                    event?.flags = []
+                    event?.post(tap: .cghidEventTap)
+                }
+                Thread.sleep(forTimeInterval: max(delay, 0.002))
+            }
+        }
     }
 
     // MARK: - Test Support
 
     #if DEBUG
+    /// Receives (backspaces, text) instead of posting keyboard events
+    var swipeOutputForTesting: ((Int, String) -> Void)?
+
+    func testSetPredictionBarFrame(_ bar: CGRect, panelFrame: CGRect) {
+        stateLock.lock()
+        _predictionBarFrameInWindow = bar
+        _panelFrame = panelFrame
+        stateLock.unlock()
+    }
+
     var isBufferPanelVisibleForTesting: Bool { bufferPanel?.isVisible ?? false }
 
     /// Exposes handleKeyPress for unit tests (mirrors on-screen keyboard key press path)

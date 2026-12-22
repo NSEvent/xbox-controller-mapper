@@ -134,9 +134,17 @@ extension MappingEngine {
                     }
                 }
             } else if wasSwipeActive && leftTrigger < Config.swipeTriggerReleaseThreshold {
+                // Click and trigger let go together: the release debounce below hasn't ended
+                // the swipe yet, so end it here or the word would be lost.
+                let endsSwipe = state.wasTouchpadTouching && !isSwipeClickHeld
                 state.swipeTypingActive = false
                 state.wasTouchpadTouching = false
+                state.swipeClickReleaseFrames = 0
                 deferredIO.append {
+                    if endsSwipe,
+                       !remoteKeyboardVisible || !UniversalControlMouseRelay.shared.sendSwipeEnd() {
+                        SwipeTypingEngine.shared.endSwipe()
+                    }
                     if !remoteKeyboardVisible || !UniversalControlMouseRelay.shared.sendSwipeMode(active: false) {
                         SwipeTypingEngine.shared.deactivateMode()
                     }
@@ -157,6 +165,12 @@ extension MappingEngine {
                             let screenHeight = CGFloat(CGDisplayPixelsHigh(CGMainDisplayID()))
                             let cocoaX = quartz.x
                             let cocoaY = screenHeight - quartz.y
+                            // This click chooses a predicted word; starting a swipe would
+                            // remove the bar before its button sees the mouse up.
+                            if swipeSnapshot.state == .showingPredictions,
+                               OnScreenKeyboardManager.shared.isOverPredictionBar(CGPoint(x: cocoaX, y: cocoaY)) {
+                                return
+                            }
                             let normalized = CGPoint(
                                 x: (cocoaX - letterArea.origin.x) / letterArea.width,
                                 y: 1.0 - (cocoaY - letterArea.origin.y) / letterArea.height
@@ -181,9 +195,8 @@ extension MappingEngine {
                         deferredIO.append { [controllerService, inputSimulator] in
                             let endedRemotely = remoteKeyboardVisible
                                 && UniversalControlMouseRelay.shared.sendSwipeEnd()
-                            if !endedRemotely {
-                                SwipeTypingEngine.shared.endSwipe()
-                            }
+                            // No swipe to end after a click on the prediction bar.
+                            guard endedRemotely || SwipeTypingEngine.shared.endSwipe() else { return }
                             controllerService.playHaptic(
                                 intensity: Config.swipeEndHapticIntensity,
                                 sharpness: Config.swipeEndHapticSharpness,

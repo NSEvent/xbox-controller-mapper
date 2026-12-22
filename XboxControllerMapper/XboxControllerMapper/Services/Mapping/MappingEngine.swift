@@ -411,7 +411,10 @@ class MappingEngine: ObservableObject {
                     } else if oldGyroMode != newGyroMode {
                         self.state.rederiveGyroLatchLocked()
                     }
-					let osk = self.profileManager.onScreenKeyboardSettings
+					// @Published emits before the new value is stored, so the manager's own
+					// onScreenKeyboardSettings still describes the profile being left.
+					let osk = profile.map { self.profileManager.resolvedOnScreenKeyboardSettings(for: $0) }
+						?? OnScreenKeyboardSettings()
 					self.state.swipeTypingEnabled = osk.swipeTypingEnabled
 					self.state.swipeTypingSensitivity = osk.swipeTypingSensitivity
 					self.state.appActivatedLayerId = AppLayerActivationPolicy.resolve(
@@ -1237,9 +1240,7 @@ class MappingEngine: ObservableObject {
                     transient: true
                 )
                 DispatchQueue.main.async {
-                    if let word = SwipeTypingEngine.shared.confirmSelection() {
-                        OnScreenKeyboardManager.shared.typeSwipedWord(word)
-                    }
+                    OnScreenKeyboardManager.shared.chooseSwipePrediction()
                 }
                 return
 
@@ -1248,6 +1249,13 @@ class MappingEngine: ObservableObject {
                     state.lock.withLock {
                         state.swipeTypingActive = false
                         state.wasTouchpadTouching = false
+                    }
+                    return
+                }
+                if SwipeTypingEngine.shared.threadSafeState == .showingPredictions {
+                    // The word is already typed: take it back and stay in swipe mode.
+                    DispatchQueue.main.async {
+                        OnScreenKeyboardManager.shared.undoSwipedWord()
                     }
                     return
                 }

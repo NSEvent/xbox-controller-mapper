@@ -706,3 +706,171 @@ final class SwipeAutoSpaceTests: XCTestCase {
         XCTAssertTrue(engine.confirmedWordCount > 1)
     }
 }
+
+// MARK: - Typing Swiped Words
+
+@MainActor
+final class SwipeWordInsertionTests: XCTestCase {
+    private let engine = SwipeTypingEngine.shared
+    private let keyboard = OnScreenKeyboardManager.shared
+    /// Stands in for the focused text field.
+    private var field = ""
+
+    override func setUp() {
+        super.setUp()
+        engine.testReset()
+        field = ""
+        keyboard.swipeOutputForTesting = { [unowned self] deleteCount, text in
+            field.removeLast(deleteCount)
+            field += text
+        }
+        engine.onWordRecognized = { [unowned self] word, needsSpace in
+            keyboard.typeSwipedWord(word, needsSpace: needsSpace)
+        }
+    }
+
+    override func tearDown() {
+        engine.testReset()
+        keyboard.swipeOutputForTesting = nil
+        keyboard.testSetPredictionBarFrame(.zero, panelFrame: .zero)
+        super.tearDown()
+    }
+
+    private func swipe(_ words: [String], autoType: Bool = true) {
+        engine.testSetPredicting()
+        engine.testFinishInference(words, autoType: autoType)
+    }
+
+    func testTopWordIsTypedWhenSwipeEnds() {
+        swipe(["hello", "jello"])
+        XCTAssertEqual(field, "hello")
+        XCTAssertEqual(engine.state, .showingPredictions)
+    }
+
+    func testChoosingAnotherWordReplacesTypedWord() {
+        swipe(["hello", "jello"])
+        keyboard.chooseSwipePrediction(at: 1)
+        XCTAssertEqual(field, "jello")
+        XCTAssertEqual(engine.state, .active)
+    }
+
+    func testChoosingTypedWordDoesNotTypeItTwice() {
+        swipe(["hello", "jello"])
+        keyboard.chooseSwipePrediction()
+        XCTAssertEqual(field, "hello")
+    }
+
+    func testReplacementKeepsSpaceBetweenWords() {
+        swipe(["hello"])
+        swipe(["world", "wild"])
+        XCTAssertEqual(field, "hello world")
+        keyboard.chooseSwipePrediction(at: 1)
+        XCTAssertEqual(field, "hello wild")
+        swipe(["again"])
+        XCTAssertEqual(field, "hello wild again")
+    }
+
+    func testUndoRemovesWordAndKeepsSpacing() {
+        swipe(["hello"])
+        swipe(["world"])
+        keyboard.undoSwipedWord()
+        XCTAssertEqual(field, "hello")
+        swipe(["there"])
+        XCTAssertEqual(field, "hello there")
+    }
+
+    func testUndoFirstWordLeavesNoLeadingSpace() {
+        swipe(["hello"])
+        keyboard.undoSwipedWord()
+        swipe(["jello"])
+        XCTAssertEqual(field, "jello")
+    }
+
+    func testOtherKeyPressAcceptsWord() {
+        swipe(["hello", "jello"])
+        keyboard.testHandleKeyPress(keyCode: KeyCodeMapping.space, modifiers: ModifierFlags())
+        XCTAssertEqual(engine.state, .active)
+        keyboard.chooseSwipePrediction(at: 1)
+        keyboard.undoSwipedWord()
+        XCTAssertEqual(field, "hello")
+    }
+
+    func testTapShowsPredictionsWithoutTyping() {
+        swipe(["a", "s"], autoType: false)
+        XCTAssertEqual(field, "")
+        keyboard.chooseSwipePrediction(at: 1)
+        XCTAssertEqual(field, "s")
+    }
+
+    func testTapAfterSwipeLeavesEarlierWordAlone() {
+        swipe(["hello"])
+        swipe(["a", "s"], autoType: false)
+        keyboard.chooseSwipePrediction(at: 1)
+        XCTAssertEqual(field, "hello s")
+
+        swipe(["d"], autoType: false)
+        keyboard.undoSwipedWord()
+        XCTAssertEqual(field, "hello s")
+    }
+
+    func testTriggerReleasedDuringInferenceStillTypesWord() {
+        engine.testSetPredicting()
+        engine.deactivateMode()
+        engine.testFinishInference(["hello"])
+        XCTAssertEqual(field, "hello")
+        XCTAssertEqual(engine.threadSafeState, .idle)
+    }
+
+    func testDeliberateSwipeDetection() {
+        func path(_ points: [(Double, Double)]) -> [SwipeSample] {
+            points.map { SwipeSample(x: $0.0, y: $0.1, dt: 0.016) }
+        }
+        XCTAssertFalse(SwipeTypingEngine.isDeliberateSwipe([]))
+        XCTAssertFalse(SwipeTypingEngine.isDeliberateSwipe(path([(0.5, 0.5), (0.51, 0.52)])))
+        XCTAssertTrue(SwipeTypingEngine.isDeliberateSwipe(path([(0.15, 0.17), (0.25, 0.17)])))
+        XCTAssertTrue(SwipeTypingEngine.isDeliberateSwipe(path([(0.5, 0.17), (0.5, 0.5)])))
+        // A drag well above the keyboard, such as selecting text
+        XCTAssertFalse(SwipeTypingEngine.isDeliberateSwipe(path([(0.2, -2), (0.8, -2)])))
+    }
+
+    func testPredictionBarHitTestUsesScreenCoordinates() {
+        // Bar 10pt above the bottom of a 300pt-tall panel; SwiftUI y points down.
+        keyboard.testSetPredictionBarFrame(
+            CGRect(x: 100, y: 250, width: 200, height: 40),
+            panelFrame: CGRect(x: 1000, y: 500, width: 600, height: 300)
+        )
+        XCTAssertTrue(keyboard.isOverPredictionBar(CGPoint(x: 1150, y: 530)))
+        XCTAssertFalse(keyboard.isOverPredictionBar(CGPoint(x: 1150, y: 770)))
+        XCTAssertFalse(keyboard.isOverPredictionBar(CGPoint(x: 1050, y: 530)))
+
+        keyboard.testSetPredictionBarFrame(.zero, panelFrame: CGRect(x: 1000, y: 500, width: 600, height: 300))
+        XCTAssertFalse(keyboard.isOverPredictionBar(CGPoint(x: 1150, y: 530)))
+    }
+}
+
+// MARK: - Swipe Settings Across Profile Switches
+
+@MainActor
+final class SwipeProfileSwitchTests: MappingEngineTestCase {
+    private func profile(_ name: String, swipe: Bool, sensitivity: Double) -> Profile {
+        var profile = Profile(name: name)
+        profile.onScreenKeyboardSettings.swipeTypingEnabled = swipe
+        profile.onScreenKeyboardSettings.swipeTypingSensitivity = sensitivity
+        return profile
+    }
+
+    /// The engine used to apply the settings of the profile being left, so returning from a
+    /// game profile without swipe typing turned swipe typing off in the desktop profile.
+    func testSwipeSettingsFollowTheProfileBeingEntered() {
+        let desktop = profile("Desktop", swipe: true, sensitivity: 0.7)
+        let gaming = profile("Gaming", swipe: false, sensitivity: 0.2)
+        for next in [desktop, gaming, desktop, gaming, desktop] {
+            profileManager.setActiveProfile(next)
+            let applied = mappingEngine.state.lock.withLock {
+                (mappingEngine.state.swipeTypingEnabled, mappingEngine.state.swipeTypingSensitivity)
+            }
+            XCTAssertEqual(applied.0, next.onScreenKeyboardSettings.swipeTypingEnabled, next.name)
+            XCTAssertEqual(applied.1, next.onScreenKeyboardSettings.swipeTypingSensitivity, next.name)
+        }
+    }
+}
