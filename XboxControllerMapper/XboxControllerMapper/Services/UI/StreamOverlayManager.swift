@@ -48,7 +48,10 @@ class StreamOverlayManager {
                   let dict = try? JSONDecoder().decode([UInt32: [CGFloat]].self, from: data) else {
                 return [:]
             }
-            return dict.mapValues { NSPoint(x: $0[0], y: $0[1]) }
+			return dict.compactMapValues {
+				guard $0.count == 2, $0[0].isFinite, $0[1].isFinite else { return nil }
+				return NSPoint(x: $0[0], y: $0[1])
+			}
         }
         set {
             let dict = newValue.mapValues { [$0.x, $0.y] }
@@ -63,15 +66,19 @@ class StreamOverlayManager {
 	func show(controllerService: ControllerService, inputLogService: InputLogService, profileManager: ProfileManager) {
         if panel != nil { return } // Already showing
 
-        Self.isEnabled = true
+		if AppRuntime.screenshotVariant == nil { Self.isEnabled = true }
+		let preferences = AppRuntime.screenshotVariant == nil
+			? StreamOverlayPreferences(defaults: .standard) : StreamOverlayPreferences()
 
         let overlayView = StreamOverlayView(
 			profileManager: profileManager,
             controllerService: controllerService,
-            inputLogService: inputLogService
+			inputLogService: inputLogService,
+			preferences: preferences
         )
         let hosting = NSHostingView(rootView: overlayView)
-        let contentSize = NSSize(width: 220, height: 200)
+		hosting.sizingOptions = []
+		let contentSize = preferences.size
         hosting.frame = NSRect(origin: .zero, size: contentSize)
 
         let panel = NSPanel(
@@ -83,7 +90,8 @@ class StreamOverlayManager {
 
         panel.isOpaque = false
         panel.backgroundColor = .clear
-        panel.level = .floating
+		panel.level = preferences.alwaysOnTop ? .floating : .normal
+		panel.alphaValue = preferences.opacity
         panel.ignoresMouseEvents = false
         panel.isMovableByWindowBackground = true
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
@@ -105,14 +113,14 @@ class StreamOverlayManager {
         } else if let screen = NSScreen.main {
             // Restore saved position for current display, or default top-right
             let displayID = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? UInt32 ?? 0
-            if let savedOrigin = savedPositions[displayID] {
-                panel.setFrameOrigin(savedOrigin)
-            } else {
-                let screenFrame = screen.visibleFrame
-                let x = screenFrame.maxX - contentSize.width - 20
-                let y = screenFrame.maxY - contentSize.height - 20
-                panel.setFrameOrigin(NSPoint(x: x, y: y))
-            }
+			let screenFrame = screen.visibleFrame
+			let defaultOrigin = CGPoint(x: screenFrame.maxX - contentSize.width - 20,
+										y: screenFrame.maxY - contentSize.height - 20)
+			let origin = savedPositions[displayID] ?? defaultOrigin
+			let topLeft = CGPoint(x: origin.x, y: origin.y + contentSize.height)
+			let target = preferences.frame(topLeft: topLeft, on: screenFrame)
+			hosting.rootView.fit = target.width / contentSize.width
+			panel.setFrame(target, display: false)
         }
 
         panel.orderFrontRegardless()
@@ -127,10 +135,32 @@ class StreamOverlayManager {
             name: NSWindow.didMoveNotification,
             object: panel
         )
+		NotificationCenter.default.addObserver(self, selector: #selector(screenChanged(_:)),
+			name: NSApplication.didChangeScreenParametersNotification, object: nil)
     }
 
+	@objc private func screenChanged(_ notification: Notification) {
+		apply(StreamOverlayPreferences(defaults: .standard))
+	}
+
+	func apply(_ preferences: StreamOverlayPreferences) {
+		guard AppRuntime.screenshotVariant == nil, let panel, let hostingView,
+			  let screen = panel.screen ?? NSScreen.main else { return }
+		let topLeft = CGPoint(x: panel.frame.minX, y: panel.frame.maxY)
+		let target = preferences.frame(topLeft: topLeft, on: screen.visibleFrame)
+		panel.level = preferences.alwaysOnTop ? .floating : .normal
+		panel.alphaValue = preferences.opacity
+		var content = hostingView.rootView
+		content.preferences = preferences
+		content.fit = target.width / preferences.size.width
+		hostingView.rootView = content
+		panel.setFrame(target, display: true)
+		saveCurrentPosition()
+	}
+
     func hide() {
-        Self.isEnabled = false
+		if AppRuntime.screenshotVariant == nil { Self.isEnabled = false }
+		NotificationCenter.default.removeObserver(self, name: NSApplication.didChangeScreenParametersNotification, object: nil)
         saveCurrentPosition()
         NotificationCenter.default.removeObserver(self, name: NSWindow.didMoveNotification, object: panel)
         panel?.orderOut(nil)
@@ -156,7 +186,11 @@ class StreamOverlayManager {
         guard let panel = panel, let screen = panel.screen ?? NSScreen.main else { return }
         let displayID = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? UInt32 ?? 0
         var positions = savedPositions
-        positions[displayID] = panel.frame.origin
+		let frame = panel.frame
+		positions[displayID] = CGPoint(
+			x: min(screen.visibleFrame.maxX - frame.width, max(screen.visibleFrame.minX, frame.minX)),
+			y: min(screen.visibleFrame.maxY - frame.height, max(screen.visibleFrame.minY, frame.minY))
+		)
         savedPositions = positions
     }
 }

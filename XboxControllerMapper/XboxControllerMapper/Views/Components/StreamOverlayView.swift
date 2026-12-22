@@ -9,6 +9,9 @@ struct StreamOverlayView: View, MappingControllerTypeProviding {
     @ObservedObject var controllerService: ControllerService
     @ObservedObject var inputLogService: InputLogService
 
+	var preferences = StreamOverlayPreferences()
+	var fit: CGFloat = 1
+
     @State private var lastActionText: String = ""
     @State private var lastActionOpacity: Double = 0
     @State private var hideTimer: Timer?
@@ -44,50 +47,23 @@ struct StreamOverlayView: View, MappingControllerTypeProviding {
 
     var body: some View {
         VStack(spacing: 4) {
-            Group {
-				if visualDescriptor.isBeamdeskHands {
-					beamdeskHandsGraphic
-				} else if visualDescriptor.isXiaomiRemote {
-					xiaomiRemoteGraphic
-				} else if isOuraRing {
-					ouraRingGraphic
-				} else if isS29Ring {
-					s29RingGraphic
-				} else if visualDescriptor.isAzeronCyborg {
-					azeronCyborgGraphic
-				} else if visualDescriptor.isHIDJoystick {
-					hidJoystickGraphic
-				} else if visualDescriptor.isFootPedal {
-					footPedalGraphic
-				} else if visualDescriptor.isMiniKeypad {
-					miniKeypadGraphic
-				} else if visualDescriptor.isMXMaster {
-					mxMasterGraphic
-				} else if visualDescriptor.isSurfaceDial {
-					surfaceDialGraphic
-				} else if isAppleTVRemote {
-                    appleTVRemoteGraphic
-                } else if isWiimote {
-                    wiimoteGraphic
-                } else if let layout = visualDescriptor.joyConLayout {
-                    joyConGraphic(layout: layout)
-                } else {
-                    controllerGraphic
-                }
-            }
-            // Display-only: let clicks anywhere drag the panel
-            .allowsHitTesting(false)
+			if !preferences.textOnly {
+				graphic.allowsHitTesting(false)
+			}
 
             // Last action line — shows held actions while held, otherwise last single action
-            Text(displayActionText)
+			Text(preferences.textOnly && displayActionText.isEmpty ? String(localized: "Ready") : displayActionText)
                 .font(.system(size: 11, weight: .medium, design: .rounded))
                 .foregroundColor(.white.opacity(0.9))
                 .lineLimit(1)
                 .frame(height: 16)
-                .opacity(displayActionOpacity)
+				.padding(.horizontal, preferences.textOnly ? 16 : 0)
+				.allowsHitTesting(false)
+				.opacity(preferences.textOnly ? 1 : displayActionOpacity)
                 .animation(.easeInOut(duration: 0.2), value: displayActionOpacity)
         }
         .padding(10)
+		.frame(width: preferences.textOnly ? preferences.baseSize.width : nil)
         .background(overlayBackground)
         .overlay(alignment: .topTrailing) {
             // Close button, shown while the pointer is over the panel so
@@ -107,6 +83,9 @@ struct StreamOverlayView: View, MappingControllerTypeProviding {
             }
         }
         .onHover { isHoveringPanel = $0 }
+		.frame(width: preferences.baseSize.width, height: preferences.baseSize.height)
+		.scaleEffect(preferences.scale * fit)
+		.frame(width: preferences.size.width * fit, height: preferences.size.height * fit)
         .onChange(of: inputLogService.entries) { _, entries in
             if let latest = entries.first {
                 showAction(latest)
@@ -135,6 +114,39 @@ struct StreamOverlayView: View, MappingControllerTypeProviding {
 
     // MARK: - Controller Graphic
 
+    @ViewBuilder
+    private var graphic: some View {
+		if visualDescriptor.isBeamdeskHands {
+			beamdeskHandsGraphic
+		} else if visualDescriptor.isXiaomiRemote {
+			xiaomiRemoteGraphic
+		} else if isOuraRing {
+			ouraRingGraphic
+		} else if isS29Ring {
+			s29RingGraphic
+		} else if visualDescriptor.isAzeronCyborg {
+			azeronCyborgGraphic
+		} else if visualDescriptor.isHIDJoystick {
+			hidJoystickGraphic
+		} else if visualDescriptor.isFootPedal {
+			footPedalGraphic
+		} else if visualDescriptor.isMiniKeypad {
+			miniKeypadGraphic
+		} else if visualDescriptor.isMXMaster {
+			mxMasterGraphic
+		} else if visualDescriptor.isSurfaceDial {
+			surfaceDialGraphic
+		} else if isAppleTVRemote {
+			appleTVRemoteGraphic
+		} else if isWiimote {
+			wiimoteGraphic
+		} else if let layout = visualDescriptor.joyConLayout {
+			joyConGraphic(layout: layout)
+		} else {
+			controllerGraphic
+		}
+    }
+
     private var controllerGraphic: some View {
         let style = minimapStyle
         let size = style.previewSize
@@ -161,14 +173,14 @@ struct StreamOverlayView: View, MappingControllerTypeProviding {
     /// The exact same Siri Remote minimap as the Buttons tab, scaled down.
 	private var xiaomiRemoteGraphic: some View {
 		let size = XiaomiRemoteMinimapView.previewSize
-		let scale: CGFloat = 200 / size.height
+		let scale: CGFloat = 160 / size.height
 		return XiaomiRemoteMinimapView(pressedButtons: controllerService.activeButtons)
 			.scaleEffect(scale).frame(width: size.width * scale, height: size.height * scale)
 	}
 
     private var appleTVRemoteGraphic: some View {
         let size = AppleTVRemoteMinimapView.previewSize
-        let height: CGFloat = 165
+		let height: CGFloat = 160
         let scale = height / size.height
 
         return AppleTVRemoteMinimapView(controllerService: controllerService)
@@ -179,7 +191,7 @@ struct StreamOverlayView: View, MappingControllerTypeProviding {
 
     private var wiimoteGraphic: some View {
         let size = WiimoteMinimapView.previewSize
-        let height: CGFloat = 165
+		let height: CGFloat = 160
         let scale = height / size.height
 
         return WiimoteMinimapView(controllerService: controllerService)
@@ -190,7 +202,7 @@ struct StreamOverlayView: View, MappingControllerTypeProviding {
 
     private func joyConGraphic(layout: JoyConLayout) -> some View {
         let size = JoyConMinimapView.previewSize(for: layout)
-        let height: CGFloat = 165
+		let height: CGFloat = 160
         let scale = height / size.height
 
         return JoyConMinimapView(layout: layout, controllerService: controllerService)

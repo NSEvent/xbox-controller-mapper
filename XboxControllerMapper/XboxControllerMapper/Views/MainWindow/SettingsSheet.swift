@@ -499,6 +499,7 @@ struct SettingsSheet: View {
             }
             .disabled(!actionFeedbackEnabled)
         }
+		StreamOverlaySettings()
     }
 
     // MARK: Layout (visible tabs / canvas sections)
