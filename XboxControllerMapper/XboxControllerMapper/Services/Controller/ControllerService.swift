@@ -2143,7 +2143,18 @@ class ControllerService: ObservableObject {
 		Task { @MainActor [weak self, weak controller] in
 			guard let self, let controller else { return }
 			guard self.prepareGameControllerInput(from: controller, meaningful: pressed) else { return }
-			self.controllerQueue.async { [weak self] in
+			self.routeActiveControllerButton(button, pressed: pressed)
+		}
+	}
+
+	func routeActiveControllerButton(_ button: ControllerButton, pressed: Bool) {
+		// VirtualHID can lose ownership to a Cyborg at any point. Keep its
+		// button mutation on the same actor as the ownership check and reset.
+		// An extra queue hop could resurrect a held button after the switch.
+		if Self.isVirtualHID(controllerName) {
+			handleButton(button, pressed: pressed)
+		} else {
+			controllerQueue.async { [weak self] in
 				self?.handleButton(button, pressed: pressed)
 			}
 		}

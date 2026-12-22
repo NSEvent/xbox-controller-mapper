@@ -41,6 +41,20 @@ final class NumberedHIDButtonTests: XCTestCase {
 	}
 
 	@MainActor
+	func testVirtualHIDPressIsVisibleBeforeCyborgTakesOwnership() {
+		let service = ControllerService(enableHardwareMonitoring: false)
+		service.controllerName = "VirtualHID"
+		// Simulate a backed-up input queue. A press must be visible immediately
+		// to the switch's release sweep, even if the queue has not run yet.
+		service.controllerQueue.suspend()
+		defer { service.controllerQueue.resume() }
+		service.routeActiveControllerButton(.a, pressed: true)
+		XCTAssertTrue(service.storage.lock.withLock { service.storage.activeButtons.contains(.a) })
+		service.routeActiveControllerButton(.a, pressed: false)
+		XCTAssertFalse(service.storage.lock.withLock { service.storage.activeButtons.contains(.a) })
+	}
+
+	@MainActor
 	func testCyborgPriorityDoesNotPreemptOtherDevicesOrApplyToSharedVendor() {
 		for name in ["DualShock 4", "Azeron Cyborg", "VirtualHID Pro"] {
 			XCTAssertEqual(ControllerService.genericHIDConnectionPlan(

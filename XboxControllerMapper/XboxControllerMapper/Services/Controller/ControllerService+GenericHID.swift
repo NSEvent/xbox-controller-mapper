@@ -216,11 +216,11 @@ extension ControllerService {
         }
 
         // Wire callbacks through existing input handling
-        controller.onButtonAction = { [weak self] button, pressed in
-            self?.controllerQueue.async {
-                self?.handleButton(button, pressed: pressed)
-            }
-        }
+		controller.onButtonAction = { [weak self, weak controller] button, pressed in
+			// GenericHIDController schedules its callbacks on the main run loop.
+			guard let self, let controller, self.genericHIDController === controller else { return }
+			self.routeActiveControllerButton(button, pressed: pressed)
+		}
         controller.onLeftStickMoved = { [weak self] x, y in
             self?.updateLeftStick(x: x, y: y)
         }
