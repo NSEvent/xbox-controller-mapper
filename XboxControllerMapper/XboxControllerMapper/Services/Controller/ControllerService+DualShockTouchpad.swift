@@ -9,7 +9,7 @@ private struct DS4TouchSample: Sendable {
 		let y: Float
 
 		nonisolated init?(_ bytes: UnsafePointer<UInt8>) {
-			guard bytes[0] & 0x80 == 0 else { return }
+			guard bytes[0] & 0x80 == 0 else { return nil }
 			let rawX = Int(bytes[1]) | (Int(bytes[2] & 0x0f) << 8)
 			let rawY = Int(bytes[2] >> 4) | (Int(bytes[3]) << 4)
 			guard rawX < 1920, rawY < 942 else { return nil }
