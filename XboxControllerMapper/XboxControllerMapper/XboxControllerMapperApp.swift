@@ -608,7 +608,7 @@ struct XboxControllerMapperApp: App {
 			CommandGroup(after: .help) {
 				ConnectionGuidesMenuItem()
 				Button("Controller Support Dump...") {
-					ControllerSupportDumpService.runInteractiveDump()
+					ControllerSupportDumpService.runInteractiveDump(controllerService: ServiceContainer.shared.controllerService)
 				}
 			}
 		}

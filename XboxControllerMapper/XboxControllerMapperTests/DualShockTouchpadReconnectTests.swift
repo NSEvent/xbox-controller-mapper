@@ -77,6 +77,21 @@ final class DualShockTouchpadReconnectTests: XCTestCase {
 		send()
 	}
 
+	func testSupportSummaryDistinguishesIdleAndSampleReportsAndResetsOnReconnect() {
+		let recovery = DS4BluetoothInputRecovery()
+		recovery.observe(reportID: 1, length: 10, firstByte: 1)
+		recovery.attempt(quadrantsEnabled: true) {}
+		recovery.observe(reportID: 0x11, length: 78, firstByte: 0x11)
+		XCTAssertEqual(recovery.reportStatus["basicReportsReceived"] as? Bool, true)
+		XCTAssertEqual(recovery.reportStatus["extendedReportsReceived"] as? Bool, true)
+		XCTAssertEqual(recovery.reportStatus["touchSamplesReceived"] as? Bool, false)
+		recovery.observe(reportID: 0x11, length: 78, firstByte: 0x11, sampleCount: 1)
+		XCTAssertEqual(recovery.reportStatus["touchSamplesReceived"] as? Bool, true)
+		XCTAssertEqual(recovery.reportStatus["extendedModeRequests"] as? Int, 1)
+		XCTAssertTrue(JSONSerialization.isValidJSONObject(recovery.reportStatus))
+		XCTAssertEqual(DS4BluetoothInputRecovery().reportStatus["extendedReportsReceived"] as? Bool, false)
+	}
+
 	func testExtendedModeRetriesBoundToRegistrationAndProfile() {
 		let first = DS4BluetoothInputRecovery()
 		first.attempt(quadrantsEnabled: false) { XCTFail("Whole pad must not request feature data") }

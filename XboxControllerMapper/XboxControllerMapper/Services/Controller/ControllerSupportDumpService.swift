@@ -96,7 +96,7 @@ enum ControllerSupportDumpService {
 		var displayName: String { identity.displayName }
 	}
 
-	static func runInteractiveDump() {
+	static func runInteractiveDump(controllerService: ControllerService) {
 		let devices = connectedDevices()
 		guard !devices.isEmpty else {
 			showAlert(
@@ -111,7 +111,7 @@ enum ControllerSupportDumpService {
 		}
 
 		do {
-			let package = try makeDumpPackage(for: selectedDevice)
+			let package = try makeDumpPackage(for: selectedDevice, controllerService: controllerService)
 			let jsonURL = outputURL.deletingPathExtension().appendingPathExtension("json")
 			try package.markdown.write(to: outputURL, atomically: true, encoding: .utf8)
 			try package.jsonData.write(to: jsonURL, options: [.atomic])
@@ -221,7 +221,7 @@ enum ControllerSupportDumpService {
 		return panel.runModal() == .OK ? panel.url : nil
 	}
 
-	private static func makeDumpPackage(for device: DeviceCandidate) throws -> (jsonData: Data, markdown: String) {
+	private static func makeDumpPackage(for device: DeviceCandidate, controllerService: ControllerService) throws -> (jsonData: Data, markdown: String) {
 		let enumeration = HIDElementLayout.enumeration(for: device.device)
 		let layout = enumeration?.layout
 		let guid = GameControllerDatabase.constructGUID(
@@ -238,7 +238,7 @@ enum ControllerSupportDumpService {
 			compatibleWith: layout
 		)
 
-		let dump: [String: Any] = [
+		var dump: [String: Any] = [
 			"schemaVersion": 1,
 			"generatedAt": ISO8601DateFormatter().string(from: Date()),
 			"app": [
@@ -264,6 +264,10 @@ enum ControllerSupportDumpService {
 				"locationIDIncluded": false,
 			],
 		]
+
+		if DS4BluetoothInputRecovery.matches(vendorID: device.vendorID, productID: device.productID, transport: device.transport) {
+			dump["ds4Bluetooth"] = controllerService.ds4SupportStatus(for: device.device)
+		}
 
 		let jsonData = try JSONSerialization.data(
 			withJSONObject: dump,

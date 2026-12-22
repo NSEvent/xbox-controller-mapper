@@ -122,7 +122,7 @@ struct MenuBarView: View {
                             .foregroundColor(.secondary)
 
 						Button {
-							ControllerSupportDumpService.runInteractiveDump()
+							ControllerSupportDumpService.runInteractiveDump(controllerService: controllerService)
 						} label: {
 							Label("Controller Support Dump", systemImage: "doc.text.magnifyingglass")
 						}

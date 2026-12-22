@@ -196,7 +196,8 @@ extension ControllerService {
 			guard result == kIOReturnSuccess, let context else { return }
             let holder = Unmanaged<PSHIDCallbackContext>.fromOpaque(context).takeUnretainedValue()
 			guard let service = holder.service, reportLength > 0, reportLength <= holder.capacity else { return }
-			holder.ds4Recovery?.observe(reportID: reportID, length: reportLength, firstByte: report[0])
+			holder.ds4Recovery?.observe(reportID: reportID, length: reportLength, firstByte: report[0],
+										sampleCount: reportLength == 78 ? report[35] : 0)
 			service.handleHIDReport(reportID: reportID, report: report, length: reportLength,
 									touchpadOnly: holder.touchpadOnly)
         }, retainedContext)
@@ -216,6 +217,19 @@ extension ControllerService {
             }
         }
     }
+
+	func ds4SupportStatus(for device: IOHIDDevice) -> [String: Any] {
+		let service = IOHIDDeviceGetService(device)
+		guard service != 0, let registration = psHIDRegistrations.first(where: {
+			IOHIDDeviceGetService($0.device) == service
+		}) else { return ["registered": false] }
+		let context = Unmanaged<PSHIDCallbackContext>.fromOpaque(registration.callbackContext).takeUnretainedValue()
+		var status = context.ds4Recovery?.reportStatus ?? [:]
+		status["registered"] = true
+		status["genericFallback"] = context.touchpadOnly
+		status["quadrantsEnabled"] = touchpadInputMode == .quadrants
+		return status
+	}
 
     private func activePlayStationProductIds() -> Set<Int> {
         storage.lock.lock()

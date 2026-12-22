@@ -13,17 +13,31 @@ nonisolated final class DS4BluetoothInputRecovery: @unchecked Sendable {
 	private var finished = false
 	private var inFlight = false
 	private var remainingAttempts = 2
+	private var sawBasic = false
+	private var sawExtended = false
+	private var sawTouchSamples = false
+
+	/// Aggregate flags for this registration only. No HID data or identifiers.
+	var reportStatus: [String: Any] {
+		lock.withLock {
+			["basicReportsReceived": sawBasic, "extendedReportsReceived": sawExtended,
+			 "touchSamplesReceived": sawTouchSamples, "extendedModeRequests": 2 - remainingAttempts]
+		}
+	}
 
 	static func matches(vendorID: Int, productID: Int, transport: String?) -> Bool {
 		vendorID == 0x054C && (productID == 0x05C4 || productID == 0x09CC)
 			&& transport?.lowercased() == "bluetooth"
 	}
 
-	func observe(reportID: UInt32, length: Int, firstByte: UInt8) {
+	func observe(reportID: UInt32, length: Int, firstByte: UInt8, sampleCount: UInt8 = 0) {
+		if reportID == 1, length > 0, firstByte == 1 { lock.withLock { sawBasic = true } }
 		// Zero touch samples is normal when idle. Do not require a finger
 		// on the pad to recognize that the extended stream is already live.
 		guard reportID == 0x11, length == 78, firstByte == 0x11 else { return }
 		let first = lock.withLock {
+			sawExtended = true
+			if (1...4).contains(sampleCount) { sawTouchSamples = true }
 			guard !finished else { return false }
 			finished = true
 			return true
