@@ -1,4 +1,8 @@
-Turn any game controller into the best productivity tool on your desk. Not for gaming — for everything else. (Previously Xbox Controller Mapper)
+Turn the controller you already own into a keyboard and mouse for your Mac.
+
+Play games that only support keyboard and mouse, with a Realtime mode that sends each key the moment you press and lets go when you do. Then use the same controller to browse from the couch, review Anki cards, cull photos or run your stream.
+
+Free for 14 days, no account or card. Then $19.99 once, for all your Macs.
 
 Every button maps to any keyboard shortcut. Copy, paste, undo, save — all on the face buttons. Left stick moves the mouse. Right stick scrolls. Bumpers and triggers become modifiers. You can drive your entire Mac from the couch without touching the keyboard, and setup takes about two minutes.
 
