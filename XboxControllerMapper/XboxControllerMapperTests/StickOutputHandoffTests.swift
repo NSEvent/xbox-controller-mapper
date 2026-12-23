@@ -60,11 +60,22 @@ final class StickOutputHandoffTests: MappingEngineTestCase {
 		try await assertStickHoldsLayerSteadily(deflection: 0.2, customDeadzone: 0.15, layerDeadzone: 0.25)
 	}
 
+	/// Real sticks rarely rest at exactly 0. Only deadzones that can press a
+	/// direction decide when it lets go, so a mouse deadzone of 0 has no say.
+	func testLayerHeldByAStickClosesWhenTheStickRestsSlightlyOffCenter() async throws {
+		try await assertStickHoldsLayerSteadily(deflection: 0.9, layerDeadzone: 0, rest: 0.01)
+	}
+
+	func testLayerHeldByADPadStickClosesWhenTheStickRestsSlightlyOffCenter() async throws {
+		try await assertStickHoldsLayerSteadily(deflection: 0.9, customDeadzone: 0, rest: 0.01, baseMode: .dpad)
+	}
+
 	private func assertStickHoldsLayerSteadily(
-		deflection: Double, customDeadzone: Double? = nil, layerDeadzone: Double? = nil
+		deflection: Double, customDeadzone: Double? = nil, layerDeadzone: Double? = nil,
+		rest: Double = 0, baseMode: StickMode = .custom
 	) async throws {
-		var profile = layerProfile(style: .hold, baseMode: .custom)
-		profile.layers[0].activatorButton = .leftStickUp
+		var profile = layerProfile(style: .hold, baseMode: baseMode)
+		profile.layers[0].activatorButton = baseMode == .dpad ? .dpadUp : .leftStickUp
 		if let customDeadzone { profile.joystickSettings.leftStick.customDeadzone = customDeadzone }
 		if let layerDeadzone { profile.layers[0].leftStickTuning?.mouseDeadzone = layerDeadzone }
 		await install(profile)
@@ -81,7 +92,7 @@ final class StickOutputHandoffTests: MappingEngineTestCase {
 			XCTAssertTrue(isActive(), "the layer must not flicker while the stick is held")
 		}
 
-		controllerService.setLeftStickForTesting(.zero)
+		controllerService.setLeftStickForTesting(CGPoint(x: 0, y: rest))
 		await tick()
 		let closed = await waitForCondition(timeout: 2) { !isActive() }
 		XCTAssertTrue(closed, "centering the stick lets go of the layer")

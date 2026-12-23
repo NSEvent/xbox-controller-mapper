@@ -330,7 +330,7 @@ extension MappingEngine {
 		let directions = side == .left ? state.leftStickHeldDirectionButtons : state.rightStickHeldDirectionButtons
 		guard !directions.isEmpty, mode != .custom, mode != .dpad else { return }
 		var remaining: Set<ControllerButton> = []
-		if hypot(Double(stick.x), Double(stick.y)) > smallestDeadzoneInUse(side, settings: settings) {
+		if hypot(Double(stick.x), Double(stick.y)) > smallestDirectionDeadzone(side, settings: settings) {
 			let overlayButtons = [state.onScreenKeyboardButton, state.laserPointerButton,
 				state.directoryNavigatorButton, state.commandWheelButton].compactMap { $0 }
 			remaining = waitsForCenter
@@ -345,18 +345,23 @@ extension MappingEngine {
 	}
 
 	/// The direction may have been pressed under another layer's deadzone than
-	/// the one active now, so "centered" means inside all of them.
+	/// the one active now, so "centered" means inside all of them. Deadzones that
+	/// can't press a direction don't count: a mouse deadzone of 0 would keep the
+	/// direction down on any stick that rests slightly off center.
 	/// - Precondition: `state.lock` is held.
-	nonisolated private func smallestDeadzoneInUse(_ side: JoystickSide, settings: JoystickSettings) -> Double {
+	nonisolated private func smallestDirectionDeadzone(_ side: JoystickSide, settings: JoystickSettings) -> Double {
 		let base = side == .left ? settings.leftStick : settings.rightStick
 		let layered = state.effectiveActiveLayerIds.compactMap { id -> StickTuning? in
 			let layer = state.layersById[id]
 			return (side == .left ? layer?.leftStickTuning : layer?.rightStickTuning)?.applied(to: base)
 		}
-		return ([base] + layered).flatMap { tuning in
-			[side == .left ? tuning.mouseDeadzone : tuning.scrollDeadzone, tuning.customDeadzone]
-				+ (tuning.cardinalDeadzones.map { Array($0.values) } ?? [])
-		}.min() ?? 0
+		return ([base] + layered).flatMap { tuning -> [Double] in
+			switch tuning.mode {
+			case .custom: return tuning.customDirectionLayout.directions.map(tuning.customDeadzone(for:))
+			case .dpad: return [side == .left ? tuning.mouseDeadzone : tuning.scrollDeadzone]
+			default: return []
+			}
+		}.min() ?? .infinity // Nothing could press it again, so let go now.
 	}
 
     // MARK: - Directory Navigator Stick Navigation

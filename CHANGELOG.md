@@ -14,6 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **Buttons used in the on-screen keyboard, folder navigator and swipe typing no longer also send their own shortcut.** Letting go of a button after it picked a folder, closed the navigator, pressed a highlighted key or cancelled a swipe could still run its normal mapping.
+- **Stick keys no longer stay held down.** If you pushed a stick that sends keys and then switched to a layer with another stick mode, or opened the command wheel or folder navigator, the key could stay down.
+- **Locking and unlocking.** Letting go of a button you were holding when the controller locked or unlocked no longer runs its shortcut.
+- **Slow shell commands no longer hold up other buttons.** A command that keeps running stops blocking later commands, webhooks and OBS actions after 1 second. Steps in a macro still wait for each other.
+- **OBS passwords survive a locked Keychain.** If macOS couldn't read a saved password at launch, the next change to any setting erased it. Some OBS addresses could also share one saved password.
 
 ## [2.12.6] - 2026-12-22
 
