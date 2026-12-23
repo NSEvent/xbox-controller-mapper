@@ -234,6 +234,11 @@ final class ServiceContainer {
             UserNotificationHub.shared.attach()
             Task { @MainActor in
                 TrialExpiryNotifier.shared.start()
+				if !LicenseManager.isDemoForced {
+					SecondDayReminder.shared.start(license: .shared, telemetry: .shared) {
+						profileManager.activeProfile.flatMap { $0.isDefault ? nil : $0.name }
+					}
+				}
             }
 
             Task { @MainActor in

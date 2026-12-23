@@ -89,6 +89,30 @@ final class UserNotificationHub: NSObject {
 		}
 	}
 
+	/// Schedules a silent notification that macOS delivers even if the app has quit.
+	/// Re-using an identifier replaces the earlier one. Never prompts.
+	func schedule(identifier: String, title: String, body: String, at date: Date) {
+		UNUserNotificationCenter.current().getNotificationSettings { settings in
+			guard [.authorized, .provisional].contains(settings.authorizationStatus) else { return }
+			let content = UNMutableNotificationContent()
+			content.title = title
+			content.body = body
+			let when = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: date)
+			let trigger = UNCalendarNotificationTrigger(dateMatching: when, repeats: false)
+			UNUserNotificationCenter.current().add(
+				UNNotificationRequest(identifier: identifier, content: content, trigger: trigger)
+			) { error in
+				if let error { NSLog("[UserNotificationHub] Failed to schedule \(identifier): \(error.localizedDescription)") }
+			}
+		}
+	}
+
+	/// Withdraws scheduled notifications, and clears them if they already arrived.
+	func cancelScheduled(identifiers: [String]) {
+		UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: identifiers)
+		removeDelivered(identifiers: identifiers)
+	}
+
 	func removeDelivered(identifiers: [String]) {
 		UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: identifiers)
 	}

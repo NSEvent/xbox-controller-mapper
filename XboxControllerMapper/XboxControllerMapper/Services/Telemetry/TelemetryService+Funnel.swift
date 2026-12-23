@@ -192,6 +192,7 @@ extension TelemetryService {
         case "controller_connected_first": flagKey = Key.didReportController
         case "first_mapping_ready": flagKey = Key.didReportMapping
         case "first_action_succeeded": flagKey = Key.didReportFirstAction
+		case Self.returnVisitEvent: flagKey = Self.returnVisitMarker
         default: flagKey = nil
         }
         if let flagKey { return DeliveryMarker(key: flagKey, value: .flag) }

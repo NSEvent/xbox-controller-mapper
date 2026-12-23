@@ -1131,3 +1131,6 @@
 "That Lemon Squeezy key isn't a valid ControllerKeys license." = "此 Lemon Squeezy 金鑰不是有效的 ControllerKeys 授權。";
 "Allow ControllerKeys in System Settings → General → Login Items." = "請在「系統設定」→「一般」→「登入項目」中允許 ControllerKeys。";
 "macOS couldn't change this setting. Try again." = "macOS 無法變更此設定，請再試一次。";
+"Your controller setup is ready" = "你的控制器設定已就緒";
+"Your %@ profile is ready" = "你的「%@」設定檔已就緒";
+"Click to open ControllerKeys, then pick up your controller." = "按一下以打開 ControllerKeys，然後拿起控制器。";

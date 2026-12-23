@@ -46,6 +46,8 @@ final class TelemetryService: @unchecked Sendable {
     /// across an opt-out cannot clear the flag of the send that replaced it.
     private var sendGeneration = 0
     private var retryWorkItem: DispatchWorkItem?
+	/// Confined to `stateQueue`. See TelemetryService+ReturnVisit.
+	var returnVisitObserver: ((ReturnVisit) -> Void)?
 
     init(
         endpoint: URL = defaultEndpoint,
@@ -132,9 +134,11 @@ final class TelemetryService: @unchecked Sendable {
         }
         usageLock.unlock()
 
-        guard completedDay != nil || shouldCheckFirstAction else { return }
+		let tracksReturn = !defaults.bool(forKey: Self.returnVisitDoneKey)
+        guard completedDay != nil || shouldCheckFirstAction || tracksReturn else { return }
         stateQueue.async { [weak self] in
             guard let self, self.canCollect else { return }
+			if tracksReturn { self.trackReturnVisitLocked(at: currentDate, isFirstAction: shouldCheckFirstAction) }
             if let completedDay { _ = self.enqueueUsefulDay(completedDay) }
             if shouldCheckFirstAction {
                 _ = self.enqueueMilestone(event: "first_action_succeeded", marker: Key.didReportFirstAction)
@@ -158,6 +162,7 @@ final class TelemetryService: @unchecked Sendable {
                 self.defaults.removeObject(forKey: Key.failureCount)
                 self.defaults.removeObject(forKey: Key.retryAfter)
                 self.resetDailyUsage()
+				self.returnVisitObserver?(.optedOut)
             }
         }
     }
@@ -409,7 +414,7 @@ final class TelemetryService: @unchecked Sendable {
 
     // MARK: - Pseudonymous environment
 
-    private var installID: String {
+    var installID: String {
         if let existing = defaults.string(forKey: Key.installID) { return existing }
         let id = UUID().uuidString
         defaults.set(id, forKey: Key.installID)

@@ -189,6 +189,48 @@ final class TelemetryServiceTests: XCTestCase {
 		XCTAssertEqual(day["complex_action_used"] as? Bool, false)
 	}
 
+	func testReturnVisitIsReportedOnceAndRightAway() throws {
+		let recorder = TransportRecorder()
+		let clock = Clock(ISO8601DateFormatter().date(from: "2026-09-01T12:00:00Z")!)
+		let service = makeService(recorder: recorder, clock: clock)
+		var seen: [TelemetryService.ReturnVisit] = []
+		service.observeReturnVisit { seen.append($0) }
+		func use(_ time: String) {
+			clock.set(ISO8601DateFormatter().date(from: time)!)
+			service.recordSuccessfulAction(category: .keyboard, isComplex: false)
+			service.synchronizeForTesting()
+			recorder.respondNext(200)
+			service.synchronizeForTesting()
+		}
+		use("2026-09-01T12:00:00Z")
+		use("2026-09-01T12:01:00Z")
+		XCTAssertEqual(seen.count, 2)
+		XCTAssertFalse(seen.contains(.returned))
+		use("2026-09-02T12:30:00Z")
+		use("2026-09-03T12:30:00Z")
+		XCTAssertEqual(seen.filter { $0 == .returned }.count, 1)
+		XCTAssertEqual(seen.count, 3, "Nothing is tracked after the return")
+		let events = try eventPayloads(in: recorder.requestBodies()).flatMap { $0 }
+		let returns = events.filter { ($0["event"] as? String) == "second_day_used" }
+		XCTAssertEqual(returns.count, 1)
+		XCTAssertTrue((returns[0]["occurred_at"] as? String ?? "").hasPrefix("2026-09-02"))
+	}
+
+	func testInstallsFromBeforeReturnTrackingAreLeftOut() throws {
+		defaults.set(true, forKey: TelemetryService.Key.didReportFirstAction)
+		let recorder = TransportRecorder()
+		let clock = Clock(ISO8601DateFormatter().date(from: "2026-09-01T12:00:00Z")!)
+		let service = makeService(recorder: recorder, clock: clock)
+		var seen: [TelemetryService.ReturnVisit] = []
+		service.observeReturnVisit { seen.append($0) }
+		for day in 1...3 {
+			clock.set(ISO8601DateFormatter().date(from: "2026-09-0\(day)T12:00:00Z")!)
+			service.recordSuccessfulAction(category: .keyboard, isComplex: false)
+			service.synchronizeForTesting()
+		}
+		XCTAssertTrue(seen.isEmpty)
+	}
+
 	func testPointerActivityHonorsOptOutAndCanResumeInSameSecond() throws {
 		let recorder = TransportRecorder()
 		let service = makeService(recorder: recorder)
