@@ -35,7 +35,9 @@ Add an optional `label` to a control to match the text printed on your controlle
 ]
 ```
 
-Use a short, single-line label. It replaces the icon or text on the mapping button and gives VoiceOver the same name. The picture and shortcut stay unchanged. Remove `label` to restore the style's default. Blank labels, multiline labels and labels over 128 UTF-8 bytes fall back to the default.
+Use a short, single-line label. The mapping row, editor header and VoiceOver use the same name. The picture and shortcut stay unchanged. Joined emoji such as 🧑‍💻 work too.
+
+Remove `label` to restore the style's default. Blank or invisible labels, multiline text, non-string values and labels over 128 UTF-8 bytes count as omitted. Reimporting those values only prompts you to replace the layout if that changes an existing label or another layout setting.
 
 ## Revise or remove a layout
 

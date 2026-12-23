@@ -312,11 +312,7 @@ struct ContentView: View {
                     set: { _ in } // Read-only: ButtonMappingSheet saves directly via ProfileManager (see saveMapping())
                 ),
 					presentationButton: isRemote ? physicalButton : nil,
-					isDualSense: controllerVisualDescriptor.isPlayStation,
-					isNintendo: controllerVisualDescriptor.isNintendo,
-					isSteamController: controllerVisualDescriptor.isSteamController,
-					isAppleTVRemote: controllerVisualDescriptor.isAppleTVRemote,
-					isWiimote: controllerVisualDescriptor.isWiimote,
+					controller: controllerVisualDescriptor,
 					selectedLayerId: selectedLayerId
 				)
         }
