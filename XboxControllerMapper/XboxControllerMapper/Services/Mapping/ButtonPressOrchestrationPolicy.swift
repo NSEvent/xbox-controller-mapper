@@ -26,6 +26,22 @@ enum ButtonPressOrchestrationPolicy {
         case interceptSwipePredictionCancel
         case unmapped
         case mapping(MappingContext)
+
+		/// An open overlay used this press. Its release must not run the button's
+		/// own mapping, even if the overlay has closed by then.
+		var isConsumedByOverlay: Bool {
+			switch self {
+			case .interceptDpadNavigation, .interceptKeyboardActivation,
+				 .interceptDirectoryNavigation, .interceptDirectoryConfirm, .interceptDirectoryDismiss,
+				 .interceptSwipePredictionNavigation, .interceptSwipePredictionConfirm,
+				 .interceptSwipePredictionCancel:
+				return true
+			case .interceptOnScreenKeyboard, .interceptLaserPointer, .interceptControllerLock,
+				 .interceptDirectoryNavigator, .interceptCommandWheel, .interceptGyroAction,
+				 .interceptWiimotePointer, .unmapped, .mapping:
+				return false
+			}
+		}
     }
 
     static func resolve(

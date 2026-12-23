@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Buttons used in the on-screen keyboard, folder navigator and swipe typing no longer also send their own shortcut.** Letting go of a button after it picked a folder, closed the navigator, pressed a highlighted key or cancelled a swipe could still run its normal mapping.
+
 ## [2.12.6] - 2026-12-22
 
 ### Added

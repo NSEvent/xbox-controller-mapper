@@ -1119,6 +1119,10 @@ class MappingEngine: ObservableObject {
                 return
             }
 
+			if outcome.isConsumedByOverlay {
+				state.lock.withLock { _ = state.pressConsumedByAction.insert(button) }
+			}
+
             switch outcome {
             case .interceptDpadNavigation:
                 if UniversalControlMouseRelay.shared.sendOnScreenKeyboardNavigation(button) {
@@ -1696,7 +1700,10 @@ class MappingEngine: ObservableObject {
             }
             return false
         }
-        if consumed { return }
+        if consumed {
+			stopDpadNavigationRepeat(button)
+			return
+		}
 
 		if let pressedMapping = state.lock.withLock({ state.armedReleaseActions.removeValue(forKey: button) }) {
 			handleArmedRelease(button, pressedMapping: pressedMapping)

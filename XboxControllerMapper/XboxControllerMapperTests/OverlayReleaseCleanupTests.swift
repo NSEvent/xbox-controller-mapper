@@ -10,6 +10,8 @@ final class OverlayReleaseCleanupTests: MappingEngineTestCase {
 		await MainActor.run {
 			OnScreenKeyboardManager.shared.hide()
 			CommandWheelManager.shared.hide()
+			DirectoryNavigatorManager.shared.hide()
+			SwipeTypingEngine.shared.deactivateMode()
 		}
 		try await super.tearDown()
 	}
@@ -48,6 +50,72 @@ final class OverlayReleaseCleanupTests: MappingEngineTestCase {
 		XCTAssertFalse(stillHeld, "release under the keyboard must clear the held d-pad state")
 		XCTAssertTrue(mockInputSimulator.events.contains(.stopHoldMapping(heldMapping)),
 			"the held key must be released, not left down")
+	}
+
+	/// The navigator closes on these presses, so the release arrives with no
+	/// overlay left. It must still belong to the navigator. Never press A, B or X
+	/// here: confirming a folder opens a real Terminal window.
+	func testDirectoryNavigatorButtonsDoNotSendTheirKeysOnRelease() async throws {
+		try await install([.y: 16, .dpadDown: 125])
+		await MainActor.run { DirectoryNavigatorManager.shared.show() }
+		await tap(.y)
+		let hidden = await waitForMain { !DirectoryNavigatorManager.shared.threadSafeIsVisible }
+		XCTAssertTrue(hidden, "Y must close the navigator")
+		await MainActor.run { DirectoryNavigatorManager.shared.show() }
+		await MainActor.run { controllerService.buttonPressed(.dpadDown) }
+		await waitForTasks(0.2)
+		await MainActor.run { DirectoryNavigatorManager.shared.hide() }
+		await MainActor.run { controllerService.buttonReleased(.dpadDown) }
+		await waitForTasks(0.3)
+		let repeating = await MainActor.run {
+			mappingEngine.state.lock.withLock { mappingEngine.state.dpadNavigationTimer != nil }
+		}
+		XCTAssertFalse(repeating, "the release must stop D-pad navigation")
+		XCTAssertEqual(mockInputSimulator.events, [])
+
+		// Only that press belonged to the overlay.
+		await tap(.y)
+		XCTAssertEqual(mockInputSimulator.events, [.pressKey(16, [])])
+	}
+
+	func testSwipeTypingButtonsDoNotSendTheirKeysOnRelease() async throws {
+		try await install([.b: 11])
+		await MainActor.run {
+			OnScreenKeyboardManager.shared.show()
+			SwipeTypingEngine.shared.activateMode()
+		}
+		await tap(.b)
+		XCTAssertEqual(SwipeTypingEngine.shared.threadSafeState, .idle, "B must leave swipe mode")
+		XCTAssertEqual(mockInputSimulator.events, [])
+	}
+
+	func testOverlayOutcomesConsumeThePress() {
+		let owned: [ButtonPressOrchestrationPolicy.Outcome] = [
+			.interceptDpadNavigation, .interceptKeyboardActivation,
+			.interceptDirectoryNavigation, .interceptDirectoryConfirm, .interceptDirectoryDismiss,
+			.interceptSwipePredictionNavigation, .interceptSwipePredictionConfirm, .interceptSwipePredictionCancel
+		]
+		XCTAssertTrue(owned.allSatisfy(\.isConsumedByOverlay))
+		// These need their release, to close a held overlay or end the action.
+		let released: [ButtonPressOrchestrationPolicy.Outcome] = [
+			.interceptOnScreenKeyboard(holdMode: true), .interceptLaserPointer(holdMode: true),
+			.interceptDirectoryNavigator(holdMode: true), .interceptCommandWheel(holdMode: true),
+			.interceptWiimotePointer(toggle: false), .unmapped
+		]
+		XCTAssertFalse(released.contains(where: \.isConsumedByOverlay))
+	}
+
+	private func install(_ keys: [ControllerButton: CGKeyCode]) async throws {
+		let profile = Profile(name: "Overlay", buttonMappings: keys.mapValues { KeyMapping(keyCode: $0) })
+		await MainActor.run { profileManager.installTestProfile(profile) }
+		await waitForTasks(0.1)
+	}
+
+	private func tap(_ button: ControllerButton) async {
+		await MainActor.run { controllerService.buttonPressed(button) }
+		await waitForTasks(0.2)
+		await MainActor.run { controllerService.buttonReleased(button) }
+		await waitForTasks(0.3)
 	}
 
 	func testLockClearsHeldCommandWheelSoReleaseCannotActivateIt() async throws {
