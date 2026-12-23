@@ -17,6 +17,15 @@ protocol MediaKeyEventPosting: Sendable {
 	func postMediaKey(_ keyCode: CGKeyCode, keyDown: Bool)
 }
 
+/// Where key presses and typed text go, so tests can record instead of type.
+protocol KeyboardEventPosting: Sendable {
+	func postKeyboardEvent(_ event: CGEvent)
+}
+
+struct SystemKeyboardEventPoster: KeyboardEventPosting {
+	func postKeyboardEvent(_ event: CGEvent) { event.post(tap: .cghidEventTap) }
+}
+
 struct SystemMediaKeyEventPoster: MediaKeyEventPosting {
 	/// NX key type constants for media keys.
 	private enum NXKeyType: UInt32 {
@@ -211,6 +220,8 @@ class InputSimulator: InputSimulatorProtocol, @unchecked Sendable {
     private let eventSource: CGEventSource?
 	private let codexMicroOutput: any CodexMicroOutputProtocol
 	private let mediaKeyEventPoster: any MediaKeyEventPosting
+	private let keyboardEventPoster: any KeyboardEventPosting
+	private let clipboard: ClipboardRestoreSession
 	private var heldModifierPointerEventBridge: HeldModifierPointerEventBridge?
 
     /// Currently held modifier flags (for hold-type mappings)
@@ -488,77 +499,86 @@ class InputSimulator: InputSimulatorProtocol, @unchecked Sendable {
         keyboardQueue.async { [weak self] in
             guard let self = self else { return }
 
-            // Read held modifiers at execution time (not dispatch time) to avoid
-            // a race where holdModifier/releaseModifier changes heldModifiers between
-            // the dispatch and actual execution.
             self.stateLock.lock()
-            let currentHeldModifiers = self.heldModifiers
             press.started = true
             let repeats = press.count
             if self.pendingKeyPress === press { self.pendingKeyPress = nil }
             self.stateLock.unlock()
 
-            let modifiersToPress = modifiers.subtracting(currentHeldModifiers)
-            let startingFlags = currentHeldModifiers
-
-            #if DEBUG
-            print("🎮 Pressing key: \(keyCode) with modifiers: \(modifiers.rawValue) (Simulating: \(modifiersToPress.rawValue))")
-            print("   Current held modifiers: \(currentHeldModifiers.rawValue)")
-            #endif
-
-            var currentFlags = startingFlags
-
-            // Helper to press modifier (side-aware via modifierSides)
-            func pressMod(flag: CGEventFlags) {
-                let key = InputSimulator.modifierVirtualKey(for: flag, sides: modifierSides)
-                currentFlags.insert(flag)
-				self.postKeyEvent(keyCode: key, keyDown: true, flags: currentFlags)
-                usleep(Config.modifierPressDelay)
-            }
-
-            // Press modifier keys first (Command -> Shift -> Option -> Control)
-            if modifiersToPress.contains(.maskCommand) { pressMod(flag: .maskCommand) }
-            if modifiersToPress.contains(.maskShift)   { pressMod(flag: .maskShift) }
-            if modifiersToPress.contains(.maskAlternate){ pressMod(flag: .maskAlternate) }
-            if modifiersToPress.contains(.maskControl) { pressMod(flag: .maskControl) }
-
-            // Small delay after modifiers
-            if !modifiersToPress.isEmpty {
-                usleep(Config.postModifierDelay)
-            }
-
-            // Press the main key with all flags active (repeated presses
-            // that queued up meanwhile go out as quick taps)
-            for index in 0..<repeats {
-                if index > 0 { usleep(Config.burstKeyGap) }
-                self.postKeyEvent(keyCode: keyCode, keyDown: true, flags: currentFlags)
-                usleep(repeats > 1 ? Config.burstKeyPressDuration : Config.keyPressDuration)
-                self.postKeyEvent(keyCode: keyCode, keyDown: false, flags: currentFlags)
-            }
-
-            // Small delay before releasing modifiers
-            if !modifiersToPress.isEmpty {
-                usleep(Config.preReleaseDelay)
-            }
-
-            // Helper to release modifier (side-aware — must match what we pressed)
-            func releaseMod(flag: CGEventFlags) {
-                let key = InputSimulator.modifierVirtualKey(for: flag, sides: modifierSides)
-                currentFlags.remove(flag)
-				self.postKeyEvent(keyCode: key, keyDown: false, flags: currentFlags)
-                usleep(Config.modifierPressDelay)
-            }
-
-            // Release modifier keys (Control -> Option -> Shift -> Command)
-            if modifiersToPress.contains(.maskControl) { releaseMod(flag: .maskControl) }
-            if modifiersToPress.contains(.maskAlternate){ releaseMod(flag: .maskAlternate) }
-            if modifiersToPress.contains(.maskShift)   { releaseMod(flag: .maskShift) }
-            if modifiersToPress.contains(.maskCommand) { releaseMod(flag: .maskCommand) }
-
-            #if DEBUG
-            print("  ✅ Key sequence completed")
-            #endif
+            self.postKeyPress(keyCode, modifiers: modifiers, modifierSides: modifierSides, repeats: repeats)
         }
+    }
+
+    /// One whole key press, on keyboardQueue. Work already running there calls
+    /// this directly: pressKey would put the press behind everything waiting.
+    private func postKeyPress(_ keyCode: CGKeyCode, modifiers: CGEventFlags, modifierSides: ModifierFlags? = nil, repeats: Int = 1) {
+        // Read held modifiers at execution time (not dispatch time) to avoid
+        // a race where holdModifier/releaseModifier changes heldModifiers between
+        // the dispatch and actual execution.
+        self.stateLock.lock()
+        let currentHeldModifiers = self.heldModifiers
+        self.stateLock.unlock()
+
+        let modifiersToPress = modifiers.subtracting(currentHeldModifiers)
+        let startingFlags = currentHeldModifiers
+
+        #if DEBUG
+        print("🎮 Pressing key: \(keyCode) with modifiers: \(modifiers.rawValue) (Simulating: \(modifiersToPress.rawValue))")
+        print("   Current held modifiers: \(currentHeldModifiers.rawValue)")
+        #endif
+
+        var currentFlags = startingFlags
+
+        // Helper to press modifier (side-aware via modifierSides)
+        func pressMod(flag: CGEventFlags) {
+            let key = InputSimulator.modifierVirtualKey(for: flag, sides: modifierSides)
+            currentFlags.insert(flag)
+			self.postKeyEvent(keyCode: key, keyDown: true, flags: currentFlags)
+            usleep(Config.modifierPressDelay)
+        }
+
+        // Press modifier keys first (Command -> Shift -> Option -> Control)
+        if modifiersToPress.contains(.maskCommand) { pressMod(flag: .maskCommand) }
+        if modifiersToPress.contains(.maskShift)   { pressMod(flag: .maskShift) }
+        if modifiersToPress.contains(.maskAlternate){ pressMod(flag: .maskAlternate) }
+        if modifiersToPress.contains(.maskControl) { pressMod(flag: .maskControl) }
+
+        // Small delay after modifiers
+        if !modifiersToPress.isEmpty {
+            usleep(Config.postModifierDelay)
+        }
+
+        // Press the main key with all flags active (repeated presses
+        // that queued up meanwhile go out as quick taps)
+        for index in 0..<repeats {
+            if index > 0 { usleep(Config.burstKeyGap) }
+            self.postKeyEvent(keyCode: keyCode, keyDown: true, flags: currentFlags)
+            usleep(repeats > 1 ? Config.burstKeyPressDuration : Config.keyPressDuration)
+            self.postKeyEvent(keyCode: keyCode, keyDown: false, flags: currentFlags)
+        }
+
+        // Small delay before releasing modifiers
+        if !modifiersToPress.isEmpty {
+            usleep(Config.preReleaseDelay)
+        }
+
+        // Helper to release modifier (side-aware — must match what we pressed)
+        func releaseMod(flag: CGEventFlags) {
+            let key = InputSimulator.modifierVirtualKey(for: flag, sides: modifierSides)
+            currentFlags.remove(flag)
+			self.postKeyEvent(keyCode: key, keyDown: false, flags: currentFlags)
+            usleep(Config.modifierPressDelay)
+        }
+
+        // Release modifier keys (Control -> Option -> Shift -> Command)
+        if modifiersToPress.contains(.maskControl) { releaseMod(flag: .maskControl) }
+        if modifiersToPress.contains(.maskAlternate){ releaseMod(flag: .maskAlternate) }
+        if modifiersToPress.contains(.maskShift)   { releaseMod(flag: .maskShift) }
+        if modifiersToPress.contains(.maskCommand) { releaseMod(flag: .maskCommand) }
+
+        #if DEBUG
+        print("  ✅ Key sequence completed")
+        #endif
     }
 
     private func sendUniversalControlKeyPress(
@@ -600,7 +620,7 @@ class InputSimulator: InputSimulatorProtocol, @unchecked Sendable {
         event.flags = combinedFlags
 
         // Post to HID tap
-        event.post(tap: .cghidEventTap)
+        keyboardEventPoster.postKeyboardEvent(event)
     }
 
     /// Holds a key down (for continuous actions)
@@ -1161,10 +1181,15 @@ class InputSimulator: InputSimulatorProtocol, @unchecked Sendable {
 
     init(
 		codexMicroOutput: any CodexMicroOutputProtocol = CodexMicroBridgeService.shared,
-		mediaKeyEventPoster: any MediaKeyEventPosting = SystemMediaKeyEventPoster()
+		mediaKeyEventPoster: any MediaKeyEventPosting = SystemMediaKeyEventPoster(),
+		keyboardEventPoster: any KeyboardEventPosting = SystemKeyboardEventPoster(),
+		clipboard: ClipboardRestoreSession = .shared,
+		isAccessibilityTrusted: Bool = AXIsProcessTrusted()
 	) {
 		self.codexMicroOutput = codexMicroOutput
 		self.mediaKeyEventPoster = mediaKeyEventPoster
+		self.keyboardEventPoster = keyboardEventPoster
+		self.clipboard = clipboard
         // .hidSystemState simulates hardware-level events, which are often more reliable for system shortcuts
         eventSource = CGEventSource(stateID: .hidSystemState)
 
@@ -1179,7 +1204,7 @@ class InputSimulator: InputSimulatorProtocol, @unchecked Sendable {
 		})
 
         // Check accessibility once on init
-        isAccessibilityTrusted = AXIsProcessTrusted()
+        self.isAccessibilityTrusted = isAccessibilityTrusted
 
         // Listen for screen changes to invalidate cache
         screenChangeObserver = NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
@@ -2469,8 +2494,8 @@ class InputSimulator: InputSimulatorProtocol, @unchecked Sendable {
                 self.typeString(text, speed: speed)
             }
 
-            if pressEnter {
-                self.pressKey(36, modifiers: []) // 36 = Return key
+            if pressEnter, self.checkAccessibility() {
+                self.postKeyPress(36, modifiers: []) // 36 = Return key
             }
         }
     }
@@ -2488,7 +2513,7 @@ class InputSimulator: InputSimulatorProtocol, @unchecked Sendable {
             if let event = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: true) {
                 event.keyboardSetUnicodeString(stringLength: chars.count, unicodeString: &chars)
                 event.flags = []
-                event.post(tap: .cghidEventTap)
+                keyboardEventPoster.postKeyboardEvent(event)
             }
 
             usleep(Config.keyPressDuration)
@@ -2496,7 +2521,7 @@ class InputSimulator: InputSimulatorProtocol, @unchecked Sendable {
             if let event = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: false) {
                 event.keyboardSetUnicodeString(stringLength: chars.count, unicodeString: &chars)
                 event.flags = []
-                event.post(tap: .cghidEventTap)
+                keyboardEventPoster.postKeyboardEvent(event)
             }
 
             usleep(charDelayUs)
@@ -2507,8 +2532,9 @@ class InputSimulator: InputSimulatorProtocol, @unchecked Sendable {
         // Write synchronously: NSPasteboard is safe off the main thread, and
         // dispatching to main raced the propagation delay — a busy main thread
         // meant Cmd+V pasted the previous clipboard contents.
-        ClipboardRestoreSession.shared.paste(text) {
-            pressKey(CGKeyCode(kVK_ANSI_V), modifiers: .maskCommand)
+        clipboard.paste(text) {
+            guard checkAccessibility() else { return }
+            postKeyPress(CGKeyCode(kVK_ANSI_V), modifiers: .maskCommand)
         }
     }
 }
