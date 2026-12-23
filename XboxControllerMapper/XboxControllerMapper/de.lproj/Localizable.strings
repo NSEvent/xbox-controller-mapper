@@ -1129,3 +1129,5 @@
 "Lemon Squeezy is temporarily unavailable. Please try again later." = "Lemon Squeezy ist vorübergehend nicht verfügbar. Versuche es später erneut.";
 "This license has expired or been disabled." = "Diese Lizenz ist abgelaufen oder wurde deaktiviert.";
 "That Lemon Squeezy key isn't a valid ControllerKeys license." = "Dieser Lemon Squeezy-Schlüssel ist keine gültige ControllerKeys-Lizenz.";
+"Allow ControllerKeys in System Settings → General → Login Items." = "Erlaube ControllerKeys unter Systemeinstellungen → Allgemein → Anmeldeobjekte.";
+"macOS couldn't change this setting. Try again." = "macOS konnte diese Einstellung nicht ändern. Versuche es erneut.";

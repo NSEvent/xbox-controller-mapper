@@ -236,6 +236,10 @@ final class ServiceContainer {
                 TrialExpiryNotifier.shared.start()
             }
 
+            Task { @MainActor in
+                LaunchAtLogin.shared.applySavedPreference()
+            }
+
             // Start Sparkle's auto-update lifecycle (background checks + the
             // "Check for Updates" command). Skipped above for tests/screenshots.
             Task { @MainActor in

@@ -47,7 +47,7 @@ struct SettingsSheet: View {
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject var controllerService: ControllerService
 
-    @AppStorage("launchAtLogin") private var launchAtLogin = false
+    @ObservedObject private var launchAtLogin = LaunchAtLogin.shared
     @AppStorage("hideFromDock") private var hideFromDock = false
     @AppStorage(MainWindowSection.hiddenDefaultsKey) private var hiddenSectionTags = ""
     @AppStorage(ButtonMappingsTabSection.hiddenDefaultsKey) private var hiddenButtonSectionTags = ""
@@ -166,7 +166,22 @@ struct SettingsSheet: View {
         licenseSection
 
         Section {
-            Toggle("Launch at Login", isOn: $launchAtLogin)
+            Toggle(isOn: Binding(get: { launchAtLogin.isOn }, set: { launchAtLogin.set($0) })) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Launch at Login")
+                    if launchAtLogin.needsApproval || launchAtLogin.failed {
+                        Text(launchAtLogin.needsApproval
+                            ? "Allow ControllerKeys in System Settings → General → Login Items."
+                            : "macOS couldn't change this setting. Try again.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .onAppear { launchAtLogin.refresh() }
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                launchAtLogin.refresh()
+            }
 
             Toggle(isOn: $hideFromDock) {
                 VStack(alignment: .leading, spacing: 2) {
