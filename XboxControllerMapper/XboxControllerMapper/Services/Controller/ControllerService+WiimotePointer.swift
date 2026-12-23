@@ -207,6 +207,17 @@ extension ControllerService {
         return CGFloat(g < 0 ? -speed : speed)
     }
 
+    /// Face-up pointing grip: roll right moves the cursor right (+X), nose
+    /// down moves it down (+Y on screen).
+    nonisolated static func wiimoteTiltDelta(
+        accelX: Float, accelY: Float, rollSpeed: Float, pitchSpeed: Float, deadzone: Float
+    ) -> CGPoint {
+        CGPoint(
+            x: wiimoteTiltVelocity(accelX, maxPerReport: rollSpeed, deadzone: deadzone),
+            y: wiimoteTiltVelocity(accelY, maxPerReport: pitchSpeed, deadzone: deadzone)
+        )
+    }
+
     /// IR aiming (see WiimoteIRTracker), delivered as moves through the
     /// MAPPING ENGINE's simulator so held mapped clicks turn them into drags.
     nonisolated private func moveWiimotePointerByIR(_ points: [WiimoteIRPoint], at time: TimeInterval) {
@@ -431,19 +442,16 @@ extension ControllerService {
                       wiimotePointerState.tiltAllowed(irEnabled: irEnabled, now: now),
                       let ax = parsed.wiimoteAccelX, let ay = parsed.wiimoteAccelY {
                 let deadzone = Float(Self.wiimoteTuning(Config.wiimoteTiltDeadzoneKey, default: 0.12))
-                let dx = Self.wiimoteTiltVelocity(
-                    ax,
-                    maxPerReport: Float(Self.wiimoteTuning(Config.wiimoteTiltRollSpeedKey, default: 30)),
-                    deadzone: deadzone
-                )
-                let dy = Self.wiimoteTiltVelocity(
-                    ay,
-                    maxPerReport: Float(Self.wiimoteTuning(Config.wiimoteTiltPitchSpeedKey, default: 44)),
+                let delta = Self.wiimoteTiltDelta(
+                    accelX: ax,
+                    accelY: ay,
+                    rollSpeed: Float(Self.wiimoteTuning(Config.wiimoteTiltRollSpeedKey, default: 30)),
+                    pitchSpeed: Float(Self.wiimoteTuning(Config.wiimoteTiltPitchSpeedKey, default: 44)),
                     deadzone: deadzone
                 )
                 mode = "tilt"
-                if dx != 0 || dy != 0 {
-                    wiimotePointerSimulator?.moveMouse(dx: dx, dy: dy)
+                if delta != .zero {
+                    wiimotePointerSimulator?.moveMouse(dx: delta.x, dy: delta.y)
                 }
             }
             if UserDefaults.standard.bool(forKey: Self.wiimoteIRTraceKey) {

@@ -225,13 +225,8 @@ enum MacroStep: Codable, Equatable {
         init(from decoder: Decoder) throws {
             let container = try decoder.container(keyedBy: PayloadCodingKeys.self)
             url = try container.decode(.url, default: "")
-            // Resolve password: Keychain reference (UUID) → fetch, plaintext (legacy) → use as-is
             let storedPassword = try container.decodeIfPresent(String.self, forKey: .password)
-            if let stored = storedPassword, KeychainService.isKeychainReference(stored) {
-                password = KeychainService.retrievePassword(key: stored)
-            } else {
-                password = storedPassword
-            }
+            password = OBSPasswordStore.password(forStored: storedPassword, url: url)
             requestType = try container.decode(.requestType, default: "")
             requestData = try container.decodeIfPresent(String.self, forKey: .requestData)
         }
@@ -239,16 +234,9 @@ enum MacroStep: Codable, Equatable {
         func encode(to encoder: Encoder) throws {
             var container = encoder.container(keyedBy: PayloadCodingKeys.self)
             try container.encode(url, forKey: .url)
-            // Store password in Keychain, write stable key reference to JSON
-			if encoder.userInfo[.omitPrivateCredentials] as? Bool != true, let password = password, !password.isEmpty {
-                let key = KeychainService.stableKey(for: "obs-websocket:\(url)")
-                if KeychainService.storePassword(password, key: key) != nil {
-                    try container.encode(key, forKey: .password)
-                } else {
-                    // Keychain store failed — fail securely, do not write plaintext to disk
-                    NSLog("[Macro] Keychain store failed, discarding OBS password for security")
-                }
-            }
+			if encoder.userInfo[.omitPrivateCredentials] as? Bool != true {
+				try container.encodeIfPresent(OBSPasswordStore.reference(forSaving: password, url: url), forKey: .password)
+			}
             try container.encode(requestType, forKey: .requestType)
             try container.encodeIfPresent(requestData, forKey: .requestData)
         }

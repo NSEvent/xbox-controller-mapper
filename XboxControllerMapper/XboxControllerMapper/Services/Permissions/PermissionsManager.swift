@@ -91,6 +91,7 @@ final class PermissionsManager: ObservableObject {
 
     private var pollTimer: Timer?
     private var pollers = 0
+    var isPolling: Bool { pollTimer != nil }
 
     private init() {
         refresh()

@@ -22,7 +22,7 @@ class MacroExecutor: @unchecked Sendable {
 	private let taskLock = NSLock()
 	private var tasks: [UUID: Task<Void, Never>] = [:]
 	private let automationExecutor: AutomationExecutor
-	private let executionContext: TriggerExecutionContext
+	private let systemCommandExecutor: SystemCommandExecutor
 
 	init(
 		inputSimulator: InputSimulatorProtocol,
@@ -31,7 +31,14 @@ class MacroExecutor: @unchecked Sendable {
 		self.automationExecutor = AutomationExecutor(
 			input: TriggerKitInputAdapter(inputSimulator: inputSimulator)
 		)
-		self.executionContext = TriggerExecutionContext(
+		self.systemCommandExecutor = systemCommandExecutor
+	}
+
+	/// One context per run, so each run's commands stay in order without
+	/// waiting for another run's.
+	private func makeExecutionContext() -> TriggerExecutionContext {
+		let runQueue = DispatchQueue(label: "com.controllerkeys.macro-commands", qos: .userInitiated)
+		return TriggerExecutionContext(
 			logger: { message in
 				NSLog("[Macro] %@", message)
 			},
@@ -44,7 +51,7 @@ class MacroExecutor: @unchecked Sendable {
 			),
 			stepOverride: { [systemCommandExecutor] step in
 				Self.systemCommand(for: step).map { command in
-					systemCommandExecutor.execute(command)
+					_ = systemCommandExecutor.execute(command, sourceProfileId: nil, macroQueue: runQueue)
 					return .success(step.displaySummary)
 				}
 			}
@@ -59,6 +66,7 @@ class MacroExecutor: @unchecked Sendable {
 	/// library macros (and their snapshots), which are already programs.
 	func execute(program: AutomationProgram) {
 		let id = UUID()
+		let executionContext = makeExecutionContext()
 		taskLock.lock()
 		let task = Task(priority: .userInitiated) { [weak self, automationExecutor, executionContext] in
 			defer { _ = self?.taskLock.withLock { self?.tasks.removeValue(forKey: id) } }

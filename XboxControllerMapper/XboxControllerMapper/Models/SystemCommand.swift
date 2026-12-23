@@ -375,14 +375,7 @@ extension SystemCommand: Codable {
         case .obsWebSocket:
             let url: String = try container.decode(.url, default: "")
             let storedPassword = try container.decodeIfPresent(String.self, forKey: .password)
-            // Resolve password: if it's a Keychain reference (UUID), fetch from Keychain.
-            // If plaintext (legacy), use as-is — it will migrate to Keychain on next save.
-            let password: String?
-            if let stored = storedPassword, KeychainService.isKeychainReference(stored) {
-                password = KeychainService.retrievePassword(key: stored)
-            } else {
-                password = storedPassword
-            }
+            let password = OBSPasswordStore.password(forStored: storedPassword, url: url)
             let requestType: String = try container.decode(.requestType, default: "")
             let requestData = try container.decodeIfPresent(String.self, forKey: .requestData)
             self = .obsWebSocket(url: url, password: password, requestType: requestType, requestData: requestData)
@@ -440,16 +433,9 @@ extension SystemCommand: Codable {
         case .obsWebSocket(let url, let password, let requestType, let requestData):
             try container.encode(CommandType.obsWebSocket, forKey: .type)
             try container.encode(url, forKey: .url)
-            // Store password in Keychain, write stable key reference to JSON
-			if encoder.userInfo[.omitPrivateCredentials] as? Bool != true, let password = password, !password.isEmpty {
-                let key = KeychainService.stableKey(for: "obs-websocket:\(url)")
-                if KeychainService.storePassword(password, key: key) != nil {
-                    try container.encode(key, forKey: .password)
-                } else {
-                    // Keychain store failed — fail securely, do not write plaintext to disk
-                    NSLog("[SystemCommand] Keychain store failed, discarding OBS password for security")
-                }
-            }
+			if encoder.userInfo[.omitPrivateCredentials] as? Bool != true {
+				try container.encodeIfPresent(OBSPasswordStore.reference(forSaving: password, url: url), forKey: .password)
+			}
             try container.encode(requestType, forKey: .requestType)
             try container.encodeIfPresent(requestData, forKey: .requestData)
 		case .centerOuraRing:

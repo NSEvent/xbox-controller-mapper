@@ -521,6 +521,19 @@ class CommandWheelManager: ObservableObject {
         usageStatsService?.recordLinkOpened()
     }
 
+    /// Escapes the URL so it can't end the AppleScript string and run code.
+    nonisolated static func safariPrivateWindowScript(url: String) -> String {
+        """
+        tell application "Safari"
+            activate
+            delay 0.3
+            tell application "System Events" to keystroke "n" using {command down, shift down}
+            delay 0.5
+            set URL of current tab of front window to "\(AppleScriptEscaping.escapeForString(url))"
+        end tell
+        """
+    }
+
     private func openWebsiteIncognito(url urlString: String) {
         let urlStr = Self.normalizeURL(urlString)
         guard let url = URL(string: urlStr), let scheme = url.scheme?.lowercased(), ["http", "https"].contains(scheme) else { return }
@@ -546,17 +559,7 @@ class CommandWheelManager: ObservableObject {
             process.arguments = ["-na", "Firefox", "--args", "--private-window", urlStr]
         case let id where id.contains("com.apple.Safari"):
             // Safari: use AppleScript to open a private window
-            // Escape quotes and newlines to prevent AppleScript injection
-            let escapedURL = AppleScriptEscaping.escapeForString(urlStr)
-            let script = """
-            tell application "Safari"
-                activate
-                delay 0.3
-                tell application "System Events" to keystroke "n" using {command down, shift down}
-                delay 0.5
-                set URL of current tab of front window to "\(escapedURL)"
-            end tell
-            """
+            let script = Self.safariPrivateWindowScript(url: urlStr)
             let appleScript = Process()
             appleScript.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
             appleScript.arguments = ["-e", script]

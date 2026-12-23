@@ -1068,6 +1068,9 @@ class MappingEngine: ObservableObject {
 
             if !profile.sequenceMappings.isEmpty {
                 advanceSequenceTracking(button)
+				// This press just locked or unlocked the controller, so its
+				// release is ignored. Starting a hold now would leave it stuck.
+				if state.lock.withLock({ state.pressConsumedByAction.contains(button) }) { return }
             }
 
             let outcome = resolveButtonPressOutcome(button, profile: profile, lastTap: lastTap)
@@ -1465,6 +1468,11 @@ class MappingEngine: ObservableObject {
         let wasLocked = state.isLocked
         state.isLocked = !wasLocked
         nowLocked = !wasLocked
+		// A press must not act on the other side of a lock change: its release
+		// would run as a fresh tap. Held layer activators still need theirs.
+		state.pressConsumedByAction.formUnion(
+			Set(state.physicalButtonResolutions.values).subtracting(state.buttonsActingAsLayerActivators)
+		)
 
         if nowLocked {
 			triggerMIDIOutput.reset()
@@ -1669,6 +1677,7 @@ class MappingEngine: ObservableObject {
 					|| state.cancelledPhysicalButtonReleases.contains(button)
 			}
             if !hasLocalButtonState {
+				_ = endPhysicalButtonResolution(for: button)
                 _ = UniversalControlMouseRelay.shared.sendControllerButtonReleased(button, holdDuration: holdDuration)
                 return
             }
@@ -1683,7 +1692,10 @@ class MappingEngine: ObservableObject {
 		handleWiimotePointerReleased(button)
 
 		let wasCancelledByRoutingBoundary = state.lock.withLock {
-			state.cancelledPhysicalButtonReleases.remove(physicalButton) != nil
+			guard state.cancelledPhysicalButtonReleases.remove(physicalButton) != nil else { return false }
+			// A lock change after the boundary may have marked it as well.
+			state.pressConsumedByAction.remove(button)
+			return true
 		}
 		if wasCancelledByRoutingBoundary { return }
 
@@ -1696,6 +1708,9 @@ class MappingEngine: ObservableObject {
         let consumed = state.lock.withLock { () -> Bool in
             if state.pressConsumedByAction.remove(button) != nil {
                 if let timer = state.longHoldTimers.removeValue(forKey: button) { timer.cancel() }
+				// Left behind, these would swallow the button's next tap.
+				state.activeChordButtons.remove(button)
+				state.longHoldTriggered.remove(button)
                 return true
             }
             return false

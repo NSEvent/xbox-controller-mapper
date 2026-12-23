@@ -154,65 +154,7 @@ class DirectoryNavigatorManager: ObservableObject {
             return
         }
 
-        let escapedCommand = AppleScriptEscaping.escapeForString(command)
-
-        let script: String
-        switch sanitizedTerminalApp {
-        case "iTerm":
-            script = """
-            tell application "iTerm"
-                activate
-                create window with default profile
-                delay 0.3
-                tell current session of current window
-                    write text "\(escapedCommand)"
-                end tell
-            end tell
-            """
-
-        case "Warp":
-            script = """
-            tell application "Warp"
-                activate
-                delay 0.5
-                tell application "System Events"
-                    tell process "Warp"
-                        keystroke "t" using command down
-                        delay 0.3
-                        keystroke "\(escapedCommand)"
-                        delay 0.1
-                        keystroke return
-                    end tell
-                end tell
-            end tell
-            """
-
-        case "Alacritty", "Kitty", "Hyper":
-            script = """
-            tell application "\(sanitizedTerminalApp)"
-                activate
-                delay 0.5
-                tell application "System Events"
-                    tell process "\(sanitizedTerminalApp)"
-                        keystroke "n" using command down
-                        delay 0.3
-                        keystroke "\(escapedCommand)"
-                        delay 0.1
-                        keystroke return
-                    end tell
-                end tell
-            end tell
-            """
-
-        default: // Terminal.app
-            script = """
-            tell application "Terminal"
-                activate
-                delay 0.2
-                do script "\(escapedCommand)"
-            end tell
-            """
-        }
+        let script = TerminalAppleScript.source(command: command, sanitizedAppName: sanitizedTerminalApp)
 
         DispatchQueue.main.async {
             var error: NSDictionary?

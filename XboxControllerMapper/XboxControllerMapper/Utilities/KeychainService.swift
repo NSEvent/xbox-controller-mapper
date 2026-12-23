@@ -1,9 +1,10 @@
+import CryptoKit
 import Foundation
 import Security
 
 /// Stores and retrieves OBS WebSocket passwords in the macOS Keychain
 /// instead of persisting them as plaintext in config.json.
-enum KeychainService {
+nonisolated enum KeychainService {
     private static let serviceName = "com.controllerkeys.obs-passwords"
 
     /// Where passwords are kept. Under tests this is an in-memory store, so no test
@@ -36,7 +37,7 @@ enum KeychainService {
         }
     }
 
-    static var backend: Backend = AppRuntime.isRunningTests ? .inMemory() : .keychain
+    nonisolated(unsafe) static var backend: Backend = AppRuntime.isRunningTests ? .inMemory() : .keychain
 
     struct SecItemClient {
         var add: (CFDictionary) -> OSStatus
@@ -153,22 +154,13 @@ enum KeychainService {
         UUID(uuidString: value) != nil
     }
 
-    /// Generates a stable Keychain key from a context string (e.g., OBS WebSocket URL).
-    /// Uses a UUID v5-style deterministic hash so the same input always produces the same key,
-    /// preventing Keychain entry accumulation from repeated saves.
+    /// The same input always gives the same key, so repeated saves reuse one item.
+    /// The result is a UUID because that is how the config marks a reference.
+    ///
+    /// Versions up to 2.12.6 used a weaker hash that gave some hosts the same key.
+    /// Their references still load: the saved key is looked up, not recomputed.
     static func stableKey(for context: String) -> String {
-        // Use a simple hash-based approach: SHA256 of the context formatted as a UUID string
-        let data = Data(context.utf8)
-        // Simple deterministic hash using Swift's built-in hasher seeded with fixed value
-        // We use a basic FNV-1a-like hash to produce a stable 128-bit value
-        var hash: [UInt8] = Array(repeating: 0, count: 16)
-        for (i, byte) in data.enumerated() {
-            hash[i % 16] ^= byte
-            hash[i % 16] &+= byte &* 31
-        }
-        // Format as UUID string: xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
-        let hex = hash.map { String(format: "%02x", $0) }.joined()
-        let uuid = "\(hex.prefix(8))-\(hex.dropFirst(8).prefix(4))-\(hex.dropFirst(12).prefix(4))-\(hex.dropFirst(16).prefix(4))-\(hex.dropFirst(20).prefix(12))"
-        return uuid
+        let bytes = Array(SHA256.hash(data: Data(context.utf8)))
+        return bytes.withUnsafeBytes { UUID(uuid: $0.loadUnaligned(as: uuid_t.self)) }.uuidString
     }
 }

@@ -3,7 +3,7 @@ import GameController
 import Combine
 
 enum AppRuntime {
-	static var isRunningTests: Bool {
+	nonisolated static var isRunningTests: Bool {
 		ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil ||
 			ProcessInfo.processInfo.processName == "xctest"
 	}

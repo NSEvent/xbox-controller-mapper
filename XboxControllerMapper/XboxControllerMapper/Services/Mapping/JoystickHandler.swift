@@ -252,6 +252,10 @@ extension MappingEngine {
         let swipeBlocksLeftStick = state.swipeTypingActive
             && (swipeSnapshot.state == .swiping || (remoteKeyboardVisible && inputSimulator.isLeftMouseButtonHeld))
         guard !swipeBlocksLeftStick else {
+			// A held direction can be the very click that is swiping, so
+			// directions wait for the stick to center.
+			releaseStickOutputs(.left, stick: leftStick, settings: settings, waitsForCenter: true)
+			releaseStickOutputs(.right, stick: rightStick, settings: settings, waitsForCenter: true)
             if state.commandWheelActive {
 				updateCommandWheel(rightStick: rightStick, deferring: &deferredIO)
             }
@@ -276,13 +280,15 @@ extension MappingEngine {
             dt: dt,
             now: now
         )
+		releaseStickOutputs(.left, stick: leftStick, settings: settings, notOwnedBy: effectiveLeftMode)
         effectiveLeftMode.strategy.process(leftInput, on: self)
-
 
         // Right stick navigates directory navigator when visible
         if navigatorVisible {
+			releaseStickOutputs(.right, stick: rightStick, settings: settings)
             processDirectoryNavigatorStick(rightStick, now: now, deferring: &deferredIO)
         } else if state.commandWheelActive {
+			releaseStickOutputs(.right, stick: rightStick, settings: settings)
             updateCommandWheel(rightStick: rightStick, deferring: &deferredIO)
         } else {
             let rightInput = JoystickStickInput(
@@ -294,9 +300,64 @@ extension MappingEngine {
                 dt: dt,
                 now: now
             )
+			releaseStickOutputs(.right, stick: rightStick, settings: settings, notOwnedBy: effectiveRightMode)
             effectiveRightMode.strategy.process(rightInput, on: self)
         }
     }
+
+    // MARK: - Stick Handoff
+
+	/// Lets go of keys and directions a stick still holds when its new mode, or
+	/// the overlay using the stick, doesn't track them (`notOwnedBy: nil`).
+	///
+	/// A direction that itself holds a layer or overlay open stays pressed until
+	/// the stick centers. Releasing it sooner would close the layer, hand the
+	/// stick back, and press it again on the next tick.
+	/// - Precondition: `state.lock` is held.
+	nonisolated private func releaseStickOutputs(
+		_ side: JoystickSide,
+		stick: CGPoint,
+		settings: JoystickSettings,
+		notOwnedBy mode: StickMode? = nil,
+		waitsForCenter: Bool = false
+	) {
+		let keys = side == .left ? state.leftStickHeldKeys : state.rightStickHeldKeys
+		if !keys.isEmpty, mode != .wasdKeys, mode != .arrowKeys {
+			keys.forEach { inputSimulator.keyUp($0) }
+			if side == .left { state.leftStickHeldKeys = [] } else { state.rightStickHeldKeys = [] }
+		}
+
+		let directions = side == .left ? state.leftStickHeldDirectionButtons : state.rightStickHeldDirectionButtons
+		guard !directions.isEmpty, mode != .custom, mode != .dpad else { return }
+		var remaining: Set<ControllerButton> = []
+		if hypot(Double(stick.x), Double(stick.y)) > smallestDeadzoneInUse(side, settings: settings) {
+			let overlayButtons = [state.onScreenKeyboardButton, state.laserPointerButton,
+				state.directoryNavigatorButton, state.commandWheelButton].compactMap { $0 }
+			remaining = waitsForCenter
+				? directions
+				: directions.intersection(state.buttonsActingAsLayerActivators.union(overlayButtons))
+		}
+		if side == .left {
+			updateHeldDirectionButtons(remaining, heldButtons: &state.leftStickHeldDirectionButtons)
+		} else {
+			updateHeldDirectionButtons(remaining, heldButtons: &state.rightStickHeldDirectionButtons)
+		}
+	}
+
+	/// The direction may have been pressed under another layer's deadzone than
+	/// the one active now, so "centered" means inside all of them.
+	/// - Precondition: `state.lock` is held.
+	nonisolated private func smallestDeadzoneInUse(_ side: JoystickSide, settings: JoystickSettings) -> Double {
+		let base = side == .left ? settings.leftStick : settings.rightStick
+		let layered = state.effectiveActiveLayerIds.compactMap { id -> StickTuning? in
+			let layer = state.layersById[id]
+			return (side == .left ? layer?.leftStickTuning : layer?.rightStickTuning)?.applied(to: base)
+		}
+		return ([base] + layered).flatMap { tuning in
+			[side == .left ? tuning.mouseDeadzone : tuning.scrollDeadzone, tuning.customDeadzone]
+				+ (tuning.cardinalDeadzones.map { Array($0.values) } ?? [])
+		}.min() ?? 0
+	}
 
     // MARK: - Directory Navigator Stick Navigation
 

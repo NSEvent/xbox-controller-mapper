@@ -10,6 +10,8 @@ class SystemCommandExecutor: @unchecked Sendable {
     typealias URLOpener = (URL) -> Void
     typealias AppleScriptRunner = (String) -> NSDictionary?
     typealias NewWindowShortcutSender = () -> Void
+    /// Hides the app if it is frontmost. Returns whether it did.
+    typealias FrontmostAppHider = (String) -> Bool
 
     private let profileManager: ProfileManager
     private let urlSession: URLSession
@@ -19,6 +21,7 @@ class SystemCommandExecutor: @unchecked Sendable {
     private let urlOpener: URLOpener
     private let appleScriptRunner: AppleScriptRunner
     private let newWindowShortcutSender: NewWindowShortcutSender
+    private let frontmostAppHider: FrontmostAppHider
     private let executionQueue = DispatchQueue(label: "com.controllerkeys.systemcommand", qos: .userInteractive)
 
     /// Callback for webhook feedback (success: Bool, displayMessage: String)
@@ -53,6 +56,12 @@ class SystemCommandExecutor: @unchecked Sendable {
             keyUp?.flags = .maskCommand
             keyDown?.post(tap: .cghidEventTap)
             keyUp?.post(tap: .cghidEventTap)
+        },
+        frontmostAppHider: @escaping FrontmostAppHider = { bundleIdentifier in
+            guard let frontmost = NSWorkspace.shared.frontmostApplication,
+                  frontmost.bundleIdentifier == bundleIdentifier else { return false }
+            frontmost.hide()
+            return true
         }
     ) {
         self.profileManager = profileManager
@@ -63,6 +72,7 @@ class SystemCommandExecutor: @unchecked Sendable {
         self.urlOpener = urlOpener
         self.appleScriptRunner = appleScriptRunner
         self.newWindowShortcutSender = newWindowShortcutSender
+        self.frontmostAppHider = frontmostAppHider
     }
 
 	/// Installed once by the owning engine. Never change layers in a profile
@@ -73,7 +83,9 @@ class SystemCommandExecutor: @unchecked Sendable {
 		_ = execute(command, sourceProfileId: nil)
 	}
 
-	func execute(_ command: SystemCommand, sourceProfileId: UUID?) -> Bool {
+	/// - Parameter macroQueue: The macro run this command is a step of. Its steps
+	///   run strictly in order, however long they take, and hold up nothing else.
+	func execute(_ command: SystemCommand, sourceProfileId: UUID?, macroQueue: DispatchQueue? = nil) -> Bool {
         switch command {
 		case .runShortcut(let name):
 			Task { @MainActor [weak self] in
@@ -95,17 +107,17 @@ class SystemCommandExecutor: @unchecked Sendable {
             if inTerminal {
                 executeInTerminal(command)
             } else {
-                executeSilently(command)
+                executeSilently(command, macroQueue: macroQueue)
             }
 
         case .openLink(let urlString):
             openLink(urlString)
 
         case .httpRequest(let url, let method, let headers, let body, let responseHandling):
-            executeHTTPRequest(url: url, method: method, headers: headers, body: body, responseHandling: responseHandling)
+            executeHTTPRequest(url: url, method: method, headers: headers, body: body, responseHandling: responseHandling, queue: macroQueue ?? executionQueue)
 
         case .obsWebSocket(let url, let password, let requestType, let requestData):
-            executeOBSWebSocket(url: url, password: password, requestType: requestType, requestData: requestData)
+            executeOBSWebSocket(url: url, password: password, requestType: requestType, requestData: requestData, queue: macroQueue ?? executionQueue)
 		case .centerOuraRing:
 			executeOuraRingCommand(.centerRing)
 		case .toggleOuraMotion:
@@ -155,12 +167,7 @@ class SystemCommandExecutor: @unchecked Sendable {
             // If already frontmost (and not requesting a new window), hide it instead.
             // Matches the standalone command wheel's app-toggle behavior so that
             // re-selecting the active app in a wheel minimizes/hides it.
-            if !newWindow,
-               let frontmost = NSWorkspace.shared.frontmostApplication,
-               frontmost.bundleIdentifier == bundleIdentifier {
-                frontmost.hide()
-                return
-            }
+            if !newWindow, self.frontmostAppHider(bundleIdentifier) { return }
 
             if let url = self.appURLResolver(bundleIdentifier) {
                 let config = NSWorkspace.OpenConfiguration()
@@ -211,7 +218,7 @@ class SystemCommandExecutor: @unchecked Sendable {
 
     // MARK: - Shell Command (Silent)
 
-    private func executeSilently(_ command: String) {
+    private func executeSilently(_ command: String, macroQueue: DispatchQueue? = nil) {
         // Reject only empty commands. We deliberately do NOT screen for
         // "dangerous" patterns: shell commands a profile binds run as the
         // user with the user's full permissions, and any blocklist of shell
@@ -227,34 +234,54 @@ class SystemCommandExecutor: @unchecked Sendable {
 
         NSLog("[SystemCommand] Executing shell command: %@", command)
 
-        executionQueue.async {
+        (macroQueue ?? executionQueue).async {
             let process = Process()
             process.executableURL = URL(fileURLWithPath: "/bin/sh")
             process.arguments = ["-c", command]
             process.standardOutput = FileHandle.nullDevice
 
-            // Capture stderr for logging instead of silencing it
             let stderrPipe = Pipe()
             process.standardError = stderrPipe
+            let exited = DispatchSemaphore(value: 0)
+            process.terminationHandler = { process in
+                if process.terminationStatus != 0 {
+                    NSLog("[SystemCommand] Shell command exited with status %d: %@", process.terminationStatus, command)
+                }
+                exited.signal()
+            }
 
             do {
                 try process.run()
-
-                // Read stderr pipe BEFORE waitUntilExit to avoid deadlock when
-                // stderr output exceeds the pipe buffer size (~64KB).
-                let stderrData = stderrPipe.fileHandleForReading.readDataToEndOfFile()
-                process.waitUntilExit()
-                if !stderrData.isEmpty, let stderrString = String(data: stderrData, encoding: .utf8) {
-                    NSLog("[SystemCommand] Shell stderr: %@", stderrString.trimmingCharacters(in: .whitespacesAndNewlines))
-                }
-
-                let status = process.terminationStatus
-                if status != 0 {
-                    NSLog("[SystemCommand] Shell command exited with status %d: %@", status, command)
-                }
             } catch {
                 NSLog("[SystemCommand] Shell command failed to launch: %@", error.localizedDescription)
+                return
             }
+            Self.logErrorOutput(from: stderrPipe)
+
+            // Outside a macro, quick commands still finish in order, but a slow
+            // one stops holding up later commands and requests.
+            _ = exited.wait(timeout: macroQueue == nil ? .now() + Self.maximumCommandWait : .distantFuture)
+        }
+    }
+
+    private static let maximumCommandWait: TimeInterval = 1
+    private static let maximumLoggedErrorBytes = 64 * 1024
+
+    /// Reads until every writer has closed the pipe, so a chatty command can't
+    /// block on a full one. The handler keeps the pipe open for background
+    /// children (`command &`) that outlive the shell.
+    private static func logErrorOutput(from pipe: Pipe) {
+        var collected = Data()
+        pipe.fileHandleForReading.readabilityHandler = { handle in
+            let chunk = handle.availableData
+            guard chunk.isEmpty else {
+                collected.append(chunk.prefix(maximumLoggedErrorBytes - collected.count))
+                return
+            }
+            pipe.fileHandleForReading.readabilityHandler = nil
+            guard !collected.isEmpty else { return }
+            NSLog("[SystemCommand] Shell stderr: %@",
+                  String(decoding: collected, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines))
         }
     }
 
@@ -270,65 +297,7 @@ class SystemCommandExecutor: @unchecked Sendable {
                 return
             }
 
-            let escapedCommand = AppleScriptEscaping.escapeForString(command)
-
-            let script: String
-            switch terminalApp {
-            case "iTerm":
-                script = """
-                tell application "iTerm"
-                    activate
-                    create window with default profile
-                    delay 0.3
-                    tell current session of current window
-                        write text "\(escapedCommand)"
-                    end tell
-                end tell
-                """
-
-            case "Warp":
-                script = """
-                tell application "Warp"
-                    activate
-                    delay 0.5
-                    tell application "System Events"
-                        tell process "Warp"
-                            keystroke "t" using command down
-                            delay 0.3
-                            keystroke "\(escapedCommand)"
-                            delay 0.1
-                            keystroke return
-                        end tell
-                    end tell
-                end tell
-                """
-
-            case "Alacritty", "Kitty", "Hyper":
-                script = """
-                tell application "\(terminalApp)"
-                    activate
-                    delay 0.5
-                    tell application "System Events"
-                        tell process "\(terminalApp)"
-                            keystroke "n" using command down
-                            delay 0.3
-                            keystroke "\(escapedCommand)"
-                            delay 0.1
-                            keystroke return
-                        end tell
-                    end tell
-                end tell
-                """
-
-            default: // Terminal.app
-                script = """
-                tell application "Terminal"
-                    activate
-                    delay 0.2
-                    do script "\(escapedCommand)"
-                end tell
-                """
-            }
+            let script = TerminalAppleScript.source(command: command, sanitizedAppName: terminalApp)
 
             if let error = self.appleScriptRunner(script) {
                 NSLog("[SystemCommand] AppleScript error: \(error)")
@@ -357,7 +326,7 @@ class SystemCommandExecutor: @unchecked Sendable {
         }
     }
 
-    private func executeHTTPRequest(url urlString: String, method: HTTPMethod, headers: [String: String]?, body: String?, responseHandling: HTTPResponseHandling? = nil) {
+    private func executeHTTPRequest(url urlString: String, method: HTTPMethod, headers: [String: String]?, body: String?, responseHandling: HTTPResponseHandling? = nil, queue: DispatchQueue) {
         // Attempt to create URL, with percent-encoding fallback for special characters
         var url = URL(string: urlString)
         if url == nil, let encoded = urlString.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) {
@@ -379,7 +348,7 @@ class SystemCommandExecutor: @unchecked Sendable {
         let maxRetries = min(handling.maxRetries, 5) // Cap at 5 retries
         let timeout = handling.timeout
 
-        executionQueue.async { [url = validURL, urlSession = self.urlSession, feedbackHandler = self.webhookFeedbackHandler, weak self] in
+        queue.async { [url = validURL, urlSession = self.urlSession, feedbackHandler = self.webhookFeedbackHandler, weak self] in
             self?.executeHTTPRequestWithRetry(
                 url: url,
                 urlString: urlString,
@@ -540,7 +509,7 @@ class SystemCommandExecutor: @unchecked Sendable {
 
     // MARK: - OBS WebSocket
 
-    private func executeOBSWebSocket(url urlString: String, password: String?, requestType: String, requestData: String?) {
+    private func executeOBSWebSocket(url urlString: String, password: String?, requestType: String, requestData: String?, queue: DispatchQueue) {
         guard let validURL = URL(string: urlString) else {
             NSLog("[SystemCommand] Invalid OBS WebSocket URL: %@", urlString)
             return
@@ -558,12 +527,12 @@ class SystemCommandExecutor: @unchecked Sendable {
         }
 
         let normalizedPassword = password?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let finalPassword = (normalizedPassword?.isEmpty == false) ? normalizedPassword : nil
         let finalRequestData = requestData?.trimmingCharacters(in: .whitespacesAndNewlines)
 
-        executionQueue.async { [url = validURL, clientFactory = self.obsClientFactory, feedbackHandler = self.webhookFeedbackHandler] in
+        queue.async { [url = validURL, clientFactory = self.obsClientFactory, feedbackHandler = self.webhookFeedbackHandler] in
             Task {
                 do {
+                    let finalPassword = OBSPasswordStore.passwordForConnecting(normalizedPassword, url: urlString)
                     let client = clientFactory(url, finalPassword)
                     let result = try await client.executeRequest(
                         requestType: trimmedRequestType,

@@ -22,10 +22,11 @@ final class MacroExecutorBehaviorTests: XCTestCase {
             return _commands
         }
 
-        override func execute(_ command: SystemCommand) {
+        override func execute(_ command: SystemCommand, sourceProfileId: UUID?, macroQueue: DispatchQueue?) -> Bool {
             lock.lock()
             _commands.append(command)
             lock.unlock()
+            return true
         }
     }
 
