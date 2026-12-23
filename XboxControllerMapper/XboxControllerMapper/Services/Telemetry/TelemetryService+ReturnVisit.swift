@@ -5,7 +5,7 @@ import Foundation
 /// `useful_day` can't show this: it is sent only on a still later day, so someone
 /// who returned exactly once is never counted.
 extension TelemetryService {
-	enum ReturnVisit: Equatable {
+	nonisolated enum ReturnVisit: Equatable {
 		case firstDay(installID: String, date: Date)
 		case returned
 		case optedOut
