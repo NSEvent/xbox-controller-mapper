@@ -1421,6 +1421,28 @@ struct ButtonMappingSheet: View {
     }
 }
 
+extension ButtonMappingSheet {
+	/// The requested input owns the header, even when another remote button owns the mapping.
+	init(input: ControllerButton, controller: ControllerVisualDescriptor,
+		 profileManager: ProfileManager, selectedLayerId: UUID?) {
+		let isRemote = input.isXiaomiRemoteOnly || controller.isXiaomiRemote || controller.isAppleTVRemote
+		let binding = isRemote ? RemoteButtonEquivalence.bindingButton(
+			for: input, profile: profileManager.editingProfile, layerId: selectedLayerId
+		) : input
+		let mapping = Binding<KeyMapping?>(get: {
+			let profile = profileManager.editingProfile
+			if let selectedLayerId,
+			   let layer = profile?.layers.first(where: { $0.id == selectedLayerId }),
+			   let mapping = layer.buttonMappings[binding] {
+				return mapping
+			}
+			return profile?.buttonMappings[binding]
+		}, set: { _ in }) // saveMapping() writes directly through ProfileManager.
+		self.init(button: binding, mapping: mapping, presentationButton: input,
+				  controller: controller, selectedLayerId: selectedLayerId)
+	}
+}
+
 #Preview {
     ButtonMappingSheet(button: .a, mapping: .constant(nil))
         .environmentObject(ProfileManager())

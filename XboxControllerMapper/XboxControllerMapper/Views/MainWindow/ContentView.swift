@@ -290,31 +290,8 @@ struct ContentView: View {
         // trigger binding stuck "set" (e.g. the Settings button stops opening
         // Settings until something resets the flag). See `isolatedSheet`.
         .isolatedSheet(item: $configuringButton) { button in
-			let isRemote = button.isXiaomiRemoteOnly || controllerVisualDescriptor.isXiaomiRemote || controllerVisualDescriptor.isAppleTVRemote
-			let bindingButton = isRemote ? RemoteButtonEquivalence.bindingButton(for: button,
-				profile: profileManager.editingProfile, layerId: selectedLayerId) : button
-			let physicalButton = selectedButton.flatMap {
-				RemoteButtonEquivalence.bindingButton(for: $0, profile: profileManager.editingProfile,
-					layerId: selectedLayerId) == bindingButton ? $0 : nil
-			} ?? button
-            ButtonMappingSheet(
-				button: bindingButton,
-                mapping: Binding(
-                    get: {
-                        // Get mapping from layer if editing a layer, otherwise from base
-                        if let layerId = selectedLayerId,
-						   let layer = profileManager.editingProfile?.layers.first(where: { $0.id == layerId }) {
-							return layer.buttonMappings[bindingButton]
-								?? profileManager.editingProfile?.buttonMappings[bindingButton]
-                        }
-						return profileManager.editingProfile?.buttonMappings[bindingButton]
-                    },
-                    set: { _ in } // Read-only: ButtonMappingSheet saves directly via ProfileManager (see saveMapping())
-                ),
-					presentationButton: isRemote ? physicalButton : nil,
-					controller: controllerVisualDescriptor,
-					selectedLayerId: selectedLayerId
-				)
+			ButtonMappingSheet(input: button, controller: controllerVisualDescriptor,
+				profileManager: profileManager, selectedLayerId: selectedLayerId)
         }
 		.modifier(PhysicalInputCaptureRouting(session: physicalCapture, selectedButton: $selectedButton,
 				  configuringButton: $configuringButton, isSwapMode: $isSwapMode, swapFirstButton: $swapFirstButton,
@@ -753,7 +730,8 @@ struct ContentView: View {
 			let profileID = profileManager.editingProfileID
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
 				guard profileManager.editingProfileID == profileID else { return }
-                configuringButton = button
+				selectedButton = button
+				configuringButton = button
             }
         case .settings:
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
@@ -772,6 +750,7 @@ struct ContentView: View {
 			DispatchQueue.main.async {
 				guard profileManager.editingProfileID == profileID else { return }
 				selectedLayerId = layerId
+				selectedButton = button
 				configuringButton = button
 			}
 		case .chord(let id):

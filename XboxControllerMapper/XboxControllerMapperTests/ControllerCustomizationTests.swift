@@ -212,12 +212,47 @@ final class CustomControllerLayoutTests: XCTestCase {
 				XCTAssertEqual(sheet.headerButton(in: nil).label, hardware.buttonLabel(input))
 			}
 		}
-		let remote = try layout(inputs: [.xiaomiOK, .xiaomiHome], group: "remote", labels: [.xiaomiOK: "Select"])
-		let shared = ButtonMappingSheet(button: .touchpadButton, mapping: .constant(nil),
-			presentationButton: .xiaomiOK, controller: ControllerVisualDescriptor(family: .xiaomiRemote))
-		XCTAssertEqual(shared.headerButton(in: remote).label, "Select")
-		XCTAssertEqual(shared.headerButton(in: remote).icon.button, .xiaomiOK)
-		XCTAssertEqual(shared.button, .touchpadButton)
+	}
+
+	@MainActor
+	func testRemoteEditorUsesNewPaletteAndOverviewTargetsAfterSelectingSharedButton() throws {
+		let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+		defer { try? FileManager.default.removeItem(at: directory) }
+		let profiles = ProfileManager(configDirectoryOverride: directory)
+		var profile = try XCTUnwrap(profiles.editingProfile)
+		let media = Layer(name: "Media", buttonMappings: [.touchpadButton: .key(13)])
+		profile.buttonMappings = [.touchpadButton: .key(12)]
+		profile.layers = [media]
+		profiles.updateProfile(profile)
+
+		let remote = ControllerVisualDescriptor(family: .appleTVRemote)
+		let model = try layout(inputs: [.xiaomiOK, .touchpadButton], group: "remote",
+			labels: [.xiaomiOK: "Select", .touchpadButton: "Click"])
+		let palette = CommandPaletteDestinationProvider.destinations(
+			visibleTabs: [], mappings: profile.buttonMappings, descriptor: remote)
+		let overview = ConfigurationOverviewBuilder.make(profile: profile, selectedLayerId: media.id,
+			presentation: ConfigurationOverviewPresentation(isAppleTVRemote: true, supportedButtons: remote.supportedButtons))
+		guard case .button(let paletteInput) = palette.first(where: { $0.target == .button(.touchpadButton) })?.target,
+			  case .button(let overviewInput, let layer) = overview.rows.first(where: {
+				  $0.target == .button(.touchpadButton, layerId: media.id)
+			  })?.target else {
+			return XCTFail("Missing clickpad destination")
+		}
+
+		for (input, layerId) in [(paletteInput, nil), (overviewInput, layer)] {
+			let shared = ButtonMappingSheet(input: .xiaomiOK, controller: remote,
+				profileManager: profiles, selectedLayerId: nil)
+			XCTAssertEqual(shared.button, .touchpadButton)
+			XCTAssertEqual(shared.headerButton(in: model).label, "Select")
+			XCTAssertEqual(shared.headerButton(in: model).icon.button, .xiaomiOK)
+
+			let reopened = ButtonMappingSheet(input: input, controller: remote,
+				profileManager: profiles, selectedLayerId: layerId)
+			XCTAssertEqual(reopened.headerButton(in: model).label, "Click")
+			XCTAssertEqual(reopened.headerButton(in: model).icon.button, .touchpadButton)
+			XCTAssertEqual(reopened.button, .touchpadButton)
+			XCTAssertEqual(reopened.mapping?.keyCode, layerId == nil ? 12 : 13)
+		}
 	}
 
 	func testCombinedCharactersNeedAVisibleBaseAndPreserveTheirJoiners() throws {
