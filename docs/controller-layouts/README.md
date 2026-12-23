@@ -24,6 +24,19 @@ Add `"buttonStyle": "nintendo"` next to `name` for a controller with A/B/X/Y and
 
 Changing styles preserves the input IDs and mappings. Use each input's rectangle to match its physical position on your controller.
 
+### Override a single button label
+
+Add an optional `label` to a control to match the text printed on your controller. For example, keep `"buttonStyle": "nintendo"` for −, Home and +, then add `"label": "L2"` and `"label": "R2"` to the existing trigger entries. Keep your own coordinates, groups and panel offsets.
+
+```json
+[
+  { "input": "leftTrigger", "label": "L2", "x": 0.15, "y": 0.02, "width": 0.1, "height": 0.06 },
+  { "input": "rightTrigger", "label": "R2", "x": 0.75, "y": 0.02, "width": 0.1, "height": 0.06 }
+]
+```
+
+Use a short, single-line label. It replaces the icon or text on the mapping button and gives VoiceOver the same name. The picture and shortcut stay unchanged. Remove `label` to restore the style's default. Blank labels, multiline labels and labels over 128 UTF-8 bytes fall back to the default.
+
 ## Revise or remove a layout
 
 To update an installed layout, keep its `id` and import the revised JSON. Choose **Replace** to update the picture and regions in every profile that uses it. To keep both versions, give the second one a new UUID and a distinct name.

@@ -4,6 +4,7 @@ import SwiftUI
 /// Automatically shows PlayStation symbols when isDualSense is true.
 struct ButtonIconView: View {
     let button: ControllerButton
+	let labelOverride: String?
     let isPressed: Bool
     let isDualSense: Bool
     let isNintendo: Bool
@@ -16,6 +17,7 @@ struct ButtonIconView: View {
 
     init(
         button: ControllerButton,
+		labelOverride: String? = nil,
         isPressed: Bool = false,
         isDualSense: Bool = false,
         isNintendo: Bool = false,
@@ -27,6 +29,7 @@ struct ButtonIconView: View {
         showDirectionalArrows: Bool = false
     ) {
         self.button = button
+		self.labelOverride = labelOverride
         self.isPressed = isPressed
         self.isDualSense = isDualSense
         self.isNintendo = isNintendo
@@ -39,7 +42,7 @@ struct ButtonIconView: View {
     }
     
     @ViewBuilder var body: some View {
-		if button.isXiaomiRemoteOnly || (isXiaomiRemote && button.category == .dpad) {
+		if labelOverride == nil && (button.isXiaomiRemoteOnly || (isXiaomiRemote && button.category == .dpad)) {
 			XiaomiRemoteButtonBadge(button: button, pressed: isPressed)
 		} else {
 			standardBody
@@ -244,6 +247,14 @@ struct ButtonIconView: View {
     }
     
     // MARK: - Content
+
+	/// Custom text can replace both a light glyph on a dark trigger and a
+	/// dark logo on a silver cap. Keep the original button color in either case.
+	private var labelColor: Color {
+		guard let rgb = NSColor(baseColor).usingColorSpace(.deviceRGB) else { return .white }
+		let brightness = 0.299 * rgb.redComponent + 0.587 * rgb.greenComponent + 0.114 * rgb.blueComponent
+		return brightness > 0.58 ? .black : .white
+	}
     
     private var fontSize: CGFloat {
         switch button.category {
@@ -258,7 +269,15 @@ struct ButtonIconView: View {
     @ViewBuilder
     private var contentView: some View {
         Group {
-            if showDirectionalArrows {
+			if let labelOverride {
+				Text(verbatim: labelOverride)
+					.font(.system(size: fontSize, weight: .bold, design: .rounded))
+					.foregroundColor(labelColor)
+					.lineLimit(1)
+					.minimumScaleFactor(0.7)
+					.frame(width: width - 6)
+					.help(Text(verbatim: labelOverride))
+			} else if showDirectionalArrows {
                 ZStack {
                     // Directional Arrows (Background)
                     Image(systemName: "arrow.up.and.down.and.arrow.left.and.right")

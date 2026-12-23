@@ -19,8 +19,26 @@ struct CustomControllerLayout: Decodable, Identifiable, Equatable {
 		let arrangement: Arrangement?
 	}
 
+	/// Older version 1 files could include arbitrary metadata named "label".
+	/// An unusable caption should never hide an otherwise valid layout.
+	struct ButtonLabel: Decodable, Equatable {
+		let text: String?
+
+		init(from decoder: Decoder) throws {
+			let value = try decoder.singleValueContainer()
+			guard let raw = try? value.decode(String.self), raw.utf8.count <= 128 else {
+				text = nil
+				return
+			}
+			let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+			let invalid = CharacterSet.newlines.union(.controlCharacters)
+			text = trimmed.isEmpty || trimmed.rangeOfCharacter(from: invalid) != nil ? nil : trimmed
+		}
+	}
+
 	struct Control: Decodable, Identifiable, Equatable {
 		let input: ControllerButton
+		let label: ButtonLabel?
 		let x: Double
 		let y: Double
 		let width: Double
@@ -82,6 +100,11 @@ struct CustomControllerLayout: Decodable, Identifiable, Equatable {
 	let image: Data
 	let controls: [Control]
 	var buttonStyle: ButtonStyle? = nil
+
+	/// Key by physical input because a cross can reorder the controls.
+	func labelOverride(for input: ControllerButton) -> String? {
+		controls.first(where: { $0.input == input })?.label?.text
+	}
 
 	static let maximumFileSize = 6 * 1024 * 1024
 

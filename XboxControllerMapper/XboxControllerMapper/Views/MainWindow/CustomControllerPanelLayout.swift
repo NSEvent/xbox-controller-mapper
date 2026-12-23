@@ -76,21 +76,36 @@ extension ControllerVisualDescriptor {
 		case nil: return self
 		}
 	}
+}
+
+/// Rows, compact tiles and the artwork's accessibility labels share the same layout.
+struct ControllerPanelDescriptor {
+	let style: ControllerVisualDescriptor
+	private let layout: CustomControllerLayout?
+
+	init(_ controller: ControllerVisualDescriptor, layout: CustomControllerLayout?) {
+		self.style = controller.styled(for: layout?.buttonStyle)
+		self.layout = layout
+	}
+
+	func buttonLabel(_ button: ControllerButton) -> String {
+		layout?.labelOverride(for: button) ?? style.buttonLabel(button)
+	}
 
 	@MainActor
 	func mappingIcon(for button: ControllerButton, isPressed: Bool) -> ButtonIconView {
 		ButtonIconView(
-			button: button, isPressed: isPressed,
-			isDualSense: isPlayStation, isNintendo: isNintendo,
-			isSteamController: isSteamController, isAppleTVRemote: isAppleTVRemote,
-			isEightBitDo: eightBitDoModel != nil, isXiaomiRemote: isXiaomiRemote, isWiimote: isWiimote
+			button: button, labelOverride: layout?.labelOverride(for: button), isPressed: isPressed,
+			isDualSense: style.isPlayStation, isNintendo: style.isNintendo,
+			isSteamController: style.isSteamController, isAppleTVRemote: style.isAppleTVRemote,
+			isEightBitDo: style.eightBitDoModel != nil, isXiaomiRemote: style.isXiaomiRemote, isWiimote: style.isWiimote
 		)
 	}
 }
 
 extension ControllerVisualView {
-	var panelDescriptor: ControllerVisualDescriptor {
-		visualDescriptor.styled(for: customLayout?.buttonStyle)
+	var panelDescriptor: ControllerPanelDescriptor {
+		ControllerPanelDescriptor(visualDescriptor, layout: customLayout)
 	}
 
 	func customControllerLayout(_ layout: CustomControllerLayout) -> some View {

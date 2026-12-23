@@ -128,7 +128,8 @@ final class ControllerCustomizationTests: MappingEngineTestCase {
 
 final class CustomControllerLayoutTests: XCTestCase {
 	private func layout(
-		inputs: [ControllerButton], group: String, arrangement: String? = nil, buttonStyle: String? = nil
+		inputs: [ControllerButton], group: String, arrangement: String? = nil, buttonStyle: String? = nil,
+		labels: [ControllerButton: String] = [:]
 	) throws -> CustomControllerLayout {
 		var controls: [[String: Any]] = inputs.enumerated().map { index, input in
 			["input": input.rawValue, "x": Double(index) / 10, "y": 0, "width": 0.1, "height": 0.1, "group": group]
@@ -136,11 +137,39 @@ final class CustomControllerLayoutTests: XCTestCase {
 		var panel: [String: Any] = ["dx": -0.6, "dy": 0]
 		panel["arrangement"] = arrangement
 		controls[1]["panel"] = panel
+		for (index, input) in inputs.enumerated() {
+			controls[index]["label"] = labels[input]
+		}
 		var json: [String: Any] = [
 			"version": 1, "id": UUID().uuidString, "name": "Test", "image": "", "controls": controls
 		]
 		json["buttonStyle"] = buttonStyle
 		return try JSONDecoder().decode(CustomControllerLayout.self, from: JSONSerialization.data(withJSONObject: json))
+	}
+
+	@MainActor
+	func testShanWanTriggerLabelsKeepNintendoCenterButtonsAndInputIdentity() throws {
+		let inputs: [ControllerButton] = [.leftBumper, .leftTrigger, .view, .xbox, .menu, .rightTrigger, .rightBumper]
+		let model = try layout(inputs: inputs, group: "pad", buttonStyle: "nintendo",
+			labels: [.leftTrigger: " L2 ", .rightTrigger: "R2"])
+		let panel = ControllerPanelDescriptor(ControllerVisualDescriptor(family: .dualShock), layout: model)
+		XCTAssertEqual(model.panelPlan.panels.first?.inputs, inputs)
+		XCTAssertEqual(inputs.map { panel.buttonLabel($0) }, ["L", "L2", "−", "Home", "+", "R2", "R"])
+		let icons = inputs.map { panel.mappingIcon(for: $0, isPressed: true) }
+		XCTAssertEqual(icons.map(\.labelOverride), [nil, "L2", nil, nil, nil, "R2", nil])
+		XCTAssertEqual(icons.map(\.button), inputs)
+		XCTAssertTrue(icons.allSatisfy { $0.isPressed && $0.isNintendo })
+		let builtIn = ControllerPanelDescriptor(ControllerVisualDescriptor(family: .nintendo), layout: nil)
+		XCTAssertEqual(builtIn.buttonLabel(.leftTrigger), "ZL")
+		XCTAssertNil(builtIn.mappingIcon(for: .leftTrigger, isPressed: false).labelOverride)
+	}
+
+	func testLabelOverridesFollowInputAcrossDpadReorderingAndIgnoreInvalidText() throws {
+		let model = try layout(inputs: [.dpadRight, .dpadDown, .dpadLeft, .dpadUp], group: "dpad",
+			labels: [.dpadRight: "→", .dpadUp: " \t ", .dpadLeft: "bad\nline", .dpadDown: String(repeating: "x", count: 129)])
+		let panel = try XCTUnwrap(model.panelPlan.panels.first)
+		XCTAssertEqual(panel.arrangement, .cross)
+		XCTAssertEqual(panel.inputs.map { model.labelOverride(for: $0) }, [nil, nil, "→", nil])
 	}
 
 	func testDpadCrossUsesPhysicalOrderAndKeepsThePanelOffset() throws {
@@ -185,11 +214,13 @@ final class CustomControllerLayoutTests: XCTestCase {
 			XCTAssertEqual(connected.styled(for: legacy.buttonStyle), connected)
 			for (style, labels, symbols) in cases {
 				let model = try layout(inputs: inputs, group: "buttons", buttonStyle: style)
-				let descriptor = connected.styled(for: model.buttonStyle)
+				let panel = ControllerPanelDescriptor(connected, layout: model)
+				let descriptor = panel.style
 				XCTAssertEqual(model.controls.map(\.input), inputs)
-				XCTAssertEqual(inputs.map { descriptor.buttonLabel($0) }, labels)
+				XCTAssertEqual(inputs.map { panel.buttonLabel($0) }, labels)
 				for button in inputs {
-					let icon = descriptor.mappingIcon(for: button, isPressed: true)
+					let icon = panel.mappingIcon(for: button, isPressed: true)
+					XCTAssertNil(icon.labelOverride)
 					XCTAssertEqual(icon.button, button)
 					XCTAssertTrue(icon.isPressed)
 					XCTAssertEqual(icon.isDualSense, style == "playstation")
@@ -254,11 +285,13 @@ final class CustomControllerLayoutTests: XCTestCase {
 		let png = try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
 		let id = UUID()
 
-		func writeLayout(x: Double) throws {
+		func writeLayout(x: Double, label: Any? = nil) throws {
+			var control: [String: Any] = ["input": "a", "x": x, "y": 0.1, "width": 0.2, "height": 0.2]
+			control["label"] = label
 			let object: [String: Any] = [
 				"version": 1, "id": id.uuidString, "name": "Test layout",
 				"image": png.base64EncodedString(),
-				"controls": [["input": "a", "x": x, "y": 0.1, "width": 0.2, "height": 0.2]]
+				"controls": [control]
 			]
 			try JSONSerialization.data(withJSONObject: object).write(to: incoming, options: .atomic)
 		}
@@ -292,5 +325,21 @@ final class CustomControllerLayoutTests: XCTestCase {
 		XCTAssertTrue(library.installedLayouts().isEmpty)
 		try writeLayout(x: 0.1)
 		XCTAssertEqual(try library.importLayout(from: incoming), original)
+
+		// A label-only edit must offer Replace and survive reloading the library.
+		try writeLayout(x: 0.1, label: "OK")
+		pending = nil
+		XCTAssertThrowsError(try library.importLayout(from: incoming)) { error in
+			pending = error as? CustomControllerLayoutLibrary.Replacement
+		}
+		try library.replace(XCTUnwrap(pending))
+		let reloaded = try XCTUnwrap(library.installedLayouts().first)
+		XCTAssertEqual(reloaded.id, original.id)
+		XCTAssertEqual(reloaded.panelPlan.list.first?.input, .a)
+		XCTAssertEqual(reloaded.labelOverride(for: .a), "OK")
+
+		try writeLayout(x: 0.1, label: 1)
+		let legacyMetadata = try CustomControllerLayout.load(from: incoming).layout
+		XCTAssertNil(legacyMetadata.labelOverride(for: .a))
 	}
 }
