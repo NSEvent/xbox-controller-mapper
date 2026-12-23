@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import ServiceManagement
 
@@ -32,7 +33,8 @@ final class LaunchAtLogin: ObservableObject {
 	private let item: Item
 	private let defaults: UserDefaults
 
-	init(item: Item = .mainApp, defaults: UserDefaults = .standard) {
+	init(item: Item? = nil, defaults: UserDefaults = .standard) {
+		let item = item ?? .mainApp
 		self.item = item
 		self.defaults = defaults
 		status = item.status()
