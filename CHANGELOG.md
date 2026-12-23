@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **Buttons used in the on-screen keyboard, folder navigator and swipe typing no longer also send their own shortcut.** Letting go of a button after it picked a folder, closed the navigator, pressed a highlighted key or cancelled a swipe could still run its normal mapping.
+- **Macros now finish pasting before the next step.** A macro that pasted text and then pressed Return sent Return first, and 2 pastes in a row could both paste the second text.
 - **Stick keys no longer stay held down.** If you pushed a stick that sends keys and then switched to a layer with another stick mode, or opened the command wheel or folder navigator, the key could stay down.
 - **Locking and unlocking.** Letting go of a button you were holding when the controller locked or unlocked no longer runs its shortcut.
 - **Slow shell commands no longer hold up other buttons.** A command that keeps running stops blocking later commands, webhooks and OBS actions after 1 second. Steps in a macro still wait for each other.
