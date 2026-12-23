@@ -11,7 +11,8 @@ enum TrialExperiment {
 
 	/// First byte of sha256("<experiment>:<install ID>"): even = unchanged, odd = the change.
 	static func getsChange(_ experiment: String, installID: String) -> Bool {
-		SHA256.hash(data: Data("\(experiment):\(installID)".utf8)).first! % 2 == 1
+		let digest = Array(SHA256.hash(data: Data("\(experiment):\(installID)".utf8)))
+		return digest[0] % 2 == 1
 	}
 }
 
