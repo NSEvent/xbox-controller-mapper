@@ -57,6 +57,20 @@ class ProfileManager: ObservableObject {
     @Published var activeProfileId: UUID?
 	@Published private(set) var selectedEditingProfileID: UUID?
 
+	// The Buttons canvas and the mapping sheet can be presented independently.
+	// Both must use the layout of the profile being edited, including after Replace.
+	let controllerLayoutLibrary: CustomControllerLayoutLibrary
+	@Published private(set) var customControllerLayouts: [CustomControllerLayout] = []
+
+	var editingControllerLayout: CustomControllerLayout? {
+		guard let id = editingProfile?.customControllerLayoutID else { return nil }
+		return customControllerLayouts.first { $0.id == id }
+	}
+
+	func reloadControllerLayouts() {
+		customControllerLayouts = controllerLayoutLibrary.installedLayouts()
+	}
+
 	var editingProfileID: UUID? { editingProfile?.id }
 
 	var editingProfile: Profile? {
@@ -131,6 +145,9 @@ class ProfileManager: ObservableObject {
             fileManager: fileManager
         )
         configURL = configPaths.configURL
+		controllerLayoutLibrary = CustomControllerLayoutLibrary(
+			directory: configPaths.configDirectory.appendingPathComponent("controller-layouts", isDirectory: true)
+		)
 	legacyConfigURLs = configPaths.legacyConfigURLs
         createDirectoryIfNeeded(at: configPaths.configDirectory)
 

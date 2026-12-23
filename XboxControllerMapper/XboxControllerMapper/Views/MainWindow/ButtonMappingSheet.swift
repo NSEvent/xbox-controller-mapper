@@ -6,12 +6,8 @@ struct ButtonMappingSheet: View {
     let button: ControllerButton
     @Binding var mapping: KeyMapping?
 	var presentationButton: ControllerButton? = nil
-	    var isDualSense: Bool = false
-	    var isNintendo: Bool = false
-	    var isSteamController: Bool = false
-	    var isAppleTVRemote: Bool = false
-	    var isWiimote: Bool = false
-	    var selectedLayerId: UUID? = nil  // nil = editing base layer
+	var controller = ControllerVisualDescriptor(family: .xbox)
+	var selectedLayerId: UUID? = nil  // nil = editing base layer
 
     @EnvironmentObject var profileManager: ProfileManager
     @EnvironmentObject var appMonitor: AppMonitor
@@ -216,6 +212,11 @@ struct ButtonMappingSheet: View {
         .animation(.easeInOut(duration: 0.2), value: primaryState.mappingType)
 		.mappingEditorScope($editorScope, profileId: profileManager.editingProfileID)
         .onAppear {
+			// MIDI conflicts can open this sheet before the Buttons tab appears.
+			if profileManager.editingProfile?.customControllerLayoutID != nil,
+			   profileManager.editingControllerLayout == nil {
+				profileManager.reloadControllerLayouts()
+			}
             loadCurrentMapping()
             // Initialize selectedExistingLayerId if there are unassigned layers
             if let firstUnassigned = unassignedLayers.first {
@@ -313,15 +314,24 @@ struct ButtonMappingSheet: View {
 
     // MARK: - Header
 
+	func headerButton(in layout: CustomControllerLayout?) -> (label: String, icon: ButtonIconView) {
+		let input = presentationButton ?? button
+		let panel = ControllerPanelDescriptor(controller, layout: layout)
+		return (panel.buttonLabel(input), panel.mappingIcon(for: input, isPressed: false))
+	}
+
     private var header: some View {
 		let physicalButton = presentationButton ?? button
+		let display = headerButton(in: profileManager.editingControllerLayout)
 		return HStack {
-				ButtonIconView(button: physicalButton, isPressed: false, isDualSense: isDualSense, isNintendo: isNintendo, isSteamController: isSteamController, isAppleTVRemote: isAppleTVRemote, isWiimote: isWiimote)
+				display.icon
 					.padding(.trailing, 8)
 
 				VStack(alignment: .leading, spacing: 4) {
-					Text("Configure \(physicalButton.displayName(forDualSense: isDualSense, forNintendo: isNintendo, forAppleTVRemote: isAppleTVRemote, forWiimote: isWiimote))")
+					Text("Configure \(display.label)")
 						.font(.headline)
+						.lineLimit(1)
+						.help(Text(verbatim: display.label))
 					if physicalButton != button {
 						Text("Shared with \(button.isXiaomiRemoteOnly ? "Xiaomi" : "Apple TV") \(button.displayName(forAppleTVRemote: true))")
 							.font(.caption).foregroundStyle(.secondary)
@@ -410,7 +420,7 @@ struct ButtonMappingSheet: View {
 
             VStack(alignment: .leading, spacing: 8) {
                 if primaryState.mappingType == .singleKey {
-					ActionMappingEditor(state: $primaryState, variant: .primary, showsScrollActionSettings: true, showWiimotePointer: isWiimote)
+					ActionMappingEditor(state: $primaryState, variant: .primary, showsScrollActionSettings: true, showWiimotePointer: controller.isWiimote)
 
                     // Show hold option if any mapping is configured
                     if primaryState.keyCode != nil || primaryState.modifiers.hasAny {
@@ -478,7 +488,7 @@ struct ButtonMappingSheet: View {
 						}
                     }
                 } else {
-					ActionMappingEditor(state: $primaryState, variant: .primary, showsScrollActionSettings: true, showWiimotePointer: isWiimote)
+					ActionMappingEditor(state: $primaryState, variant: .primary, showsScrollActionSettings: true, showWiimotePointer: controller.isWiimote)
                 }
             }
             .onChange(of: primaryState.keyCode) { _, newValue in

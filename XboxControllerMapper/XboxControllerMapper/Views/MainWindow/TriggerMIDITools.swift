@@ -40,11 +40,11 @@ struct TriggerMIDITools: View {
 	@ViewBuilder private func conflictEditor(_ item: TriggerMIDIConflict) -> some View {
 		switch item.destination {
 		case .button(let button, let layerId):
-			let state = controller.threadSafeControllerPresentationState
 			ButtonMappingSheet(button: button, mapping: Binding(get: {
 				if let layerId { return profiles.editingProfile?.layers.first { $0.id == layerId }?.buttonMappings[button] }
 				return profiles.editingProfile?.buttonMappings[button]
-			}, set: { _ in }), isDualSense: state.isPlayStation, isNintendo: state.isNintendo, isSteamController: state.isSteamController, isAppleTVRemote: state.isAppleTVRemote, selectedLayerId: layerId)
+			}, set: { _ in }), controller: .inputWorkflow(profile: profiles.editingProfile, using: controller),
+				selectedLayerId: layerId)
 		case .chord(let chord): ChordMappingSheet(editingChord: chord)
 		case .sequence(let sequence): SequenceMappingSheet(editingSequence: sequence)
 		case .layer(let layer): EditLayerSheet(layer: layer)

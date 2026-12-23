@@ -19,26 +19,9 @@ struct CustomControllerLayout: Decodable, Identifiable, Equatable {
 		let arrangement: Arrangement?
 	}
 
-	/// Older version 1 files could include arbitrary metadata named "label".
-	/// An unusable caption should never hide an otherwise valid layout.
-	struct ButtonLabel: Decodable, Equatable {
-		let text: String?
-
-		init(from decoder: Decoder) throws {
-			let value = try decoder.singleValueContainer()
-			guard let raw = try? value.decode(String.self), raw.utf8.count <= 128 else {
-				text = nil
-				return
-			}
-			let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-			let invalid = CharacterSet.newlines.union(.controlCharacters)
-			text = trimmed.isEmpty || trimmed.rangeOfCharacter(from: invalid) != nil ? nil : trimmed
-		}
-	}
-
 	struct Control: Decodable, Identifiable, Equatable {
 		let input: ControllerButton
-		let label: ButtonLabel?
+		let label: String?
 		let x: Double
 		let y: Double
 		let width: Double
@@ -46,6 +29,54 @@ struct CustomControllerLayout: Decodable, Identifiable, Equatable {
 		let panel: Panel?
 		let group: String?
 		let arrangement: Arrangement?
+
+		private enum CodingKeys: String, CodingKey {
+			case input, label, x, y, width, height, panel, group, arrangement
+		}
+
+		init(from decoder: Decoder) throws {
+			let fields = try decoder.container(keyedBy: CodingKeys.self)
+			input = try fields.decode(ControllerButton.self, forKey: .input)
+			x = try fields.decode(Double.self, forKey: .x)
+			y = try fields.decode(Double.self, forKey: .y)
+			width = try fields.decode(Double.self, forKey: .width)
+			height = try fields.decode(Double.self, forKey: .height)
+			panel = try fields.decodeIfPresent(Panel.self, forKey: .panel)
+			group = try fields.decodeIfPresent(String.self, forKey: .group)
+			arrangement = try fields.decodeIfPresent(Arrangement.self, forKey: .arrangement)
+			// Older layouts can contain unrelated metadata called "label".
+			// Compare unusable labels exactly like omitted ones on reimport.
+			label = (try? fields.decode(String.self, forKey: .label)).flatMap(Self.normalizedLabel)
+		}
+
+		private static func normalizedLabel(_ raw: String) -> String? {
+			guard raw.utf8.count <= 128 else { return nil }
+			let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+			var hasVisibleBase = false
+			for character in text {
+				// Subdivision flags combine a black flag with invisible tag scalars.
+				let scalars = character.unicodeScalars
+				if scalars.first?.value == 0x1F3F4 && scalars.last?.value == 0xE007F &&
+					scalars.dropFirst().allSatisfy({ (0xE0020...0xE007F).contains($0.value) }) {
+					hasVisibleBase = true
+					continue
+				}
+				for scalar in scalars {
+					let properties = scalar.properties
+					if properties.isJoinControl { continue }
+					switch properties.generalCategory {
+					case .control, .format, .lineSeparator, .paragraphSeparator:
+						return nil
+					case .spaceSeparator, .nonspacingMark, .spacingMark, .enclosingMark, .unassigned:
+						continue
+					default:
+						// U+2800 (Braille blank) is a symbol, but has no visible dots.
+						if !properties.isDefaultIgnorableCodePoint && scalar.value != 0x2800 { hasVisibleBase = true }
+					}
+				}
+			}
+			return hasVisibleBase ? text : nil
+		}
 
 		var groupName: String? { group ?? panel?.group }
 		var region: CGRect { CGRect(x: x, y: y, width: width, height: height) }
@@ -103,7 +134,7 @@ struct CustomControllerLayout: Decodable, Identifiable, Equatable {
 
 	/// Key by physical input because a cross can reorder the controls.
 	func labelOverride(for input: ControllerButton) -> String? {
-		controls.first(where: { $0.input == input })?.label?.text
+		controls.first(where: { $0.input == input })?.label
 	}
 
 	static let maximumFileSize = 6 * 1024 * 1024

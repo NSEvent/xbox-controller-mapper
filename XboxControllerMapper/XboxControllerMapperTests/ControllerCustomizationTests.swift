@@ -1,9 +1,32 @@
 import AppKit
+import SwiftUI
 import XCTest
 @testable import ControllerKeys
 
 @MainActor
 final class ControllerCustomizationTests: MappingEngineTestCase {
+	func testEditorFollowsTheEditedProfilesInstalledLayout() throws {
+		let root = URL(fileURLWithPath: #filePath)
+			.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+		let source = root.appendingPathComponent("docs/controller-layouts/example.json")
+		let library = profileManager.controllerLayoutLibrary
+		XCTAssertEqual(library.directory.deletingLastPathComponent().standardizedFileURL.path, testConfigDirectory.standardizedFileURL.path)
+		let installed = try library.importLayout(from: source)
+		defer { try? library.delete(installed) }
+		var editing = profileManager.createProfile(name: "Custom")
+		editing.customControllerLayoutID = installed.id
+		profileManager.updateProfile(editing)
+		profileManager.selectProfileForEditing(editing)
+		profileManager.reloadControllerLayouts()
+		XCTAssertEqual(profileManager.editingControllerLayout, installed)
+		let sheet = ButtonMappingSheet(button: .menu, mapping: .constant(nil),
+			controller: ControllerVisualDescriptor(family: .nintendo))
+		XCTAssertEqual(sheet.headerButton(in: profileManager.editingControllerLayout).label, "Menu")
+		profileManager.selectProfileForEditing(profileManager.activeProfile)
+		XCTAssertNil(profileManager.editingControllerLayout)
+		XCTAssertEqual(sheet.headerButton(in: profileManager.editingControllerLayout).label, "+")
+	}
+
 	func testLayoutsStayPinnedAcrossProfileSwitchesAndControllerActivity() throws {
 		profileManager.bindControllerPreview(to: controllerService)
 		let first = try XCTUnwrap(profileManager.activeProfile)
@@ -172,6 +195,43 @@ final class CustomControllerLayoutTests: XCTestCase {
 		XCTAssertEqual(panel.inputs.map { model.labelOverride(for: $0) }, [nil, nil, "→", nil])
 	}
 
+	@MainActor
+	func testMappingSheetMatchesLayoutWithoutChangingTheBindingOrHardware() throws {
+		let model = try layout(inputs: [.leftTrigger, .rightTrigger, .xbox], group: "pad",
+			buttonStyle: "nintendo", labels: [.leftTrigger: "L2", .rightTrigger: "R2"])
+		for family in [ControllerVisualFamily.xbox, .nintendo, .dualShock, .wiimote] {
+			let hardware = ControllerVisualDescriptor(family: family)
+			for (input, expected) in [(ControllerButton.leftTrigger, "L2"), (.rightTrigger, "R2"), (.xbox, "Home")] {
+				let sheet = ButtonMappingSheet(button: input, mapping: .constant(nil), controller: hardware)
+				let header = sheet.headerButton(in: model)
+				XCTAssertEqual(header.label, expected)
+				XCTAssertEqual(header.icon.labelOverride, input == .xbox ? nil : expected)
+				XCTAssertTrue(header.icon.isNintendo)
+				XCTAssertEqual(sheet.button, input)
+				XCTAssertEqual(sheet.controller, hardware)
+				XCTAssertEqual(sheet.headerButton(in: nil).label, hardware.buttonLabel(input))
+			}
+		}
+		let remote = try layout(inputs: [.xiaomiOK, .xiaomiHome], group: "remote", labels: [.xiaomiOK: "Select"])
+		let shared = ButtonMappingSheet(button: .touchpadButton, mapping: .constant(nil),
+			presentationButton: .xiaomiOK, controller: ControllerVisualDescriptor(family: .xiaomiRemote))
+		XCTAssertEqual(shared.headerButton(in: remote).label, "Select")
+		XCTAssertEqual(shared.headerButton(in: remote).icon.button, .xiaomiOK)
+		XCTAssertEqual(shared.button, .touchpadButton)
+	}
+
+	func testCombinedCharactersNeedAVisibleBaseAndPreserveTheirJoiners() throws {
+		let scotland = "🏴\u{E0067}\u{E0062}\u{E0073}\u{E0063}\u{E0074}\u{E007F}"
+		for label in ["🧑‍💻", "🏳️‍🌈", scotland, "👁️", "می‌خواهم", "e\u{301}", "R₂"] {
+			let model = try layout(inputs: [.a, .b], group: "pad", labels: [.a: label])
+			XCTAssertEqual(model.labelOverride(for: .a), label)
+		}
+		for label in ["\u{FE0F}", "\u{200D}", "\u{2800}", " \u{301}", "\u{3164}", "x\u{202E}y"] {
+			let model = try layout(inputs: [.a, .b], group: "pad", labels: [.a: label])
+			XCTAssertNil(model.labelOverride(for: .a), label.debugDescription)
+		}
+	}
+
 	func testDpadCrossUsesPhysicalOrderAndKeepsThePanelOffset() throws {
 		let inputs: [ControllerButton] = [.dpadDown, .dpadRight, .dpadLeft, .dpadUp]
 		let automatic = try layout(inputs: inputs, group: "dpad")
@@ -304,6 +364,11 @@ final class CustomControllerLayoutTests: XCTestCase {
 		XCTAssertTrue(legacy.panelPlan.panels.isEmpty)
 		XCTAssertEqual(legacy.panelPlan.list, legacy.controls)
 
+		for ignored: Any in [NSNull(), 1, ["name": "legacy"], " ", "\u{FE0F}", "bad\nline", String(repeating: "a", count: 129)] {
+			try writeLayout(x: 0.1, label: ignored)
+			XCTAssertEqual(try library.importLayout(from: incoming), legacy)
+		}
+
 		try writeLayout(x: 0.9)
 		XCTAssertThrowsError(try library.importLayout(from: incoming))
 		XCTAssertEqual(library.installedLayouts().map(\.id), [id])
@@ -338,8 +403,11 @@ final class CustomControllerLayoutTests: XCTestCase {
 		XCTAssertEqual(reloaded.panelPlan.list.first?.input, .a)
 		XCTAssertEqual(reloaded.labelOverride(for: .a), "OK")
 
-		try writeLayout(x: 0.1, label: 1)
-		let legacyMetadata = try CustomControllerLayout.load(from: incoming).layout
-		XCTAssertNil(legacyMetadata.labelOverride(for: .a))
+		try writeLayout(x: 0.1, label: " OK ")
+		XCTAssertEqual(try library.importLayout(from: incoming), reloaded)
+		try writeLayout(x: 0.1, label: " ")
+		XCTAssertThrowsError(try library.importLayout(from: incoming)) { error in
+			XCTAssertTrue(error is CustomControllerLayoutLibrary.Replacement)
+		}
 	}
 }

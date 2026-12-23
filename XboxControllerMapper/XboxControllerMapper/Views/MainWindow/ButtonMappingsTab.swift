@@ -56,16 +56,14 @@ struct ButtonMappingsTab: View {
 	@State private var pendingLayoutDeletion: CustomControllerLayout?
 	@State private var pendingLayoutReplacement: CustomControllerLayoutLibrary.Replacement?
 	@State private var layoutImportProfileID: UUID?
-	@State private var customLayouts: [CustomControllerLayout] = []
+	private var customLayouts: [CustomControllerLayout] { profileManager.customControllerLayouts }
 
 	private var layoutLibrary: CustomControllerLayoutLibrary {
-		CustomControllerLayoutLibrary(
-			directory: URL(fileURLWithPath: Config.configDirectory).appendingPathComponent("controller-layouts", isDirectory: true)
-		)
+		profileManager.controllerLayoutLibrary
 	}
 
 	private var selectedCustomLayout: CustomControllerLayout? {
-		customLayouts.first { $0.id == profileManager.editingProfile?.customControllerLayoutID }
+		profileManager.editingControllerLayout
 	}
 
 	private func setCustomLayout(_ layout: CustomControllerLayout?) {
@@ -480,7 +478,7 @@ struct ButtonMappingsTab: View {
 	}
 
 	private func finishImport(_ layout: CustomControllerLayout) {
-		customLayouts = layoutLibrary.installedLayouts()
+		profileManager.reloadControllerLayouts()
 		if profileManager.editingProfileID == layoutImportProfileID { setCustomLayout(layout) }
 		layoutImportProfileID = nil
 	}
@@ -490,7 +488,7 @@ struct ButtonMappingsTab: View {
 			try layoutLibrary.replace(replacement)
 			finishImport(replacement.incoming)
 		} catch {
-			customLayouts = layoutLibrary.installedLayouts()
+			profileManager.reloadControllerLayouts()
 			layoutError = error.localizedDescription
 		}
 	}
@@ -502,7 +500,7 @@ struct ButtonMappingsTab: View {
 		} catch {
 			layoutError = error.localizedDescription
 		}
-		customLayouts = layoutLibrary.installedLayouts()
+		profileManager.reloadControllerLayouts()
 	}
 
 	private func layoutUsage(_ layout: CustomControllerLayout) -> String {
@@ -604,7 +602,7 @@ struct ButtonMappingsTab: View {
 			// even on a wide window). Pin it to its label width instead.
 			.fixedSize()
 			.help("Preview controller layout")
-			.onAppear { customLayouts = layoutLibrary.installedLayouts() }
+			.onAppear { profileManager.reloadControllerLayouts() }
 			.fileImporter(isPresented: $showingLayoutImporter, allowedContentTypes: [.json], onCompletion: importLayout)
 			.alert("Delete Layout?", isPresented: Binding(
 				get: { pendingLayoutDeletion != nil },
