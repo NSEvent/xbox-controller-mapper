@@ -7,9 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.12.7] - 2026-12-23
+
 ### Added
 
 - **Custom button labels.** Add `"label": "L2"` to a control in your layout JSON to match the name printed on the button. Other buttons keep the layout's style.
+- **Trial reminder.** If you allow notifications, some new trial users get up to 2 reminders to come back, the next day and 3 days later. They stop once you return, buy a license or turn off usage analytics.
 
 ### Fixed
 
