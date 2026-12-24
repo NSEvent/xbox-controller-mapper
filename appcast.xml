@@ -3,12 +3,12 @@
     <channel>
         <title>ControllerKeys</title>
         <item>
-            <title>2.12.6</title>
-            <pubDate>Tue, 22 Dec 2026 12:58:58 -0800</pubDate>
-            <sparkle:version>43</sparkle:version>
-            <sparkle:shortVersionString>2.12.6</sparkle:shortVersionString>
+            <title>2.12.7</title>
+            <pubDate>Wed, 23 Dec 2026 18:55:37 -0800</pubDate>
+            <sparkle:version>44</sparkle:version>
+            <sparkle:shortVersionString>2.12.7</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>14.6</sparkle:minimumSystemVersion>
-            <enclosure url="https://github.com/NSEvent/xbox-controller-mapper/releases/download/v2.12.6/ControllerKeys-2.12.6.dmg" length="38925928" type="application/octet-stream" sparkle:edSignature="3jmCrRKt6QlZubfUab09cjQv0my3gyMXWpjPee1L6MtTj0QxDWkdgMZJ7YAJu9RZw8+VgfiwCh1D0Y1gLH2kAA=="/>
+            <enclosure url="https://github.com/NSEvent/xbox-controller-mapper/releases/download/v2.12.7/ControllerKeys-2.12.7.dmg" length="39029208" type="application/octet-stream" sparkle:edSignature="D9aU7ZC31AJbwc58LCOpvYaG2WIwcnTVcz7PzFMWmH/hpVAZhK0qWy4pSH7otTSytyjjBpzd1Om6l+Km+kRoDw=="/>
         </item>
     </channel>
 </rss>
