@@ -490,26 +490,14 @@ struct Config {
     static let gestureHapticSharpness: Float = 0.8
     static let gestureHapticDuration: TimeInterval = 0.1
 
-    // MARK: - Update Checking
-    /// GitHub repo for checking releases
-    static let updateCheckGitHubRepo: String = "NSEvent/xbox-controller-mapper"
+    // MARK: - Purchase
     /// Gumroad purchase URL
-    static let updateCheckGumroadURL: String = "https://thekevintang.gumroad.com/l/xbox-controller-mapper"
+    static let gumroadURL: String = "https://thekevintang.gumroad.com/l/xbox-controller-mapper"
     /// List price shown on in-app buy buttons, so the ask is concrete before
     /// the checkout page loads. A price change must update this, the Gumroad
     /// listing, AND TelemetryModels.offerVersion together — offerVersion
     /// stamps the price into every telemetry event for offer attribution.
     static let licensePriceDisplay: String = "$19.99"
-    /// Minimum interval between update checks (24 hours)
-    static let updateCheckInterval: TimeInterval = 86400
-    /// Suppress notifications for "remind later" duration (3 days)
-    static let updateCheckRemindLaterInterval: TimeInterval = 259200
-    /// UserDefaults key for last update check timestamp
-    static let updateCheckLastCheckedKey: String = "updateCheck.lastChecked"
-    /// UserDefaults key for version the user chose to skip
-    static let updateCheckSkippedVersionKey: String = "updateCheck.skippedVersion"
-    /// UserDefaults key for "remind me later" timestamp
-    static let updateCheckRemindLaterDateKey: String = "updateCheck.remindLaterDate"
 
     // MARK: - Battery Monitoring
     /// Interval between battery info updates (seconds)

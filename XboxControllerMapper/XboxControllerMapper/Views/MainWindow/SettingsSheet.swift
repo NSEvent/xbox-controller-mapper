@@ -363,7 +363,7 @@ struct SettingsSheet: View {
                     .disabled(isVerifyingLicense || licenseKeyInput.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
 
-				if let url = URL(string: Config.updateCheckGumroadURL) {
+				if let url = URL(string: Config.gumroadURL) {
                     Button(String(format: String(localized: "Buy a license — %@"), Config.licensePriceDisplay)) {
                         if NSWorkspace.shared.open(url) {
                             TelemetryService.shared.checkoutOpened(surface: "settings")

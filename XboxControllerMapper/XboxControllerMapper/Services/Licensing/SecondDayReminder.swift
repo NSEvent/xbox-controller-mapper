@@ -48,7 +48,7 @@ enum SecondDayReminderPlan {
 
 /// Reminds a new trial user to come back on a second day, at most twice.
 ///
-/// Most trials that set up a mapping never open the app again, and after a restart
+/// Most trials that set up a mapping never open the app again, and once it is quit
 /// the controller does nothing until they do. So this uses notifications macOS
 /// delivers even while ControllerKeys is closed, scheduled during the first day and
 /// withdrawn as soon as the user returns, buys, or opts out of analytics.

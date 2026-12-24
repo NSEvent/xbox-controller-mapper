@@ -352,7 +352,7 @@ struct ContentView: View {
             ReviewRequestSheet(
                 onLeaveReview: {
                     ReviewRequestManager.shared.apply(.leaveReview)
-                    if let url = URL(string: Config.updateCheckGumroadURL) {
+                    if let url = URL(string: Config.gumroadURL) {
                         NSWorkspace.shared.open(url)
                     }
                     showingReviewRequest = false

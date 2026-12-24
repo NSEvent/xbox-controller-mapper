@@ -94,7 +94,6 @@ final class ServiceContainer {
     let inputLogService: InputLogService
     let usageStatsService: UsageStatsService
     let batteryNotificationManager: BatteryNotificationManager
-    let updateCheckService: UpdateCheckService
     let ouraRingInputService: OuraRingInputService
     let beamdeskInputService: BeamdeskInputService
     let steamDeckInput: SteamDeckInput
@@ -206,13 +205,6 @@ final class ServiceContainer {
         self.batteryNotificationManager = batteryNotificationManager
         if !AppRuntime.isRunningTests {
             batteryNotificationManager.startMonitoring(controllerService: controllerService)
-        }
-
-        let updateCheckService = UpdateCheckService()
-        self.updateCheckService = updateCheckService
-        // Skip in screenshot mode too — an update alert would land mid-capture.
-        if !AppRuntime.isRunningTests, AppRuntime.screenshotVariant == nil {
-            updateCheckService.checkForUpdates()
         }
 
         // Trial enforcement: keep mapping off once the 14-day trial expires

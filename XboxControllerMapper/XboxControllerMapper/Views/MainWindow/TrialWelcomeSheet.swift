@@ -85,7 +85,7 @@ struct TrialWelcomeSheet: View {
                     .disabled(isVerifying || licenseKeyInput.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
 
-                if URL(string: Config.updateCheckGumroadURL) != nil {
+                if URL(string: Config.gumroadURL) != nil {
                     Button("Get your license key on Gumroad") {
                         openCheckout(surface: "trial_welcome_link")
                     }
@@ -202,7 +202,7 @@ struct TrialWelcomeSheet: View {
     }
 
     private func openCheckout(surface: String) {
-        guard let url = URL(string: Config.updateCheckGumroadURL) else { return }
+        guard let url = URL(string: Config.gumroadURL) else { return }
         if NSWorkspace.shared.open(url) {
             TelemetryService.shared.checkoutOpened(surface: surface)
         }

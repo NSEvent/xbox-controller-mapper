@@ -13,7 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- **Launch at Login now works.** The switch saved your choice but never told macOS, so ControllerKeys stayed closed after a restart. If you had it on, it takes effect the next time you open the app.
+- **Launch at Login now works.** The switch saved your choice but never told macOS, so ControllerKeys only came back after a restart if macOS happened to reopen it. If you had it on, it takes effect the next time you open the app.
+- **One update prompt instead of two.** ControllerKeys could show 2 update windows at launch, and the older one sent you to Gumroad to download by hand. Only the built-in updater remains.
 - **Buttons used in the on-screen keyboard, folder navigator and swipe typing no longer also send their own shortcut.** Letting go of a button after it picked a folder, closed the navigator, pressed a highlighted key or cancelled a swipe could still run its normal mapping.
 - **Macros now finish pasting before the next step.** A macro that pasted text and then pressed Return sent Return first, and 2 pastes in a row could both paste the second text.
 - **Stick keys no longer stay held down.** If you pushed a stick that sends keys and then switched to a layer with another stick mode, or opened the command wheel or folder navigator, the key could stay down.
