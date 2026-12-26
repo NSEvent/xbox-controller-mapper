@@ -5,13 +5,13 @@ import CoreGraphics
 @MainActor
 final class BufferedDoubleTapTimingTests: MappingEngineTestCase {
 	private func install(_ button: ControllerButton = .dpadUp, shift: Bool = false,
-		chord: Bool = false, realtime: Bool = false) async {
+		chord: Bool = false, realtime: Bool = false, threshold: TimeInterval = 0.25) async {
 		await MainActor.run {
 			controllerService.chordWindow = 0.15
 			let flags = ModifierFlags(command: true, shift: shift)
 			var profile = Profile(name: "Buffered tap timing", buttonMappings: [
 				button: KeyMapping(keyCode: 48, modifiers: flags,
-					doubleTapMapping: DoubleTapMapping(keyCode: 50, modifiers: flags, threshold: 0.25))
+					doubleTapMapping: DoubleTapMapping(keyCode: 50, modifiers: flags, threshold: threshold))
 			])
 			profile.inputLatencyMode = realtime ? .realtime : .standard
 			if chord { profile.chordMappings = [ChordMapping(buttons: [button, .b], keyCode: 3)] }
@@ -189,7 +189,8 @@ final class BufferedDoubleTapTimingTests: MappingEngineTestCase {
 	}
 
 	func testLockUnlockCannotReviveAReservedOldPress() async {
-		await install()
+		// Wide enough that a slow machine still sees the second press as a double tap.
+		await install(threshold: 1)
 		await firstTap()
 		await MainActor.run { controllerService.buttonPressed(.dpadUp) }
 		let state = await MainActor.run { mappingEngine.state }
@@ -201,7 +202,7 @@ final class BufferedDoubleTapTimingTests: MappingEngineTestCase {
 		XCTAssertFalse(mappingEngine.performLockToggle())
 		await waitForTasks(0.2)
 		await MainActor.run { controllerService.buttonReleased(.dpadUp) }
-		await waitForTasks(0.35)
+		await waitForTasks(1.2)  // Past the double-tap window.
 		XCTAssertTrue(mockInputSimulator.events.filter {
 			if case .pressKey = $0 { return true }; return false
 		}.isEmpty)

@@ -28,7 +28,11 @@ final class OverlayFadeReshowTests: XCTestCase {
 		XCTAssertTrue(panel.isVisible)
 
 		fader.fadeOut(panel, duration: 0.15)
-		await settle()
+		// A busy Mac can finish the fade well after its 0.15 s.
+		let deadline = Date().addingTimeInterval(3)
+		while panel.isVisible, Date() < deadline {
+			try? await Task.sleep(nanoseconds: 10_000_000)
+		}
 		XCTAssertFalse(panel.isVisible, "an uninterrupted fade-out still orders the panel out")
 	}
 

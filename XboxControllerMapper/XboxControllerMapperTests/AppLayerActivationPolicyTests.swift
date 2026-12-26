@@ -250,13 +250,13 @@ final class AppLayerRuntimeTransitionTests: MappingEngineTestCase {
 			appMonitor.frontmostBundleId = firstBundleId
 			controllerService.buttonPressed(.a)
 		}
-		await waitForTasks(0.2)
+		let held = await waitForCondition { self.mockInputSimulator.isHoldingModifiers(.maskShift) }
+		XCTAssertTrue(held, "The first app layer's Shift must be held before the app changes")
 
-		await MainActor.run {
-			XCTAssertTrue(mockInputSimulator.isHoldingModifiers(.maskShift))
-			appMonitor.frontmostBundleId = secondBundleId
-		}
-		await waitForTasks(0.15)
+		await MainActor.run { appMonitor.frontmostBundleId = secondBundleId }
+		let released = await waitForCondition { !self.mockInputSimulator.isHoldingModifiers(.maskShift) }
+		XCTAssertTrue(released, "Changing the app layer must release its held Shift")
+		await waitForTasks(0.1) // A wrongly started Command hold would arrive here.
 
 		await MainActor.run {
 			XCTAssertFalse(mockInputSimulator.isHoldingModifiers(.maskShift))
@@ -515,17 +515,17 @@ final class AppLayerRuntimeTransitionTests: MappingEngineTestCase {
 
 		profileManager.setActiveProfile(sourceProfile)
 		controllerService.buttonPressed(.xboxPaddle1)
-		await waitForTasks(0.2)
+		await waitForMIDIEvents(1)
 
 		profileManager.setActiveProfile(destinationProfile)
-		await waitForTasks(0.1)
+		await waitForMIDIEvents(2)
 		XCTAssertEqual(
 			mockMIDIService.events,
 			[.press(outgoingMessage), .release(outgoingMessage)]
 		)
 
 		controllerService.buttonPressed(.leftPaddle)
-		await waitForTasks(0.2)
+		await waitForMIDIEvents(3)
 		controllerService.buttonReleased(.xboxPaddle1)
 		await waitForTasks(0.1)
 
@@ -536,7 +536,7 @@ final class AppLayerRuntimeTransitionTests: MappingEngineTestCase {
 		)
 
 		controllerService.buttonReleased(.leftPaddle)
-		await waitForTasks(0.1)
+		await waitForMIDIEvents(4)
 		XCTAssertEqual(
 			mockMIDIService.events,
 			[
@@ -546,5 +546,10 @@ final class AppLayerRuntimeTransitionTests: MappingEngineTestCase {
 				.release(incomingMessage)
 			]
 		)
+	}
+
+	/// Callers compare the exact events afterwards, which also reports a timeout.
+	private func waitForMIDIEvents(_ count: Int) async {
+		_ = await waitForCondition { self.mockMIDIService.events.count >= count }
 	}
 }

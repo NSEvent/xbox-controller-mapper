@@ -20,7 +20,7 @@ final class AlternateGestureLockTests: MappingEngineTestCase {
 			XCTAssertEqual(keyPresses, [], "locked=\(expected)")
 		}
 		await tap()
-		await waitForTasks(0.7)
+		await waitForKeyPress()
 		XCTAssertEqual(keyPresses, [primaryKey], "after unlocking, a single tap works again")
 	}
 
@@ -41,18 +41,18 @@ final class AlternateGestureLockTests: MappingEngineTestCase {
 	func testLongHoldLocksAndUnlocksWithoutSendingAKey() async throws {
 		await install(KeyMapping(
 			keyCode: primaryKey,
-			longHoldMapping: LongHoldMapping(keyCode: KeyCodeMapping.controllerLock, threshold: 0.15)
+			longHoldMapping: LongHoldMapping(keyCode: KeyCodeMapping.controllerLock, threshold: 1.0)
 		))
 		for expected in [true, false] {
 			await press()
 			await assertLocked(expected)
-			await release(after: 0.4)
+			await release(after: 1.2)
 			await waitForTasks(0.1)
 			await assertLocked(expected)
 			XCTAssertEqual(keyPresses, [], "locked=\(expected)")
 		}
 		await tap()
-		await waitForTasks(0.2)
+		await waitForKeyPress()
 		XCTAssertEqual(keyPresses, [primaryKey], "the first tap after unlocking works")
 	}
 
@@ -72,19 +72,19 @@ final class AlternateGestureLockTests: MappingEngineTestCase {
 		await waitForTasks(0.3)
 		XCTAssertEqual(keyPresses, [])
 		await tap()
-		await waitForTasks(0.4)
+		await waitForKeyPress()
 		XCTAssertEqual(keyPresses, [primaryKey])
 	}
 
 	func testShortPressWhileLockedDoesNotUnlockLater() async throws {
 		await install(KeyMapping(
 			keyCode: primaryKey,
-			longHoldMapping: LongHoldMapping(keyCode: KeyCodeMapping.controllerLock, threshold: 0.2)
+			longHoldMapping: LongHoldMapping(keyCode: KeyCodeMapping.controllerLock, threshold: 1.0)
 		))
 		await MainActor.run { _ = mappingEngine.performLockToggle() }
 		await press()
 		await release(after: 0.05)
-		await waitForTasks(0.4)
+		await waitForTasks(1.2) // Past the threshold.
 		await assertLocked(true)
 		XCTAssertEqual(keyPresses, [])
 	}
@@ -125,7 +125,7 @@ final class AlternateGestureLockTests: MappingEngineTestCase {
 		XCTAssertEqual(keyPresses, [])
 
 		await tap()
-		await waitForTasks(0.2)
+		await waitForKeyPress()
 		XCTAssertEqual(keyPresses, [primaryKey], "the next press works normally")
 	}
 
@@ -205,6 +205,11 @@ final class AlternateGestureLockTests: MappingEngineTestCase {
 			default: return nil
 			}
 		}
+	}
+
+	private func waitForKeyPress() async {
+		_ = await waitForCondition { !self.keyPresses.isEmpty }
+		await waitForTasks(0.1) // A duplicate would arrive here.
 	}
 
 	private func install(_ mapping: KeyMapping) async {

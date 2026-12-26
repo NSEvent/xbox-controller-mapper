@@ -87,7 +87,8 @@ final class RemoteButtonEquivalenceMappingTests: MappingEngineTestCase {
 				let input = appleInput ? pair.apple : pair.xiaomi
 				controllerService.handleButton(input, pressed: true)
 				controllerService.handleButton(input, pressed: false)
-				await waitForTasks(0.2)
+				_ = await waitForCondition { !self.keys().isEmpty }
+				await waitForTasks(0.05) // A duplicate key would arrive here.
 				XCTAssertEqual(keys(), [UInt16(index)], "\(input) must inherit its saved counterpart once")
 			}
 		}

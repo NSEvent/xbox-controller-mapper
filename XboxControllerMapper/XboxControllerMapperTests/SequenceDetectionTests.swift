@@ -62,11 +62,21 @@ final class SequenceDetectionTests: XCTestCase {
         await Task.yield()
     }
 
+    /// Waits for the sequence's key 99, then leaves time for a second firing to show.
+    private func waitForSequenceKey() async {
+        let simulator = mockInputSimulator!
+        _ = await waitForCondition {
+            simulator.events.contains { if case .pressKey(99, _) = $0 { return true }; return false }
+        }
+        await waitForTasks(0.2)
+    }
+
     /// Tests that a simple 3-step sequence (A → B → X) fires via direct callbacks
     func testSequenceDetection_ThreeDistinctButtons() async throws {
         await MainActor.run {
             let seq = SequenceMapping(
                 steps: [.a, .b, .x],
+                stepTimeout: 5,  // Out of reach of a stalled runner
                 keyCode: 99  // F16
             )
             profileManager.setActiveProfile(Profile(
@@ -85,7 +95,7 @@ final class SequenceDetectionTests: XCTestCase {
             }
             await waitForTasks(0.05)
         }
-        await waitForTasks(0.1)
+        await waitForSequenceKey()
 
         await MainActor.run {
             let sequenceActions = mockInputSimulator.events.filter { event in
@@ -101,6 +111,7 @@ final class SequenceDetectionTests: XCTestCase {
         await MainActor.run {
             let seq = SequenceMapping(
                 steps: [.leftThumbstick, .leftThumbstick, .leftThumbstick],
+                stepTimeout: 5,  // Out of reach of a stalled runner
                 keyCode: 99
             )
             profileManager.setActiveProfile(Profile(
@@ -119,7 +130,7 @@ final class SequenceDetectionTests: XCTestCase {
             }
             await waitForTasks(0.05)
         }
-        await waitForTasks(0.1)
+        await waitForSequenceKey()
 
         await MainActor.run {
             let sequenceActions = mockInputSimulator.events.filter { event in
@@ -135,6 +146,7 @@ final class SequenceDetectionTests: XCTestCase {
         await MainActor.run {
             let seq = SequenceMapping(
                 steps: [.leftThumbstick, .leftThumbstick, .leftThumbstick],
+                stepTimeout: 5,  // Out of reach of a stalled runner
                 keyCode: 99
             )
             profileManager.setActiveProfile(Profile(
@@ -156,7 +168,7 @@ final class SequenceDetectionTests: XCTestCase {
             }
             await waitForTasks(0.05)
         }
-        await waitForTasks(0.2)
+        await waitForSequenceKey()
 
         await MainActor.run {
             let sequenceActions = mockInputSimulator.events.filter { event in
@@ -172,6 +184,7 @@ final class SequenceDetectionTests: XCTestCase {
         await MainActor.run {
             let seq = SequenceMapping(
                 steps: [.leftThumbstick, .leftThumbstick, .leftThumbstick],
+                stepTimeout: 5,  // Out of reach of a stalled runner
                 keyCode: 99
             )
             let l3Mapping = KeyMapping(keyCode: 50)  // Regular key mapping for L3
@@ -191,7 +204,7 @@ final class SequenceDetectionTests: XCTestCase {
             }
             await waitForTasks(0.05)
         }
-        await waitForTasks(0.1)
+        await waitForSequenceKey()
 
         await MainActor.run {
             // Individual key presses should fire (3 times)
@@ -215,6 +228,7 @@ final class SequenceDetectionTests: XCTestCase {
         await MainActor.run {
             let seq = SequenceMapping(
                 steps: [.a, .a],
+                stepTimeout: 5,  // Out of reach of a stalled runner
                 keyCode: 99
             )
             profileManager.setActiveProfile(Profile(
@@ -232,7 +246,7 @@ final class SequenceDetectionTests: XCTestCase {
             }
             await waitForTasks(0.05)
         }
-        await waitForTasks(0.1)
+        await waitForSequenceKey()
 
         await MainActor.run {
             let sequenceActions = mockInputSimulator.events.filter { event in
@@ -280,11 +294,7 @@ final class SequenceDetectionTests: XCTestCase {
                 await waitForTasks(0.2)
             }
         }
-        let simulator = mockInputSimulator!
-        _ = await waitForCondition {
-            simulator.events.contains { if case .pressKey(99, _) = $0 { return true }; return false }
-        }
-        await waitForTasks(0.2)  // A second firing would arrive here.
+        await waitForSequenceKey()
 
         await MainActor.run {
             XCTAssertEqual(

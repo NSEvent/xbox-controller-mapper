@@ -294,7 +294,7 @@ final class JoystickCustomDirectionMappingTests: XCTestCase {
         await MainActor.run {
             controllerService.setLeftStickForTesting(CGPoint(x: 0, y: 0.9))
         }
-        await waitForTasks(0.2)
+        await waitForTasks(0.2) { self.startHoldCount(for: 10) >= 1 && self.controllerService.activeButtons.contains(.leftStickUp) }
 
         XCTAssertEqual(startHoldCount(for: 10), 1, "Entering Left Stick Up should press the mapped virtual button once")
         let upIsActive = await isActiveButton(.leftStickUp)
@@ -303,7 +303,7 @@ final class JoystickCustomDirectionMappingTests: XCTestCase {
         await MainActor.run {
             controllerService.setLeftStickForTesting(.zero)
         }
-        await waitForTasks(0.2)
+        await waitForTasks(0.2) { self.stopHoldCount(for: 10) >= 1 && !self.controllerService.activeButtons.contains(.leftStickUp) }
 
         XCTAssertEqual(stopHoldCount(for: 10), 1, "Returning to center should release the mapped virtual button")
         let upCleared = await isActiveButton(.leftStickUp)
@@ -326,7 +326,7 @@ final class JoystickCustomDirectionMappingTests: XCTestCase {
 		await MainActor.run {
 			controllerService.setLeftStickForTesting(CGPoint(x: 0.9, y: 0.9))
 		}
-		await waitForTasks(0.2)
+		await waitForTasks(0.2) { self.startHoldCount(for: KeyCodeMapping.keyW) >= 1 && self.startHoldCount(for: KeyCodeMapping.keyD) >= 1 && self.controllerService.activeButtons.contains(.leftStickUp) && self.controllerService.activeButtons.contains(.leftStickRight) }
 
 		XCTAssertEqual(startHoldCount(for: KeyCodeMapping.keyW), 1, "Diagonal up-right should press W")
 		XCTAssertEqual(startHoldCount(for: KeyCodeMapping.keyD), 1, "Diagonal up-right should press D")
@@ -356,7 +356,7 @@ final class JoystickCustomDirectionMappingTests: XCTestCase {
 		await MainActor.run {
 			controllerService.setLeftStickForTesting(CGPoint(x: 0.9, y: 0.9))
 		}
-		await waitForTasks(0.2)
+		await waitForTasks(0.2) { self.startHoldCount(for: KeyCodeMapping.keyI) >= 1 && self.startHoldCount(for: KeyCodeMapping.keyL) >= 1 && self.controllerService.activeButtons.contains(.leftStickUp) && self.controllerService.activeButtons.contains(.leftStickRight) }
 
 		XCTAssertEqual(startHoldCount(for: KeyCodeMapping.keyI), 1, "Diagonal up-right should press the custom Up key")
 		XCTAssertEqual(startHoldCount(for: KeyCodeMapping.keyL), 1, "Diagonal up-right should press the custom Right key")
@@ -386,7 +386,7 @@ final class JoystickCustomDirectionMappingTests: XCTestCase {
 		await MainActor.run {
 			controllerService.setLeftStickForTesting(CGPoint(x: 0.9, y: 0.9))
 		}
-		await waitForTasks(0.2)
+		await waitForTasks(0.2) { self.startHoldCount(for: 12) >= 1 && self.controllerService.activeButtons.contains(.leftStickUpRight) }
 
 		XCTAssertEqual(startHoldCount(for: 12), 1)
 		XCTAssertEqual(startHoldCount(for: 10), 0, "Eight-way diagonal input must not also trigger Up")
@@ -421,7 +421,7 @@ final class JoystickCustomDirectionMappingTests: XCTestCase {
 		await MainActor.run {
 			controllerService.setLeftStickForTesting(CGPoint(x: 0.9, y: 0.9))
 		}
-		await waitForTasks(0.2)
+		await waitForTasks(0.2) { self.startHoldCount(for: KeyCodeMapping.shift) >= 1 }
 
 		XCTAssertTrue(
 			mockInputSimulator.getHeldModifiers().contains(.maskShift),
@@ -432,7 +432,7 @@ final class JoystickCustomDirectionMappingTests: XCTestCase {
 		await MainActor.run {
 			controllerService.setLeftStickForTesting(.zero)
 		}
-		await waitForTasks(0.2)
+		await waitForTasks(0.2) { self.stopHoldCount(for: KeyCodeMapping.shift) >= 1 }
 
 		XCTAssertFalse(
 			mockInputSimulator.getHeldModifiers().contains(.maskShift),
@@ -458,7 +458,7 @@ final class JoystickCustomDirectionMappingTests: XCTestCase {
 		await waitForTasks(0.12)
 
 		await MainActor.run { controllerService.setLeftStickForTesting(CGPoint(x: 0, y: 0.2)) }
-		await waitForTasks(0.2)
+		await waitForTasks(0.2) { self.scrollEvents().contains { $0.dy > 0 } }
 		XCTAssertTrue(scrollEvents().contains { $0.dy > 0 })
 
 		await MainActor.run { controllerService.setLeftStickForTesting(CGPoint(x: 0.2, y: 0)) }
@@ -466,7 +466,7 @@ final class JoystickCustomDirectionMappingTests: XCTestCase {
 		XCTAssertEqual(startHoldCount(for: 121), 0)
 
 		await MainActor.run { controllerService.setLeftStickForTesting(CGPoint(x: 0.4, y: 0)) }
-		await waitForTasks(0.12)
+		await waitForTasks(0.12) { self.startHoldCount(for: 121) >= 1 }
 		XCTAssertEqual(startHoldCount(for: 121), 1)
 	}
 
@@ -488,7 +488,7 @@ final class JoystickCustomDirectionMappingTests: XCTestCase {
 		await MainActor.run {
 			controllerService.setLeftStickForTesting(CGPoint(x: 0, y: 0.9))
 		}
-		await waitForTasks(0.2)
+		await waitForTasks(0.2) { self.scrollEvents().filter { $0.dy > 0 && $0.dx == 0 }.count >= 2 }
 
 		let verticalScrolls = scrollEvents().filter { $0.dy > 0 && $0.dx == 0 }
 		XCTAssertGreaterThanOrEqual(verticalScrolls.count, 2, "Holding a custom Scroll Up direction should emit continuously")
@@ -497,7 +497,7 @@ final class JoystickCustomDirectionMappingTests: XCTestCase {
 		await MainActor.run {
 			controllerService.setLeftStickForTesting(CGPoint(x: -0.9, y: 0))
 		}
-		await waitForTasks(0.2)
+		await waitForTasks(0.2) { self.scrollEvents().filter { $0.dx > 0 && $0.dy == 0 }.count >= 2 }
 
 		let horizontalScrolls = scrollEvents().filter { $0.dx > 0 && $0.dy == 0 }
 		XCTAssertGreaterThanOrEqual(horizontalScrolls.count, 2, "Holding a custom Scroll Left direction should emit continuously")
@@ -506,7 +506,7 @@ final class JoystickCustomDirectionMappingTests: XCTestCase {
 		await MainActor.run {
 			controllerService.setLeftStickForTesting(.zero)
 		}
-		await waitForTasks(0.08)
+		await waitForTasks(0.08) { !self.controllerService.activeButtons.contains(.leftStickLeft) }
 		mockInputSimulator.clearEvents()
 		await waitForTasks(0.18)
 
@@ -531,13 +531,13 @@ final class JoystickCustomDirectionMappingTests: XCTestCase {
 		await MainActor.run {
 			controllerService.setLeftStickForTesting(CGPoint(x: 0, y: 0.9))
 		}
-		await waitForTasks(0.16)
+		await waitForTasks(0.16) { self.scrollEvents().contains { $0.dy > 0 } }
 		let lowMax = scrollEvents().map(\.dy).max() ?? 0
 
 		await MainActor.run {
 			controllerService.setLeftStickForTesting(.zero)
 		}
-		await waitForTasks(0.12)
+		await waitForTasks(0.12) { !self.controllerService.activeButtons.contains(.leftStickUp) }
 
 		await MainActor.run {
 			var highSensitivityProfile = Profile(name: "High Scroll Sensitivity", buttonMappings: [
@@ -555,7 +555,7 @@ final class JoystickCustomDirectionMappingTests: XCTestCase {
 		await MainActor.run {
 			controllerService.setLeftStickForTesting(CGPoint(x: 0, y: 0.9))
 		}
-		await waitForTasks(0.16)
+		await waitForTasks(0.16) { self.scrollEvents().contains { $0.dy > 0 } }
 		let highMax = scrollEvents().map(\.dy).max() ?? 0
 
 		XCTAssertGreaterThan(lowMax, 0, "Low sensitivity should still produce scroll output")
@@ -583,7 +583,7 @@ final class JoystickCustomDirectionMappingTests: XCTestCase {
 		await MainActor.run {
 			controllerService.setLeftStickForTesting(CGPoint(x: 0, y: 0.9))
 		}
-		await waitForTasks(0.16)
+		await waitForTasks(0.16) { self.scrollEvents().contains { $0.dy > 0 } }
 
 		let maxScroll = scrollEvents().map(\.dy).max() ?? 0
 		XCTAssertGreaterThan(maxScroll, 10, "Per-action scroll speed should override the profile's low global scroll sensitivity")
@@ -591,7 +591,7 @@ final class JoystickCustomDirectionMappingTests: XCTestCase {
 
     func testCustomLeftStickDirectionCanCompleteChord() async throws {
         await MainActor.run {
-            controllerService.chordWindow = 0.2
+            controllerService.chordWindow = 1  // Room for a slow machine between the stick and the button.
             var profile = Profile(
                 name: "Custom Direction Chord",
                 chordMappings: [
@@ -608,12 +608,12 @@ final class JoystickCustomDirectionMappingTests: XCTestCase {
         await MainActor.run {
             controllerService.setLeftStickForTesting(CGPoint(x: 0, y: 0.9))
         }
-        await waitForTasks(0.05)
+        await waitForTasks(0.05) { self.controllerService.activeButtons.contains(.leftStickUp) }
         await MainActor.run {
             controllerService.buttonPressed(.a)
             controllerService.buttonReleased(.a)
         }
-        await waitForTasks(0.3)
+        await waitForTasks(0.3) { self.pressKeyCount(for: 42) >= 1 }
 
         XCTAssertEqual(pressKeyCount(for: 42), 1, "Custom stick direction should participate in chords")
     }
@@ -637,7 +637,7 @@ final class JoystickCustomDirectionMappingTests: XCTestCase {
         await MainActor.run {
             controllerService.setLeftStickForTesting(CGPoint(x: 0, y: 0.9))
         }
-        await waitForTasks(0.05)
+        await waitForTasks(0.05) { self.keyDownCount(for: 13) >= 1 }
 
         let upIsActive = await isActiveButton(.leftStickUp)
         XCTAssertFalse(upIsActive, "WASD mode should emit real keys, not custom virtual direction buttons")
@@ -670,7 +670,7 @@ final class JoystickCustomDirectionMappingTests: XCTestCase {
         await MainActor.run {
             controllerService.setRightStickForTesting(CGPoint(x: -0.9, y: 0))
         }
-        await waitForTasks(0.14)
+        await waitForTasks(0.14) { self.keyDownCount(for: 123) >= 1 }
 
         let leftIsActive = await isActiveButton(.rightStickLeft)
         XCTAssertFalse(leftIsActive, "Arrow mode should emit real keys, not custom virtual direction buttons")
@@ -766,7 +766,7 @@ final class JoystickCustomDirectionMappingTests: XCTestCase {
         await MainActor.run {
             controllerService.setLeftStickForTesting(CGPoint(x: 0.9, y: 0.9))
         }
-        await waitForTasks(0.2)
+        await waitForTasks(0.2) { self.startHoldCount(for: 10) >= 1 && self.controllerService.activeButtons.contains(.leftStickUp) }
 
         XCTAssertEqual(startHoldCount(for: 10), 1, "A larger vertical slice should capture the diagonal edge as Up")
         XCTAssertEqual(startHoldCount(for: 11), 0, "A small horizontal slice should not leak into Right")
@@ -792,11 +792,11 @@ final class JoystickCustomDirectionMappingTests: XCTestCase {
         await MainActor.run {
             controllerService.setLeftStickForTesting(CGPoint(x: 0, y: 0.9))
         }
-        await waitForTasks(0.18)
+        await waitForTasks(0.18) { self.startHoldCount(for: 10) >= 1 }
         await MainActor.run {
             controllerService.setLeftStickForTesting(CGPoint(x: 0.9, y: 0))
         }
-        await waitForTasks(0.22)
+        await waitForTasks(0.22) { self.startHoldCount(for: 11) >= 1 && self.controllerService.activeButtons.contains(.leftStickRight) && !self.controllerService.activeButtons.contains(.leftStickUp) }
 
         let events = mockInputSimulator.events
         let upStopIndex = firstStopHoldIndex(for: 10, in: events)
@@ -833,11 +833,11 @@ final class JoystickCustomDirectionMappingTests: XCTestCase {
         await MainActor.run {
             controllerService.buttonPressed(.leftBumper)
         }
-        await waitForTasks(0.12)
+        await waitForTasks(0.12) { self.controllerService.activeButtons.contains(.leftBumper) }
         await MainActor.run {
             controllerService.setLeftStickForTesting(CGPoint(x: 0, y: 0.9))
         }
-        await waitForTasks(0.2)
+        await waitForTasks(0.2) { self.startHoldCount(for: 21) >= 1 }
 
         XCTAssertEqual(startHoldCount(for: 21), 1, "Active layer should override the base custom direction mapping")
         XCTAssertEqual(startHoldCount(for: 20), 0, "Base custom direction mapping should not fire while layer override exists")
@@ -865,12 +865,12 @@ final class JoystickCustomDirectionMappingTests: XCTestCase {
         await MainActor.run {
             controllerService.setLeftStickForTesting(CGPoint(x: 0, y: 0.9))
         }
-        await waitForTasks(0.18)
+        await waitForTasks(0.18) { self.controllerService.activeButtons.contains(.leftStickUp) }
         await MainActor.run {
             controllerService.buttonPressed(.a)
             controllerService.buttonReleased(.a)
         }
-        await waitForTasks(0.2)
+        await waitForTasks(0.2) { self.pressKeyCount(for: 30) >= 1 }
 
         XCTAssertEqual(pressKeyCount(for: 30), 1, "Holding a custom stick direction should activate its layer")
         XCTAssertEqual(pressKeyCount(for: 31), 0, "Base mapping should not fire while the direction-activated layer is active")
@@ -879,12 +879,12 @@ final class JoystickCustomDirectionMappingTests: XCTestCase {
             mockInputSimulator.clearEvents()
             controllerService.setLeftStickForTesting(.zero)
         }
-        await waitForTasks(0.2)
+        await waitForTasks(0.2) { !self.controllerService.activeButtons.contains(.leftStickUp) }
         await MainActor.run {
             controllerService.buttonPressed(.a)
             controllerService.buttonReleased(.a)
         }
-        await waitForTasks(0.2)
+        await waitForTasks(0.2) { self.pressKeyCount(for: 31) >= 1 }
 
         XCTAssertEqual(pressKeyCount(for: 31), 1, "Centering the stick should deactivate the direction-activated layer")
     }
@@ -893,6 +893,17 @@ final class JoystickCustomDirectionMappingTests: XCTestCase {
         await Task.yield()
         try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
         await Task.yield()
+    }
+
+    /// Waits `delay`, so anything extra shows up too, then as long as a slow machine
+    /// needs to reach `condition`. The assertions that follow report a timeout.
+    @MainActor
+    private func waitForTasks(_ delay: TimeInterval, until condition: @MainActor () -> Bool) async {
+        await waitForTasks(delay)
+        let deadline = Date().addingTimeInterval(3)
+        while !condition(), Date() < deadline {
+            await waitForTasks(0.02)
+        }
     }
 
     @MainActor
