@@ -92,6 +92,18 @@ final class MIDIControlChangeModelTests: XCTestCase {
 
 @MainActor
 final class MIDIButtonLifecycleTests: MappingEngineTestCase {
+	/// Waits for the engine to pick up the profile before pressing anything.
+	private func waitForMIDIProfile() async {
+		let state = mappingEngine.state
+		_ = await waitForCondition { state.lock.withLock { state.activeProfile?.name == "MIDI" } }
+	}
+
+	private func waitForMIDIEvents(_ count: Int) async {
+		let service = mockMIDIService!
+		_ = await waitForCondition { service.events.count >= count }
+		await waitForTasks(0.1)  // Leaves time for an extra event to show up.
+	}
+
 	func testButtonMappingSendsPressAndReleaseValues() async {
 		let message = MIDIControlChange(channel: 4, controller: 22, pressValue: 127, releaseValue: 0)
 		await MainActor.run {
@@ -99,14 +111,14 @@ final class MIDIButtonLifecycleTests: MappingEngineTestCase {
 				Profile(name: "MIDI", buttonMappings: [.a: KeyMapping(midiControlChange: message)])
 			)
 		}
-		await waitForTasks(0.05)
+		await waitForMIDIProfile()
 
 		await MainActor.run { controllerService.buttonPressed(.a) }
-		await waitForTasks(0.2)
+		await waitForMIDIEvents(1)
 		XCTAssertEqual(mockMIDIService.events, [.press(message)])
 
 		await MainActor.run { controllerService.buttonReleased(.a) }
-		await waitForTasks(0.2)
+		await waitForMIDIEvents(2)
 		XCTAssertEqual(mockMIDIService.events, [.press(message), .release(message)])
 	}
 
@@ -130,12 +142,12 @@ final class MIDIButtonLifecycleTests: MappingEngineTestCase {
 				Profile(name: "MIDI", buttonMappings: [.a: KeyMapping(midiControlChange: message)])
 			)
 		}
-		await waitForTasks(0.05)
+		await waitForMIDIProfile()
 
 		await MainActor.run { controllerService.buttonPressed(.a) }
-		await waitForTasks(0.2)
+		await waitForMIDIEvents(1)
 		await MainActor.run { mappingEngine.disable() }
-		await waitForTasks(0.1)
+		await waitForMIDIEvents(2)
 
 		XCTAssertEqual(mockMIDIService.events, [.press(message), .release(message)])
 	}
@@ -147,10 +159,10 @@ final class MIDIButtonLifecycleTests: MappingEngineTestCase {
 				Profile(name: "MIDI", buttonMappings: [.a: KeyMapping(midiControlChange: message)])
 			)
 		}
-		await waitForTasks(0.05)
+		await waitForMIDIProfile()
 
 		await MainActor.run { controllerService.buttonPressed(.a) }
-		await waitForTasks(0.2)
+		await waitForMIDIEvents(1)
 		await MainActor.run { mappingEngine.shutdown() }
 
 		XCTAssertEqual(mockMIDIService.events, [.press(message), .release(message)])
@@ -166,12 +178,13 @@ final class MIDIButtonLifecycleTests: MappingEngineTestCase {
 			)
 			controllerService.isConnected = true
 		}
+		await waitForMIDIProfile()
 		await waitForTasks(0.1)
 
 		await MainActor.run { controllerService.buttonPressed(.a) }
-		await waitForTasks(0.2)
+		await waitForMIDIEvents(1)
 		await MainActor.run { controllerService.emitInputEvent(.controllerDisconnected) }
-		await waitForTasks(0.1)
+		await waitForMIDIEvents(2)
 
 		XCTAssertEqual(mockMIDIService.events, [.press(message), .release(message)])
 
@@ -179,9 +192,9 @@ final class MIDIButtonLifecycleTests: MappingEngineTestCase {
 			controllerService.isConnected = true
 			mappingEngine.handleRemoteControllerButtonPressed(.a)
 		}
-		await waitForTasks(0.2)
+		await waitForMIDIEvents(3)
 		await MainActor.run { mappingEngine.handleRemoteControllerButtonReleased(.a, holdDuration: 0.2) }
-		await waitForTasks(0.1)
+		await waitForMIDIEvents(4)
 
 		XCTAssertEqual(
 			mockMIDIService.events,

@@ -239,6 +239,13 @@ final class GyroActionInterceptTests: MappingEngineTestCase {
         }
     }
 
+    /// Waits for the engine to reach a state, so a slow machine isn't read too early.
+    private func waitForState(_ condition: @escaping (MappingEngine.EngineState) -> Bool) async {
+        let state = await MainActor.run { mappingEngine.state }
+        _ = await waitForCondition { state.lock.withLock { condition(state) } }
+        await waitForTasks(0.1)  // Leaves time for an unwanted change to show up.
+    }
+
     func testGyroHoldTracksPressAndRelease() async throws {
         await MainActor.run {
             var settings = JoystickSettings.default
@@ -249,10 +256,10 @@ final class GyroActionInterceptTests: MappingEngineTestCase {
                 Profile(name: "GyroHold", buttonMappings: [.micMute: mapping], joystickSettings: settings)
             )
         }
-        try? await Task.sleep(nanoseconds: 10_000_000)
+        await waitForState { $0.activeProfile?.name == "GyroHold" }
 
         await MainActor.run { controllerService.buttonPressed(.micMute) }
-        await waitForTasks(0.2)
+        await waitForState { $0.gyroHoldButtons.contains(.micMute) }
         let heldAfterPress = await MainActor.run {
             mappingEngine.state.lock.withLock { mappingEngine.state.gyroHoldButtons.contains(.micMute) }
         }
@@ -263,7 +270,7 @@ final class GyroActionInterceptTests: MappingEngineTestCase {
         XCTAssertTrue(consumed, "Gyro press must mark pressConsumedByAction so the release is suppressed from press-time state")
 
         await MainActor.run { controllerService.buttonReleased(.micMute) }
-        await waitForTasks(0.2)
+        await waitForState { !$0.gyroHoldButtons.contains(.micMute) }
         let heldAfterRelease = await MainActor.run {
             mappingEngine.state.lock.withLock { mappingEngine.state.gyroHoldButtons.contains(.micMute) }
         }
@@ -282,17 +289,17 @@ final class GyroActionInterceptTests: MappingEngineTestCase {
                 Profile(name: "GyroPause", buttonMappings: [.micMute: mapping], joystickSettings: settings)
             )
         }
-        try? await Task.sleep(nanoseconds: 10_000_000)
+        await waitForState { $0.activeProfile?.name == "GyroPause" }
 
         await MainActor.run { controllerService.buttonPressed(.micMute) }
-        await waitForTasks(0.2)
+        await waitForState { $0.gyroPauseButtons.contains(.micMute) }
         let pausedAfterPress = await MainActor.run {
             mappingEngine.state.lock.withLock { mappingEngine.state.gyroPauseButtons.contains(.micMute) }
         }
         XCTAssertTrue(pausedAfterPress)
 
         await MainActor.run { controllerService.buttonReleased(.micMute) }
-        await waitForTasks(0.2)
+        await waitForState { !$0.gyroPauseButtons.contains(.micMute) }
         let pausedAfterRelease = await MainActor.run {
             mappingEngine.state.lock.withLock { mappingEngine.state.gyroPauseButtons.contains(.micMute) }
         }
@@ -311,7 +318,7 @@ final class GyroActionInterceptTests: MappingEngineTestCase {
                 Profile(name: "GyroToggle", buttonMappings: [.y: mapping], joystickSettings: settings)
             )
         }
-        try? await Task.sleep(nanoseconds: 10_000_000)
+        await waitForState { $0.activeProfile?.name == "GyroToggle" }
 
         // gyroButton mode starts with the latch off.
         let initialLatch = await MainActor.run {
@@ -323,7 +330,7 @@ final class GyroActionInterceptTests: MappingEngineTestCase {
             controllerService.buttonPressed(.y)
             controllerService.buttonReleased(.y)
         }
-        await waitForTasks(0.2)
+        await waitForState { $0.gyroToggledOn }
         let latchAfterFirstTap = await MainActor.run {
             mappingEngine.state.lock.withLock { mappingEngine.state.gyroToggledOn }
         }
@@ -333,7 +340,7 @@ final class GyroActionInterceptTests: MappingEngineTestCase {
             controllerService.buttonPressed(.y)
             controllerService.buttonReleased(.y)
         }
-        await waitForTasks(0.2)
+        await waitForState { !$0.gyroToggledOn }
         let latchAfterSecondTap = await MainActor.run {
             mappingEngine.state.lock.withLock { mappingEngine.state.gyroToggledOn }
         }
@@ -351,7 +358,7 @@ final class GyroActionInterceptTests: MappingEngineTestCase {
                 Profile(name: "AlwaysOn", joystickSettings: settings)
             )
         }
-        try? await Task.sleep(nanoseconds: 50_000_000)
+        await waitForState { $0.gyroToggledOn }
         let latch = await MainActor.run {
             mappingEngine.state.lock.withLock { mappingEngine.state.gyroToggledOn }
         }
@@ -368,14 +375,14 @@ final class GyroActionInterceptTests: MappingEngineTestCase {
                 Profile(name: "LatchLifecycle", buttonMappings: [.y: mapping], joystickSettings: settings)
             )
         }
-        try? await Task.sleep(nanoseconds: 50_000_000)
+        await waitForState { $0.activeProfile?.name == "LatchLifecycle" }
 
         // Latch gyro ON via the toggle button.
         await MainActor.run {
             controllerService.buttonPressed(.y)
             controllerService.buttonReleased(.y)
         }
-        await waitForTasks(0.2)
+        await waitForState { $0.gyroToggledOn }
         var latch = await MainActor.run {
             mappingEngine.state.lock.withLock { mappingEngine.state.gyroToggledOn }
         }
@@ -389,7 +396,7 @@ final class GyroActionInterceptTests: MappingEngineTestCase {
             settings.gyroAimingSensitivity = 0.7
             profileManager.updateJoystickSettings(settings)
         }
-        await waitForTasks(0.2)
+        await waitForState { $0.joystickSettings?.gyroAimingSensitivity == 0.7 }
         latch = await MainActor.run {
             mappingEngine.state.lock.withLock { mappingEngine.state.gyroToggledOn }
         }
@@ -403,7 +410,7 @@ final class GyroActionInterceptTests: MappingEngineTestCase {
             settings.gyroActivationMode = .focusModifier
             profileManager.updateJoystickSettings(settings)
         }
-        await waitForTasks(0.2)
+        await waitForState { $0.joystickSettings?.gyroActivationMode == .focusModifier && !$0.gyroToggledOn }
         latch = await MainActor.run {
             mappingEngine.state.lock.withLock { mappingEngine.state.gyroToggledOn }
         }
@@ -421,7 +428,7 @@ final class GyroActionInterceptTests: MappingEngineTestCase {
                 Profile(name: "LockToggle", buttonMappings: [.y: mapping])
             )
         }
-        try? await Task.sleep(nanoseconds: 50_000_000)
+        await waitForState { $0.activeProfile?.name == "LockToggle" }
 
         await MainActor.run {
             controllerService.buttonPressed(.y)
