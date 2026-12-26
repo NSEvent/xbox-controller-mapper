@@ -13,8 +13,7 @@ final class AlternateGestureLockTests: MappingEngineTestCase {
 			doubleTapMapping: DoubleTapMapping(keyCode: KeyCodeMapping.controllerLock, threshold: 0.5)
 		))
 		for expected in [true, false] {
-			await tap()
-			await tap()
+			await doubleTap()
 			await assertLocked(expected)
 			// Longer than the threshold, so a stray single-tap fallback would show.
 			await waitForTasks(0.7)
@@ -228,6 +227,18 @@ final class AlternateGestureLockTests: MappingEngineTestCase {
 	private func tap() async {
 		await press()
 		await release(after: 0.03)
+	}
+
+	/// Queues both taps at once. Sleeping between them lets a busy CI runner
+	/// miss the double-tap threshold.
+	private func doubleTap() async {
+		await MainActor.run {
+			for _ in 0..<2 {
+				controllerService.emitInputEvent(.buttonPressed(.a))
+				controllerService.emitInputEvent(.buttonReleased(.a, holdDuration: 0.03))
+			}
+		}
+		await drainInput()
 	}
 
 	private func assertLocked(_ expected: Bool, file: StaticString = #filePath, line: UInt = #line) async {

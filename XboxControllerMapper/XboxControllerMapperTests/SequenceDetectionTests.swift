@@ -243,9 +243,10 @@ final class SequenceDetectionTests: XCTestCase {
         }
     }
 
-    /// Tests L3 × 3 with realistic chord window and hold times — exposes the timing bug
-    /// The chord window (150ms default) delays when advanceSequenceTracking runs,
-    /// so the step timeout check measures chord-window-inflated time, not physical press time.
+    /// L3 × 3 through the real 150 ms chord window. The window delays each step, so
+    /// the engine must add it to the step timeout. The exact limits are checked with
+    /// explicit times in SequenceDetectorTests; sleeping up to them here made this
+    /// test fail whenever the CI runner stalled.
     func testSequenceDetection_SameButtonThreeTimes_RealisticChordWindow() async throws {
         await MainActor.run {
             // Use production-like chord window
@@ -253,7 +254,7 @@ final class SequenceDetectionTests: XCTestCase {
 
             let seq = SequenceMapping(
                 steps: [.leftThumbstick, .leftThumbstick, .leftThumbstick],
-                stepTimeout: 0.4,  // Default
+                stepTimeout: 5,  // Out of reach of a stalled runner
                 keyCode: 99
             )
             profileManager.setActiveProfile(Profile(
@@ -279,10 +280,18 @@ final class SequenceDetectionTests: XCTestCase {
                 await waitForTasks(0.2)
             }
         }
-        // Wait for chord window + processing
-        await waitForTasks(0.4)
+        let simulator = mockInputSimulator!
+        _ = await waitForCondition {
+            simulator.events.contains { if case .pressKey(99, _) = $0 { return true }; return false }
+        }
+        await waitForTasks(0.2)  // A second firing would arrive here.
 
         await MainActor.run {
+            XCTAssertEqual(
+                mappingEngine.state.lock.withLock { mappingEngine.state.sequenceDetector.chordWindowTolerance },
+                0.15, accuracy: 0.0001,
+                "The step timeout must allow for the chord window"
+            )
             let sequenceActions = mockInputSimulator.events.filter { event in
                 if case .pressKey(let code, _) = event { return code == 99 }
                 return false

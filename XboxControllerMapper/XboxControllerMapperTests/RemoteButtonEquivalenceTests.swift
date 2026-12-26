@@ -99,27 +99,29 @@ final class RemoteButtonEquivalenceMappingTests: MappingEngineTestCase {
 		profileManager.setActiveProfile(Profile(name: "Apple", layers: [layer]))
 		await waitForTasks()
 		controllerService.handleButton(.xiaomiPower, pressed: true)
-		await waitForTasks(0.1)
-		XCTAssertEqual(mappingEngine.activeManualLayerId, layer.id)
+		let activated = await waitForCondition { self.mappingEngine.activeManualLayerId == layer.id }
+		XCTAssertTrue(activated, "Xiaomi Power must open the layer saved for Apple Power")
 		controllerService.handleButton(.xiaomiVolumeUp, pressed: true)
 		controllerService.handleButton(.xiaomiVolumeUp, pressed: false)
-		await waitForTasks(0.2)
+		_ = await waitForCondition { !self.keys().isEmpty }
+		await waitForTasks(0.1) // A duplicate key would arrive here.
 		XCTAssertEqual(keys(), [20])
 		controllerService.handleButton(.xiaomiPower, pressed: false)
-		await waitForTasks(0.1)
-		XCTAssertNil(mappingEngine.activeManualLayerId)
+		let closed = await waitForCondition { self.mappingEngine.activeManualLayerId == nil }
+		XCTAssertTrue(closed, "Releasing Xiaomi Power must close the layer")
 	}
 
 	func testSavedAppleSequenceWorksWithXiaomiKeys() async {
 		profileManager.setActiveProfile(Profile(name: "Apple sequence", sequenceMappings: [
-			SequenceMapping(steps: [.view, .siri], stepTimeout: 0.5, keyCode: 22)]))
+			SequenceMapping(steps: [.view, .siri], stepTimeout: 5, keyCode: 22)]))
 		await waitForTasks()
 		for input in [ControllerButton.xiaomiBack, .xiaomiMicrophone] {
 			controllerService.handleButton(input, pressed: true)
 			controllerService.handleButton(input, pressed: false)
 			await waitForTasks(0.1)
 		}
-		await waitForTasks(0.2)
+		_ = await waitForCondition { !self.keys().isEmpty }
+		await waitForTasks(0.1) // A duplicate key would arrive here.
 		XCTAssertEqual(keys(), [22])
 	}
 

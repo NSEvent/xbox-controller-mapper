@@ -3,7 +3,8 @@ name: Tests
 on:
   pull_request:
   push:
-    branches: [main]
+    # ci/ branches run without a pull request, for changes only CI can check.
+    branches: [main, 'ci/**']
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -31,9 +32,16 @@ jobs:
           ./Scripts/run-direct-xctest.sh \
             2>&1 | tee xcodebuild.log | grep -vE '^\s*$' | tail -200
 
-      - name: Upload log on failure
+      # The console above only keeps the last 200 lines, which rarely include the
+      # failure itself. Name the failures here and keep the whole log below.
+      - name: List failures
         if: failure()
+        run: ./Scripts/summarize-test-log.sh xcodebuild.log | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload full log
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: xcodebuild-log
           path: xcodebuild.log
+          if-no-files-found: ignore

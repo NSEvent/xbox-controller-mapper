@@ -60,6 +60,20 @@ final class SequenceDetectorTests: XCTestCase {
         XCTAssertNotNil(result, "Sequence should complete within extended timeout (base + chord tolerance)")
     }
 
+	/// Three stick clicks, 320 ms apart when pressed. The 150 ms chord window can
+	/// delay any step, so a gap may reach the detector as long as 470 ms.
+	func testRepeatedStickClicksDelayedByTheChordWindowStillComplete() {
+		let sequence = SequenceMapping(steps: Array(repeating: .leftThumbstick, count: 3), stepTimeout: 0.4, keyCode: 10)
+		for (gap, completes) in [(0.32, true), (0.47, true), (0.54, true), (0.56, false)] {
+			detector.configure(sequences: [sequence])
+			detector.chordWindowTolerance = 0.15
+			XCTAssertNil(detector.process(.leftThumbstick, at: 100))
+			XCTAssertNil(detector.process(.leftThumbstick, at: 100 + gap))
+			let result = detector.process(.leftThumbstick, at: 100 + gap * 2)
+			XCTAssertEqual(result?.keyCode, completes ? 10 : nil, "gap=\(gap)")
+		}
+	}
+
     func testThreeStepSequence() {
         let sequence = SequenceMapping(steps: [.a, .b, .x], stepTimeout: 0.5, keyCode: 20)
         detector.configure(sequences: [sequence])

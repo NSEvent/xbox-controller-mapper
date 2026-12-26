@@ -22,7 +22,7 @@ final class TriggerMIDIMeterTests: XCTestCase {
 		XCTAssertEqual(view.displayed?.pressure, 0)
 		XCTAssertEqual(view.updateCount, 3)
 	}
-	func testVisibleMeterSamplesWithinTwoFramesAndStopsAfterDetaching() async {
+	func testVisibleMeterSamplesOnItsOwnTimerAndStopsAfterDetaching() async {
 		var raw = 0.0
 		let view = TriggerMIDIMeterView(frame: NSRect(x: 0, y: 0, width: 500, height: 54))
 		view.sample = { TriggerMIDIMeterSample(raw: raw, detail: "preview") }
@@ -30,8 +30,8 @@ final class TriggerMIDIMeterTests: XCTestCase {
 		window.isReleasedWhenClosed = false; window.contentView = view
 		defer { view.stop(); window.close() }
 		raw = 0.9
-		try? await Task.sleep(for: .milliseconds(40))
-		XCTAssertEqual(view.displayed?.pressure, 0.9)
+		let sampled = await waitForCondition { view.displayed?.pressure == 0.9 }
+		XCTAssertTrue(sampled, "An attached meter must sample without a manual refresh")
 		window.contentView = nil
 		let updates = view.updateCount; raw = 0.2
 		try? await Task.sleep(for: .milliseconds(40))

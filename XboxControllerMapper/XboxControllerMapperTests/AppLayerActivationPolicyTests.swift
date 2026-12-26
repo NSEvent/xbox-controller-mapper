@@ -191,13 +191,19 @@ final class AppLayerRuntimeTransitionTests: MappingEngineTestCase {
 			controllerService.buttonPressed(.leftBumper)
 			controllerService.buttonPressed(.a)
 		}
-		await waitForTasks(0.2)
+		let held = await waitForCondition { self.mockInputSimulator.isHoldingModifiers(.maskShift) }
+		XCTAssertTrue(held, "The manual layer's Shift must be held before the app changes")
 
 		await MainActor.run {
-			XCTAssertTrue(mockInputSimulator.isHoldingModifiers(.maskShift))
 			mockInputSimulator.clearEvents()
 			appMonitor.frontmostBundleId = secondBundleId
 		}
+		let switched = await waitForCondition {
+			self.mappingEngine.state.lock.withLock {
+				self.mappingEngine.state.appActivatedLayerId == secondAppLayer.id
+			}
+		}
+		XCTAssertTrue(switched, "The second app's layer did not activate")
 		await waitForTasks(0.15)
 
 		await MainActor.run {
@@ -213,11 +219,8 @@ final class AppLayerRuntimeTransitionTests: MappingEngineTestCase {
 			controllerService.buttonReleased(.a)
 			controllerService.buttonReleased(.leftBumper)
 		}
-		await waitForTasks(0.15)
-
-		await MainActor.run {
-			XCTAssertFalse(mockInputSimulator.isHoldingModifiers(.maskShift))
-		}
+		let released = await waitForCondition { !self.mockInputSimulator.isHoldingModifiers(.maskShift) }
+		XCTAssertTrue(released, "Shift must be released with its button")
 	}
 
 	func testAppLayerChangeReleasesHeldActionWhenEffectiveMappingChanges() async {
@@ -461,13 +464,18 @@ final class AppLayerRuntimeTransitionTests: MappingEngineTestCase {
 			appMonitor.frontmostBundleId = targetBundleId
 			controllerService.buttonPressed(.a)
 		}
-		await waitForTasks(0.2)
+		let pressed = await waitForCondition { !self.mockMIDIService.events.isEmpty }
+		XCTAssertTrue(pressed, "The source profile must send its press")
 		XCTAssertEqual(mockMIDIService.events, [.press(outgoingMessage)])
 
 		await MainActor.run {
 			profileManager.setActiveProfile(destinationProfile)
 		}
-		await waitForTasks(0.1)
+		let switched = await waitForCondition {
+			self.mockMIDIService.events.count >= 2
+				&& self.controllerService.threadSafeLEDSettings == appLayerLED
+		}
+		XCTAssertTrue(switched, "The profile switch must release the note and apply the layer's LED")
 
 		XCTAssertEqual(
 			mockMIDIService.events,

@@ -50,8 +50,10 @@ final class UsageStatsServiceTests: XCTestCase {
         service.recordJoystickMouseDistance(dx: 0, dy: 0)
         service.recordTouchpadMouseDistance(dx: 0, dy: 0)
         service.recordScrollDistance(dx: 0, dy: 0)
+        service.recordKeyPress() // Shows that the zero distances had a chance to publish.
 
-        await waitForAsyncWork(0.05)
+		let published = await waitForCondition { service.stats.keyPresses == 1 }
+		XCTAssertTrue(published, "The key press must publish")
 
         XCTAssertEqual(service.stats.joystickMousePixels, 0, accuracy: 0.0001)
         XCTAssertEqual(service.stats.touchpadMousePixels, 0, accuracy: 0.0001)
@@ -75,7 +77,9 @@ final class UsageStatsServiceTests: XCTestCase {
         service.recordTouchpadMouseDistance(dx: 0, dy: 6) // 6
         service.recordScrollDistance(dx: 8, dy: 15) // 17
 
-        await waitForAsyncWork(0.08)
+		// Recorded last, so everything before it has published too.
+		let published = await waitForCondition { service.stats.scrollPixels > 0 }
+		XCTAssertTrue(published, "The recorded stats must publish")
 
         XCTAssertEqual(service.stats.buttonCounts[ControllerButton.a.rawValue], 1)
         XCTAssertEqual(service.stats.buttonCounts[ControllerButton.b.rawValue], 1)
@@ -135,7 +139,8 @@ final class UsageStatsServiceTests: XCTestCase {
         service.record(button: .a, type: .longPress)
         service.record(button: .y, type: .doubleTap)
 
-        await waitForAsyncWork(0.08)
+		let published = await waitForCondition { service.stats.actionDetailCounts["y:Double Tap"] != nil }
+		XCTAssertTrue(published, "The recorded actions must publish")
 
         let detail = service.stats.actionDetailCounts
         XCTAssertEqual(detail["a:Press"], 2)
@@ -150,7 +155,10 @@ final class UsageStatsServiceTests: XCTestCase {
         service.recordChord(buttons: [.x, .leftBumper], type: .chord)
         service.recordChord(buttons: [.leftBumper, .x], type: .chord)
 
-        await waitForAsyncWork(0.08)
+		let published = await waitForCondition {
+			service.stats.actionTypeCounts[InputEventType.chord.rawValue] == 2
+		}
+		XCTAssertTrue(published, "Both chords must publish")
 
         let detail = service.stats.actionDetailCounts
         // Sorted alphabetically: leftBumper < x
