@@ -232,13 +232,15 @@ final class MappingEngineCoreTests: MappingEngineTestCase {
         await MainActor.run {
             controllerService.buttonPressed(.a)
         }
-        await waitForTasks(0.4)
-        
-        await MainActor.run {
-            XCTAssertTrue(mockInputSimulator.events.contains { event in
+        let held = await waitForCondition {
+            self.mockInputSimulator.events.contains { event in
                 if case .pressKey(let code, _) = event { return code == 2 }
                 return false
-            })
+            }
+        }
+        XCTAssertTrue(held)
+
+        await MainActor.run {
             controllerService.buttonReleased(.a)
         }
         await waitForTasks()

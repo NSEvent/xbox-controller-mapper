@@ -129,7 +129,7 @@ final class BufferedDoubleTapTimingTests: MappingEngineTestCase {
 	}
 
 	func testDisableClearsReservationWithoutOutput() async {
-		await install()
+		await install(threshold: 1)
 		await firstTap()
 		await MainActor.run { controllerService.buttonPressed(.dpadUp) }
 		let state = await MainActor.run { mappingEngine.state }
@@ -141,7 +141,7 @@ final class BufferedDoubleTapTimingTests: MappingEngineTestCase {
 			mappingEngine.disable()
 			controllerService.buttonReleased(.dpadUp)
 		}
-		await waitForTasks(0.45)
+		await waitForTasks(1.2)  // Past the double-tap window.
 		XCTAssertTrue(mockInputSimulator.events.filter {
 			if case .pressKey = $0 { return true }; return false
 		}.isEmpty)

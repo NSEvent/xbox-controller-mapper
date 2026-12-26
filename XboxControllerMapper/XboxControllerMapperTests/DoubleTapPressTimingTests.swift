@@ -64,15 +64,16 @@ final class DoubleTapPressTimingTests: MappingEngineTestCase {
 		await installMapping(button: .dpadUp)
 		await tap(.dpadUp)
 		await waitForTasks(0.4)
+		_ = await waitForCondition { !self.mockInputSimulator.events.isEmpty }
 		XCTAssertEqual(mockInputSimulator.events, [.pressKey(48, .maskCommand)])
 	}
 
 	func testPressAfterDeadlineStartsAnotherSingleTap() async {
 		await installMapping(button: .dpadUp)
 		await tap(.dpadUp)
-		await waitForTasks(0.4)
+		_ = await waitForCondition { self.mockInputSimulator.events.count == 1 }
 		await tap(.dpadUp)
-		await waitForTasks(0.4)
+		_ = await waitForCondition { self.mockInputSimulator.events.count == 2 }
 		XCTAssertEqual(mockInputSimulator.events, [
 			.pressKey(48, .maskCommand), .pressKey(48, .maskCommand)
 		])

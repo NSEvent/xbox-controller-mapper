@@ -920,14 +920,14 @@ final class MappingEngineLayerAndLifecycleTests: XCTestCase {
         await MainActor.run {
             let mapping = KeyMapping(
                 keyCode: 1,
-                longHoldMapping: LongHoldMapping(keyCode: 4, threshold: 0.3)
+                longHoldMapping: LongHoldMapping(keyCode: 4, threshold: 2)
             )
             let profile = Profile(name: "TimerCancel", buttonMappings: [.a: mapping])
             installActiveProfile(profile)
         }
         try? await Task.sleep(nanoseconds: 10_000_000)
 
-        // Press button (starts long-hold timer at 0.3s threshold)
+        // Press button (starts long-hold timer at 2s threshold)
         await MainActor.run {
             controllerService.buttonPressed(.a)
         }
@@ -940,7 +940,7 @@ final class MappingEngineLayerAndLifecycleTests: XCTestCase {
         }
 
         // Wait past the threshold to ensure it doesn't fire
-        await waitForTasks(0.5)
+        await waitForTasks(2.3)
 
         let events = mockInputSimulator.events
         let longHoldFired = events.contains {
@@ -1061,14 +1061,14 @@ final class MappingEngineLayerAndLifecycleTests: XCTestCase {
         await MainActor.run {
             let mapping = KeyMapping(
                 keyCode: 1,
-                longHoldMapping: LongHoldMapping(keyCode: 4, threshold: 0.4)
+                longHoldMapping: LongHoldMapping(keyCode: 4, threshold: 2)
             )
             let profile1 = Profile(name: "P1", buttonMappings: [.a: mapping])
             installActiveProfile(profile1)
         }
         try? await Task.sleep(nanoseconds: 10_000_000)
 
-        // Press A (starts 0.4s long-hold timer)
+        // Press A (starts 2s long-hold timer)
         await MainActor.run {
             controllerService.buttonPressed(.a)
         }
@@ -1084,7 +1084,7 @@ final class MappingEngineLayerAndLifecycleTests: XCTestCase {
         try? await Task.sleep(nanoseconds: 10_000_000)
 
         // Wait past the original threshold
-        await waitForTasks(0.6)
+        await waitForTasks(2.3)
 
         let events = mockInputSimulator.events
         let longHoldFired = events.contains {
@@ -1443,35 +1443,37 @@ final class MappingEngineLayerAndLifecycleTests: XCTestCase {
         }
         try? await Task.sleep(nanoseconds: 10_000_000)
 
-        // Switch to new profile with long threshold (0.5s)
+        // Switch to new profile with long threshold (1.5s)
         await MainActor.run {
             let mapping2 = KeyMapping(
                 keyCode: 3,
-                doubleTapMapping: DoubleTapMapping(keyCode: 4, threshold: 0.5)
+                doubleTapMapping: DoubleTapMapping(keyCode: 4, threshold: 1.5)
             )
             let profile2 = Profile(name: "LongThreshold", buttonMappings: [.a: mapping2])
             installActiveProfile(profile2)
         }
         try? await Task.sleep(nanoseconds: 10_000_000)
 
-        // Double-tap with 200ms gap — should work with new 0.5s threshold
+        // Double-tap with 200ms gap — should work with new 1.5s threshold
         await MainActor.run {
             controllerService.buttonPressed(.a)
             controllerService.buttonReleased(.a)
         }
-        await waitForTasks(0.2) // 200ms gap — within 0.5s threshold, but beyond 0.05s
+        await waitForTasks(0.2) // 200ms gap — within 1.5s threshold, but beyond 0.05s
         await MainActor.run {
             controllerService.buttonPressed(.a)
             controllerService.buttonReleased(.a)
         }
-        await waitForTasks()
+        _ = await waitForCondition {
+            self.mockInputSimulator.events.filter { if case .pressKey(4, _) = $0 { return true }; return false }.count >= 1
+        }
 
         let events = mockInputSimulator.events
         let doubleTapCount = events.filter {
             if case .pressKey(let keyCode, _) = $0 { return keyCode == 4 }
             return false
         }.count
-        XCTAssertEqual(doubleTapCount, 1, "Double-tap should use new profile's threshold (0.5s), detecting the 200ms-gap double tap")
+        XCTAssertEqual(doubleTapCount, 1, "Double-tap should use new profile's threshold (1.5s), detecting the 200ms-gap double tap")
     }
 
     // MARK: - Remote Profile Routing

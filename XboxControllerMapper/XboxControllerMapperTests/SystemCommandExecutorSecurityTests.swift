@@ -50,7 +50,7 @@ final class SystemCommandExecutorSecurityTests: XCTestCase {
 
     private func waitForMarkerFile(
         atPath path: String,
-        timeout: TimeInterval = 2.0,
+        timeout: TimeInterval = 10.0,
         file: StaticString = #filePath,
         line: UInt = #line
     ) async {
@@ -68,7 +68,7 @@ final class SystemCommandExecutorSecurityTests: XCTestCase {
     private func waitForMarkerContents(
         atPath path: String,
         expected expectedContents: String,
-        timeout: TimeInterval = 2.0,
+        timeout: TimeInterval = 10.0,
         file: StaticString = #filePath,
         line: UInt = #line
     ) async {

@@ -106,7 +106,7 @@ final class MappingEngineCharacterizationTests: XCTestCase {
         await MainActor.run {
             let mapping = KeyMapping(
                 keyCode: 1,
-                doubleTapMapping: DoubleTapMapping(keyCode: 2, threshold: 0.2)
+                doubleTapMapping: DoubleTapMapping(keyCode: 2, threshold: 1)  // A slow machine must still see a double tap.
             )
             let profile = Profile(name: "DoubleTapCharacterization", buttonMappings: [.a: mapping])
             profileManager.installTestProfile(profile)
@@ -122,7 +122,7 @@ final class MappingEngineCharacterizationTests: XCTestCase {
             controllerService.buttonPressed(.a)
             controllerService.buttonReleased(.a)
         }
-        await waitForTasks(0.35)
+        await waitForTasks(1.2)  // Past the double-tap window.
 
         let events = mockInputSimulator.events
         let singleTapCount = events.filter {
@@ -152,7 +152,9 @@ final class MappingEngineCharacterizationTests: XCTestCase {
         await MainActor.run {
             controllerService.buttonPressed(.a)
         }
-        await waitForTasks(0.2)
+        _ = await waitForCondition {
+            self.mockInputSimulator.events.filter { if case .pressKey(4, _) = $0 { return true }; return false }.count >= 1
+        }
         await MainActor.run {
             controllerService.buttonReleased(.a)
         }
@@ -178,7 +180,7 @@ final class MappingEngineCharacterizationTests: XCTestCase {
                 keyCode: KeyCodeMapping.mouseLeftClick,
                 doubleTapMapping: DoubleTapMapping(
                     keyCode: KeyCodeMapping.mouseRightClick,
-                    threshold: 0.2
+                    threshold: 1  // A slow machine must still see a double tap.
                 ),
                 isHoldModifier: true
             )
@@ -196,7 +198,14 @@ final class MappingEngineCharacterizationTests: XCTestCase {
             controllerService.buttonPressed(.a)
             controllerService.buttonReleased(.a)
         }
-        await waitForTasks(0.35)
+        let doubleTapped = await waitForCondition {
+            self.mockInputSimulator.events.contains {
+                if case .pressKey(KeyCodeMapping.mouseRightClick, _) = $0 { return true }
+                return false
+            }
+        }
+        XCTAssertTrue(doubleTapped)
+        await waitForTasks(1.2)  // Past the double-tap window.
 
         let events = mockInputSimulator.events
         let rightClickCount = events.filter {

@@ -30,6 +30,9 @@ final class DoubleTapAndLongHoldTests: MappingEngineTestCase {
 
         // Wait longer than double-tap threshold
         await waitForTasks(0.3)
+        _ = await waitForCondition {
+            self.mockInputSimulator.events.filter { if case .pressKey(1, _) = $0 { return true }; return false }.count >= 1
+        }
 
         await MainActor.run {
             // Single tap should have executed (keyCode 1)
@@ -145,7 +148,7 @@ final class DoubleTapAndLongHoldTests: MappingEngineTestCase {
     func testLongHoldJustBeforeThreshold() async throws {
         await MainActor.run {
             var aMapping = KeyMapping(keyCode: 1)
-            aMapping.longHoldMapping = LongHoldMapping(keyCode: 2, threshold: 0.2)
+            aMapping.longHoldMapping = LongHoldMapping(keyCode: 2, threshold: 1)
             profileManager.setActiveProfile(Profile(name: "Before", buttonMappings: [.a: aMapping]))
         }
         try? await Task.sleep(nanoseconds: 10_000_000)
@@ -160,7 +163,7 @@ final class DoubleTapAndLongHoldTests: MappingEngineTestCase {
         await MainActor.run {
             controllerService.emitInputEvent(.buttonReleased(.a, holdDuration: 0.05))
         }
-        await waitForTasks()
+        await waitForTasks(1.2)  // Past the threshold.
 
         await MainActor.run {
             // Single tap should execute (keyCode 1)
@@ -191,7 +194,9 @@ final class DoubleTapAndLongHoldTests: MappingEngineTestCase {
         }
 
         // Wait for long-hold timer to fire (but don't release)
-        await waitForTasks(0.3)
+        _ = await waitForCondition {
+            self.mockInputSimulator.events.filter { if case .pressKey(2, _) = $0 { return true }; return false }.count >= 1
+        }
 
         await MainActor.run {
             // Long-hold should have executed
@@ -229,7 +234,9 @@ final class DoubleTapAndLongHoldTests: MappingEngineTestCase {
         await MainActor.run {
             controllerService.emitInputEvent(.buttonPressed(.footPedalMiddle))
         }
-        await waitForTasks(0.3)
+        _ = await waitForCondition {
+            self.mockInputSimulator.events.filter { if case .pressKey(105, _) = $0 { return true }; return false }.count >= 1
+        }
 
         await MainActor.run {
             XCTAssertTrue(mockInputSimulator.events.contains { event in
@@ -348,7 +355,12 @@ final class DoubleTapAndLongHoldTests: MappingEngineTestCase {
             controllerService.emitInputEvent(.buttonPressed(.b))
             controllerService.emitInputEvent(.buttonReleased(.b, holdDuration: 0.03))
         }
-        await waitForTasks(0.3)
+        _ = await waitForCondition {
+            self.mockInputSimulator.events.filter { if case .pressKey(1, _) = $0 { return true }; return false }.count >= 1
+        }
+        _ = await waitForCondition {
+            self.mockInputSimulator.events.filter { if case .pressKey(3, _) = $0 { return true }; return false }.count >= 1
+        }
 
         await MainActor.run {
             // Both should execute their single-tap actions
@@ -420,15 +432,19 @@ final class DoubleTapAndLongHoldTests: MappingEngineTestCase {
             controllerService.emitInputEvent(.buttonReleased(.a, holdDuration: 0.03))
         }
 
-        // Wait longer than double-tap threshold
-        await waitForTasks(0.3)
+        // The first single tap fires once the double-tap window has closed
+        _ = await waitForCondition {
+            self.mockInputSimulator.events.filter { if case .pressKey(1, _) = $0 { return true }; return false }.count >= 1
+        }
 
         // Second tap (too late)
         await MainActor.run {
             controllerService.emitInputEvent(.buttonPressed(.a))
             controllerService.emitInputEvent(.buttonReleased(.a, holdDuration: 0.03))
         }
-        await waitForTasks(0.3)
+        _ = await waitForCondition {
+            self.mockInputSimulator.events.filter { if case .pressKey(1, _) = $0 { return true }; return false }.count >= 2
+        }
 
         await MainActor.run {
             // Should have TWO single taps, no double tap

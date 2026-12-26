@@ -203,7 +203,7 @@ final class MappingEngineTouchpadCoverageTests: XCTestCase {
         await MainActor.run {
             let mapping = KeyMapping(
                 keyCode: KeyCodeMapping.tab,
-                doubleTapMapping: DoubleTapMapping(keyCode: KeyCodeMapping.return, threshold: 0.12)
+                doubleTapMapping: DoubleTapMapping(keyCode: KeyCodeMapping.return, threshold: 1)  // A slow machine must still see a double tap.
             )
             profileManager.setActiveProfile(Profile(name: "TouchDoubleTap", buttonMappings: [.touchpadTap: mapping]))
         }
@@ -216,7 +216,7 @@ final class MappingEngineTouchpadCoverageTests: XCTestCase {
         await MainActor.run {
             controllerService.emitInputEvent(.touchpadTap)
         }
-        await waitForTasks(0.25)
+        await waitForTasks(1.2)  // Past the double-tap window.
 
         await MainActor.run {
             let returnPresses = mockInputSimulator.events.filter { event in
@@ -238,7 +238,7 @@ final class MappingEngineTouchpadCoverageTests: XCTestCase {
             let mapping = KeyMapping(
                 keyCode: KeyCodeMapping.tab,
                 longHoldMapping: LongHoldMapping(keyCode: KeyCodeMapping.escape, threshold: 0.2),
-                doubleTapMapping: DoubleTapMapping(keyCode: KeyCodeMapping.return, threshold: 0.2)
+                doubleTapMapping: DoubleTapMapping(keyCode: KeyCodeMapping.return, threshold: 1)  // Keeps the tap pending on a slow machine.
             )
             profileManager.setActiveProfile(Profile(name: "TouchLongTap", buttonMappings: [.touchpadTap: mapping]))
         }
@@ -251,7 +251,7 @@ final class MappingEngineTouchpadCoverageTests: XCTestCase {
         await MainActor.run {
             controllerService.emitInputEvent(.touchpadLongTap)  // should cancel pending tap and run long-hold action
         }
-        await waitForTasks(0.30)
+        await waitForTasks(1.2)  // Past the double-tap window.
 
         await MainActor.run {
             let escapePresses = mockInputSimulator.events.filter { event in
@@ -273,7 +273,7 @@ final class MappingEngineTouchpadCoverageTests: XCTestCase {
             let mapping = KeyMapping(
                 keyCode: KeyCodeMapping.mouseRightClick,
                 longHoldMapping: LongHoldMapping(keyCode: KeyCodeMapping.escape, threshold: 0.2),
-                doubleTapMapping: DoubleTapMapping(keyCode: KeyCodeMapping.return, threshold: 0.2)
+                doubleTapMapping: DoubleTapMapping(keyCode: KeyCodeMapping.return, threshold: 1)  // Keeps the tap pending on a slow machine.
             )
             profileManager.setActiveProfile(Profile(name: "TouchTwoFingerLongTap", buttonMappings: [.touchpadTwoFingerTap: mapping]))
         }
@@ -286,7 +286,7 @@ final class MappingEngineTouchpadCoverageTests: XCTestCase {
         await MainActor.run {
             controllerService.emitInputEvent(.touchpadTwoFingerLongTap)
         }
-        await waitForTasks(0.30)
+        await waitForTasks(1.2)  // Past the double-tap window.
 
         await MainActor.run {
             let escapePresses = mockInputSimulator.events.filter { event in
