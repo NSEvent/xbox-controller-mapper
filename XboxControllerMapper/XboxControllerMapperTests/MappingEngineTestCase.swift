@@ -20,6 +20,19 @@ func waitForCondition(
 	return condition()
 }
 
+/// Waits until input already on the controller and engine queues has been handled,
+/// so a slow machine isn't read too early. Work goes controller -> input -> polling.
+/// The short delay lets timers that are already due run first.
+@MainActor
+func drainInputQueues(_ controllerService: ControllerService?, _ mappingEngine: MappingEngine?) async {
+	for queue in [controllerService?.controllerQueue, mappingEngine?.inputQueue, mappingEngine?.pollingQueue] {
+		guard let queue else { continue }
+		await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+			queue.asyncAfter(deadline: .now() + 0.002) { done.resume() }
+		}
+	}
+}
+
 /// Shared fixture for MappingEngine integration tests.
 /// Split out of the original monolithic XboxControllerMapperTests.swift; the
 /// concrete test classes (MappingEngineCoreTests, LayerTests, etc.) inherit
@@ -87,6 +100,7 @@ class MappingEngineTestCase: XCTestCase {
     func waitForTasks(_ delay: TimeInterval = 0.4) async {
         await Task.yield()
         try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+        await drainInputQueues(controllerService, mappingEngine)
         await Task.yield()
     }
 }

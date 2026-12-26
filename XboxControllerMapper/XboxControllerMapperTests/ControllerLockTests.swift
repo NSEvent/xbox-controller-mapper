@@ -61,6 +61,7 @@ final class ControllerLockTests: XCTestCase {
     private func waitForTasks(_ delay: TimeInterval = 0.4) async {
         await Task.yield()
         try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+        await drainInputQueues(controllerService, mappingEngine)
         await Task.yield()
     }
 

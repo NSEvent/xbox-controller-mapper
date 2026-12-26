@@ -50,6 +50,7 @@ final class MouseClickDragTests: XCTestCase {
 
     private func waitForTasks(_ seconds: Double = 0.05) async {
         try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+        await drainInputQueues(controllerService, mappingEngine)
     }
 
 	private func waitForProfile(file: StaticString = #filePath, line: UInt = #line) async {
